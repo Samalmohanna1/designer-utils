@@ -89,8 +89,9 @@ look is over the top, and the bottom bar could do more.
 #### Phase 0 — bugs (branch `fix/foundations-export-bugs`)
 
 - [x] Shadow picker: the black square beside it read as a current-color
-      readout that never changed. Hex field (shared `HexInput`) + labeled
-      Black preset.
+      readout that never changed. Replaced by a hex field (shared
+      `HexInput`); no black preset (even labeled, it still read as the
+      readout).
 - [x] Foundations "Export" link replaced the state hash with `#export`.
 - [x] `Field` focus ring `blue-500` → `blue-600` (3:1 on cream).
 - [x] Tailwind export: `@custom-variant dark` so `dark:` follows `.dark`.
