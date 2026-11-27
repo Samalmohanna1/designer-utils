@@ -8,6 +8,12 @@ import { defineConfig, devices } from '@playwright/test';
 // import path from 'path';
 // dotenv.config({ path: path.resolve(__dirname, '.env') });
 
+/* E2E_PORT moves the harness off 4321 when another project's dev server holds
+   it — reuseExistingServer would otherwise test whatever answers there. The
+   specs read the same variable for their base URL. */
+const PORT = Number(process.env.E2E_PORT ?? 4321);
+const ORIGIN = `http://localhost:${PORT}`;
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -36,7 +42,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: 'http://localhost:4321',
+    baseURL: ORIGIN,
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
@@ -86,8 +92,8 @@ export default defineConfig({
        managed dev server (its .astro/dev.json lock) and, crucially, in the
        foreground: astro dev otherwise daemonizes itself when it detects an
        AI-agent environment, and Playwright then sees the process exit early. */
-    command: 'npm run dev -- --ignore-lock',
-    url: 'http://localhost:4321',
+    command: `npm run dev -- --ignore-lock --port ${PORT}`,
+    url: ORIGIN,
     reuseExistingServer: !process.env.CI,
   },
 });

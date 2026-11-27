@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import HexInput from './HexInput'
 
 interface ColorInputProps {
 	color: string
@@ -21,30 +22,12 @@ const ColorInput: React.FC<ColorInputProps> = ({
 	onColorChange,
 	onNameChange,
 }) => {
-	// Draft text for the hex field so the user can type an in-progress,
-	// not-yet-valid value. Resyncs whenever the committed color changes
-	// from outside (color picker, reset).
-	const [draft, setDraft] = useState(color.toUpperCase())
-
-	useEffect(() => {
-		setDraft(color.toUpperCase())
-	}, [color])
-
 	// While the name field is idle and de-duping renamed this scale, show the
 	// resolved export slug (e.g. `blue-2`) so it matches the exports/contrast.
 	// On focus, swap to the editable name and select it so a rename starts
 	// fresh rather than inheriting the derived `-2` suffix.
 	const [nameFocused, setNameFocused] = useState(false)
 	const showExportSlug = !nameFocused && exportSlug !== undefined
-
-	const updateColor = (newColor: string) => {
-		const formatted = newColor.toUpperCase()
-		setDraft(formatted)
-
-		if (/^#[0-9A-F]{6}$/.test(formatted)) {
-			onColorChange(formatted)
-		}
-	}
 
 	const inputId = `color-${autoName}`
 
@@ -80,25 +63,18 @@ const ColorInput: React.FC<ColorInputProps> = ({
 						id={inputId}
 						aria-label='Color picker'
 						className='h-16 w-16 cursor-pointer absolute origin-center left-[-16px] top-[-16px]'
-						value={/^#[0-9A-F]{6}$/.test(draft) ? draft : '#3B82F6'}
-						onChange={(e) => updateColor(e.target.value)}
+						value={color}
+						onChange={(e) =>
+							onColorChange(e.target.value.toUpperCase())
+						}
 					/>
 				</div>
-				<input
-					type='text'
-					maxLength={7}
+				<HexInput
 					id={`hex-${inputId}`}
-					aria-label='Hex code'
-					className='h-8 w-24 px-2xs rounded-sm border border-black-100 bg-cream-50 text-step--2'
-					placeholder='#hex'
-					value={draft}
-					onChange={(e) =>
-						updateColor(
-							e.target.value.startsWith('#')
-								? e.target.value
-								: '#' + e.target.value
-						)
-					}
+					label='Hex code'
+					value={color}
+					onChange={onColorChange}
+					className='h-8 w-24'
 				/>
 			</div>
 		</div>

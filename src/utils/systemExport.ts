@@ -213,8 +213,14 @@ export const systemTailwind = (
 	const data = colorUtils.paletteShadeData(state.palette)
 	const { sizes, pairs, grid, gutter } = spaceParts(state)
 	// Tailwind 4 merges repeated @theme blocks, so the sections stay readable.
+	// The color and elevation overrides are `.dark` blocks, but Tailwind 4's
+	// `dark:` variant follows prefers-color-scheme unless told otherwise — so
+	// the export declares the class variant, keeping both on one switch.
 	return [
 		...importHeader(state),
+		'/* Dark mode: add the `dark` class to <html> to switch themes. */',
+		'@custom-variant dark (&:where(.dark, .dark *));',
+		'',
 		'/* ===== Color ===== */',
 		colorUtils.paletteTailwind(data, colorFormat, prefix),
 		'',

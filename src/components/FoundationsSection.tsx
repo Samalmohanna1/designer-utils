@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
+import HexInput from './HexInput'
 import { colorUtils } from '../utils/colorUtils'
 import {
 	BORDER_LADDER,
@@ -18,6 +19,8 @@ const sectionClass =
 
 const headingClass =
 	'text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'
+
+const BLACK = '#000000'
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
@@ -115,7 +118,18 @@ const FoundationsSection: React.FC<{
 			<p className='text-step--1 mb-s max-w-prose'>
 				The token layers beyond color, type, and space: corner radii,
 				border widths, elevation, and motion. Grab everything from the{' '}
-				<a href='#export' className='underline font-bold'>
+				<a
+					href='#export'
+					onClick={(e) => {
+						// The URL hash carries the design-system state, so
+						// scroll rather than navigate (same as the site nav).
+						e.preventDefault()
+						document
+							.getElementById('export')
+							?.scrollIntoView({ behavior: 'smooth' })
+					}}
+					className='underline font-bold'
+				>
 					Export
 				</a>{' '}
 				section below.
@@ -245,7 +259,10 @@ const FoundationsSection: React.FC<{
 									>
 										Shadow color
 									</label>
-									<div className='flex items-center gap-2xs'>
+									{/* The picker and hex field both show the
+									    current tint; Black is a labeled preset,
+									    so it can't be mistaken for a readout. */}
+									<div className='flex flex-wrap items-center gap-2xs'>
 										<input
 											id={`shadow-color-${m.mode}`}
 											type='color'
@@ -258,10 +275,31 @@ const FoundationsSection: React.FC<{
 											}
 											className='h-9 w-16 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
 										/>
-										{swatchButton(m, {
-											label: 'black',
-											hex: '#000000',
-										})}
+										<HexInput
+											id={`shadow-hex-${m.mode}`}
+											label={`${m.label} shadow color hex`}
+											value={config[m.key]}
+											onChange={(hex) => set(m.key, hex)}
+											className='h-9 w-24'
+										/>
+										<button
+											type='button'
+											onClick={() => set(m.key, BLACK)}
+											aria-pressed={config[m.key] === BLACK}
+											aria-label={`${m.label} shadow color black, ${BLACK}`}
+											className={`inline-flex items-center gap-3xs h-9 px-2xs rounded-sm border text-step--2 font-roboto-condensed focus:outline-hidden focus:ring-2 focus:ring-blue-600 ${
+												config[m.key] === BLACK
+													? 'border-black-500 ring-2 ring-black-500'
+													: 'border-black-100 hover:bg-black-50'
+											}`}
+										>
+											<span
+												aria-hidden='true'
+												className='w-4 h-4 rounded-xs border border-black-100'
+												style={{ backgroundColor: BLACK }}
+											/>
+											Black
+										</button>
 									</div>
 								</div>
 								{shadowRows.map((row) => (

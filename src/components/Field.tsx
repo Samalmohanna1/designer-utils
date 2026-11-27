@@ -17,7 +17,7 @@ const Field: React.FC<{
 		>
 			{label}
 		</label>
-		<div className='flex items-center gap-3xs rounded-sm border border-black-100 bg-cream-50 px-2xs focus-within:ring-2 focus-within:ring-blue-500'>
+		<div className='flex items-center gap-3xs rounded-sm border border-black-100 bg-cream-50 px-2xs focus-within:ring-2 focus-within:ring-blue-600'>
 			<input
 				id={id}
 				type='number'

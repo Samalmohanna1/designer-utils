@@ -6,8 +6,14 @@ export interface DownloadFile {
 	contents: string
 }
 
+const MIME_TYPES: Record<string, string> = {
+	json: 'application/json',
+	css: 'text/css',
+	md: 'text/markdown',
+}
+
 const mimeFor = (filename: string): string =>
-	filename.endsWith('.json') ? 'application/json' : 'text/plain'
+	MIME_TYPES[filename.slice(filename.lastIndexOf('.') + 1)] ?? 'text/plain'
 
 export const downloadText = (filename: string, contents: string): void => {
 	const url = URL.createObjectURL(

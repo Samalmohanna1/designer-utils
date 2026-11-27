@@ -5,6 +5,7 @@ import {
 	decodeSystemHash,
 	defaultPalette,
 	encodeSystemHash,
+	systemTailwind,
 	systemTokenFiles,
 	systemTokensBundle,
 	type SystemState,
@@ -165,6 +166,21 @@ test('a prefix nests inside every mode file rather than clobbering it', () => {
 			`${file.filename} should nest under the prefix`
 		)
 	}
+})
+
+test('the Tailwind export switches dark mode on the same .dark class it overrides', () => {
+	const css = systemTailwind({
+		...state(),
+		type: { ...DEFAULT_TYPE_CONFIG, headingStack: "'Poppins', system-ui, sans-serif" },
+	})
+	const variant = css.indexOf('@custom-variant dark (&:where(.dark, .dark *));')
+	assert.ok(variant > -1, 'declares the class-based dark variant')
+	// Declared once, before the first .dark override, and after the font
+	// @imports (which must stay the first rules in the file).
+	assert.equal(css.indexOf('@custom-variant'), css.lastIndexOf('@custom-variant'))
+	assert.ok(variant < css.indexOf('.dark {'))
+	assert.ok(css.includes('@import'), 'the Google font is imported')
+	assert.ok(css.lastIndexOf('@import') < variant)
 })
 
 test('the preview bundle names every file and is not itself valid JSON', () => {
