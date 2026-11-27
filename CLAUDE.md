@@ -613,9 +613,10 @@ the live page reflects the merged commit before calling anything fixed.
   `shadowColorDark` for dark — each pickable from **EVERY shade of every live
   scale** (the `palette` prop from `DesignSystemApp` — one swatch row per
   scale, all 10 shades, plus a native picker with a `HexInput` beside it —
-  both always show the current tint — and a labeled **Black** preset, which
-  is a button rather than a bare swatch because a black square next to the
-  picker read as a readout that "didn't update"). The two tints are
+  both always show the current tint. There is deliberately no black swatch
+  or preset beside them: users read it as the current-color readout and
+  reported it "didn't update"; type `000000` to get back to the default).
+  The two tints are
   independent (both default to black, so a system that wants one tint just
   sets both the same); the section lays each mode's picker directly above the
   fixed `preview-*` panel it drives, two columns from `lg:` and stacked

@@ -189,17 +189,16 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	const foundations = page.locator('#foundations')
 	const picker = foundations.locator('#shadow-color-light')
 	const hex = foundations.getByLabel('Light shadow color hex')
-	const black = foundations.getByRole('button', {
-		name: /^Light shadow color black/,
-	})
 	await expect(hex).toHaveValue('#000000')
-	await expect(black).toHaveAttribute('aria-pressed', 'true')
+	// Nothing beside the picker can be mistaken for a current-color readout.
+	await expect(
+		foundations.getByRole('button', { name: /shadow color black/ })
+	).toHaveCount(0)
 
-	// A typed custom color drives the picker and releases the Black preset.
+	// A typed custom color drives the picker and the export.
 	await hex.fill('3ADD8A')
 	// WebKit keeps the case it was given; Chromium/Firefox lowercase it.
 	await expect(picker).toHaveValue(/^#3add8a$/i)
-	await expect(black).toHaveAttribute('aria-pressed', 'false')
 	await expect(page.locator('pre code')).toContainText(
 		'--elevation-1: 0px 1px 2px 0px rgba(58, 221, 138'
 	)
@@ -209,9 +208,7 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	const swatchHex = (await swatch.getAttribute('aria-label'))!.split(', ')[1]
 	await swatch.click()
 	await expect(hex).toHaveValue(swatchHex)
-
-	await black.click()
-	await expect(hex).toHaveValue('#000000')
+	await expect(picker).toHaveValue(new RegExp(`^${swatchHex}$`, 'i'))
 })
 
 test('the Foundations link to Export keeps the state in the URL', async ({
