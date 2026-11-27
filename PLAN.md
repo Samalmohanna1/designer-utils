@@ -57,6 +57,115 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 - [ ] Process the image client-side only — never upload it anywhere.
 - [ ] Tests: extraction returns N valid hex colors; scales are created and named.
 
+### 4. Clarity, customization & Figma depth (review 2026-11)
+
+**Status:** phase 0 on branch `fix/foundations-export-bugs` · **Type:**
+`fix` / `style` / `feature`
+
+Main use case: set up a website's design system here, import it into Figma
+as variables with the right modes (light/dark, mobile/desktop), and drop the
+CSS + Markdown style guide into the codebase. User feedback: people don't
+know what some controls do (Space "base size" of *what*? why set it at min
+*and* max?), the copy is long and goes unread, the export is too much, the
+look is over the top, and the bottom bar could do more.
+
+**Decisions (2026-11-27):**
+
+- **Semantic color roles: yes, and user-defined.** Presets are only a starting
+  point — a role the tool calls "surface" may be something else in the
+  user's system, so every role's name and its per-mode ramp step are
+  editable, and roles can be added/removed. Dark mode comes from the roles;
+  the ramps become mode-less primitives. The current mirror (50↔900) becomes
+  the *suggested* dark step when a role is created, not the export shape.
+- **Body font can change.** Prose moves off Ubuntu Mono; mono stays for
+  values (hex, px, code).
+- **Site theme stays OS-decided.** No in-app light/dark toggle.
+- **Figma: native importer only** (no Tokens Studio format). Target Figma's
+  own `$extensions` (`com.figma.*`). Figma's import prompt shows files named
+  `Colors-Light.json` / `Colors-Dark.json` dropped into a new collection
+  (one mode per file) — adopt `<Collection>-<Mode>.json` naming, and confirm
+  the resulting mode name with one real import before building on it.
+
+#### Phase 0 — bugs (branch `fix/foundations-export-bugs`)
+
+- [x] Shadow picker: the black square beside it read as a current-color
+      readout that never changed. Hex field (shared `HexInput`) + labeled
+      Black preset.
+- [x] Foundations "Export" link replaced the state hash with `#export`.
+- [x] `Field` focus ring `blue-500` → `blue-600` (3:1 on cream).
+- [x] Tailwind export: `@custom-variant dark` so `dark:` follows `.dark`.
+- [x] Code formats download as `.css` / `.md`, not `.txt`.
+- [x] `E2E_PORT` for when another project holds 4321.
+
+#### Phase 1 — clarity pass (`style`)
+
+- [ ] Heading hierarchy: h2 and h3 currently share one class (900 condensed
+      caps at step-2). h3 → sentence case, smaller.
+- [ ] Drop the emoji headings (13, with repeats and odd picks — 🔭 for the
+      grid); use the nav's monochrome icons on h2 only.
+- [ ] Body copy in a sans; mono only for values. Drop `text-wrap: balance`
+      from `body` (keep it for headings).
+- [ ] Flatten card-in-card nesting; spacing and dividers instead.
+- [ ] Three button variants (primary / secondary / ghost) with quieter
+      hovers than the current invert-to-black.
+- [ ] Copy: one-sentence section intros; explanations move to one-line
+      helper text at the field; deeper "why" behind an info popover.
+- [ ] Space & Grid relabel: "Space unit · mobile / desktop" with helper text
+      (the `s` step; every size is a multiple); a "× s" multiplier column;
+      intro says mobile/desktop become Figma modes. Pairs explained in one
+      line ("grows from one size on mobile to the next on desktop").
+- [ ] Previews (space, radii, motion) in the user's own primary color, not
+      the site blue.
+- [ ] Elevation: palette swatches move into a "Pick from palette" popover;
+      larger preview cards so a tint is actually visible at 8–25% alpha.
+- [ ] Copy/Download buttons stand out from the terminal in dark mode.
+
+#### Phase 2 — export + global bar (`feature`)
+
+- [ ] Export by destination: **For Figma** (one card per collection with its
+      modes, Download all, Copy shadows & easings, collapsed 3-step how-to;
+      no JSON preview) and **For code** (CSS / Tailwind / Markdown segmented,
+      color format under Options, short preview with Show all).
+- [ ] One `.zip` with a folder per collection (hand-rolled store-only zip,
+      no dependency); mode names Light/Dark and Mobile/Desktop (or the
+      viewport widths) instead of `min`/`max`.
+- [ ] Bottom bar becomes the global strip: undo/redo, saved indicator,
+      Settings popover (prefix + viewport range — both global, both
+      currently misplaced), Share link (moves out of the Color header),
+      Export button. Vision (CVD) moves into a drawer; an active simulation
+      shows a dismissible chip in the bar. Fix the bar inverting to cream in
+      dark mode as part of the rebuild.
+- [ ] Undo/redo over `DesignSystemApp`'s snapshot; confirm or undo for
+      Reset palette / Remove.
+
+#### Phase 3 — customizable ladders (`feature`)
+
+- [ ] One shared ladder editor (name + multiplier/value rows; add, remove,
+      rename; presets) used by space sizes, radii (more stops), borders,
+      and durations.
+- [ ] Space pairs: auto one-up pairs as a toggle, plus custom pairs
+      (from → to).
+- [ ] Fluid on/off for type and space — off shows one value, and that layer
+      exports to the Base collection instead of Mobile/Desktop modes.
+- [ ] Versioned hash/autosave encodings; every legacy link still decodes.
+
+#### Phase 4 — semantic roles + Figma depth (`feature`)
+
+- [ ] User-defined roles (see Decisions): presets for bg / surface / text /
+      text-muted / border / primary / on-primary / success / warning /
+      danger, all renamable and per-mode editable.
+- [ ] Figma: Primitives collection (no modes) + Theme collection
+      (Light/Dark) aliasing primitives via `com.figma.aliasData`.
+- [ ] Scopes per token type (font size, gap/padding, corner radius, stroke,
+      fills) and `codeSyntax` WEB = the exported CSS variable, so Dev Mode
+      shows exactly what the CSS ships. Verify both with one test import.
+- [ ] Contrast checker validates the role pairs in both modes.
+- [ ] Markdown style guide documents the whole system (roles + contrast,
+      type, space + pairs, grid, radii, borders, elevation, motion, usage
+      snippets), not just color.
+- [ ] Type: line-height per step (`--text-*--line-height` in TW4) and
+      optional step names (`body`, `h1`…).
+
 ---
 
 ## Feature roadmap
