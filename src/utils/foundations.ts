@@ -2,7 +2,7 @@
 // shadows — the token layers a design system needs beyond color/type/space.
 // Pure functions, no DOM; the one place foundations logic lives (mirrors
 // colorUtils / typeScale / spaceScale). Motion (durations and easings) was
-// dropped 2026-11-28 as not earning its place yet; links that carry
+// dropped 2026-11-28 as not earning its place yet; old links that carry
 // durations still decode.
 
 import { colorUtils } from './colorUtils.ts'
@@ -332,25 +332,29 @@ export const foundationsToSvg = (config: FoundationsConfig): string => {
 	)
 }
 
-// --- Shareable config serialization ---
-// Pipe-separated: four numbers (radius base, border base, border steps,
-// shadow intensity), the light shadow hex, then the dark one (no '#').
-// Every older format still decodes, ignoring what the system no longer has:
+// What a link can't be trusted with: the border ladder has only so many
+// sizes, and the intensity control runs 0.5–2.
+export const saneFoundations = (config: FoundationsConfig): FoundationsConfig => ({
+	...config,
+	borderSteps: Math.min(
+		BORDER_LADDER.length,
+		Math.max(1, Math.round(config.borderSteps))
+	),
+	shadowIntensity: Math.min(2, Math.max(0.5, config.shadowIntensity)),
+})
+
+// --- Links from before format 2 ---
+// Share links and autosaves are written by utils/systemLink now. Before
+// that, foundations were pipe-separated: four numbers (radius base, border
+// base, border steps, shadow intensity), the light shadow hex, then the
+// dark one (no '#'). Every one of those formats still decodes, ignoring
+// what the system no longer has:
+//   6 parts — the last one written;
 //   9 parts — the three motion durations sat between the numbers and hexes;
 //   8 parts — the same, before a separate dark tint (dark falls back to the
 //             light hex, so those links render as they always did);
 //   10 parts — no borderSteps, then three font stacks after the hex.
 // Malformed input decodes to null so the caller falls back.
-
-export const encodeFoundations = (config: FoundationsConfig): string =>
-	[
-		config.radiusBase,
-		config.borderBase,
-		config.borderSteps,
-		config.shadowIntensity,
-		config.shadowColor.replace('#', ''),
-		config.shadowColorDark.replace('#', ''),
-	].join('|')
 
 const HEX = /^[0-9a-fA-F]{6}$/
 
@@ -388,15 +392,12 @@ export const decodeFoundations = (
 	if (nums.some((n) => !Number.isFinite(n) || n < 0)) return null
 	if (!HEX.test(format.hex) || !HEX.test(format.darkHex)) return null
 	const [radiusBase, borderBase, borderSteps, shadowIntensity] = nums
-	return {
+	return saneFoundations({
 		radiusBase,
 		borderBase,
-		borderSteps: Math.min(
-			BORDER_LADDER.length,
-			Math.max(1, Math.round(borderSteps))
-		),
-		shadowIntensity: Math.min(2, Math.max(0.5, shadowIntensity)),
+		borderSteps,
+		shadowIntensity,
 		shadowColor: `#${format.hex.toUpperCase()}`,
 		shadowColorDark: `#${format.darkHex.toUpperCase()}`,
-	}
+	})
 }

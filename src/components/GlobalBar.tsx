@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { buttonClass } from './buttonStyles'
 import { useCopied } from '../hooks/useCopied'
+import { sanitizePrefix } from '../utils/typeScale'
 
 export type SaveState = 'idle' | 'saved' | 'failed'
 
@@ -23,14 +24,6 @@ const isTextEntry = (el: EventTarget | null): boolean =>
 	(el.isContentEditable ||
 		el instanceof HTMLTextAreaElement ||
 		(el instanceof HTMLInputElement && TEXT_ENTRY_TYPES.has(el.type)))
-
-// Export-safe form of whatever the user types into the prefix field.
-const sanitizePrefix = (raw: string): string =>
-	raw
-		.toLowerCase()
-		.trim()
-		.replace(/[^a-z0-9-]+/g, '-')
-		.replace(/^-+|-+$/g, '')
 
 const Icon: React.FC<{ viewBox: string; path: string; className?: string }> = ({
 	viewBox,
@@ -103,6 +96,34 @@ const ScreenWidth: React.FC<{
 	</div>
 )
 
+// The variable prefix. The field shows what's typed, which isn't always
+// export-safe yet ("brand-" on its way to "brand-co"), and commits the
+// sanitized form; it resyncs when the prefix changes from elsewhere (undo,
+// a restored save).
+const PrefixInput: React.FC<{
+	value: string
+	onChange: (sanitized: string) => void
+}> = ({ value, onChange }) => {
+	const [draft, setDraft] = useState(value)
+	useEffect(() => {
+		setDraft((d) => (sanitizePrefix(d) === value ? d : value))
+	}, [value])
+	return (
+		<input
+			id='export-prefix'
+			type='text'
+			placeholder='none'
+			value={draft}
+			aria-describedby={PREFIX_HINT_ID}
+			onChange={(e) => {
+				setDraft(e.target.value)
+				onChange(sanitizePrefix(e.target.value))
+			}}
+			className={`${BAR_INPUT} w-24`}
+		/>
+	)
+}
+
 // Vision opens as a native popover above the bar: top layer, Esc and
 // click-outside to close, no positioning library. It sits on the page's own
 // surface tokens. (No display utility on the popover itself — it would
@@ -122,6 +143,7 @@ interface GlobalBarProps {
 	minViewport: number
 	maxViewport: number
 	onViewportChange: (key: 'minViewport' | 'maxViewport', value: number) => void
+	prefix: string
 	onPrefixChange: (sanitized: string) => void
 }
 
@@ -142,6 +164,7 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 	minViewport,
 	maxViewport,
 	onViewportChange,
+	prefix,
 	onPrefixChange,
 }) => {
 	useEffect(() => {
@@ -261,14 +284,7 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 						<label htmlFor='export-prefix' className={BAR_LABEL}>
 							Variable prefix
 						</label>
-						<input
-							id='export-prefix'
-							type='text'
-							placeholder='none'
-							aria-describedby={PREFIX_HINT_ID}
-							onChange={(e) => onPrefixChange(sanitizePrefix(e.target.value))}
-							className={`${BAR_INPUT} w-24`}
-						/>
+						<PrefixInput value={prefix} onChange={onPrefixChange} />
 						<span id={PREFIX_HINT_ID} className='sr-only'>
 							Starts every exported name, like --brand-blue-500 in the
 							CSS and brand/blue/500 in Figma.

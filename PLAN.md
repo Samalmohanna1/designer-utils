@@ -59,8 +59,8 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phases 0 (#60) and 1 (#62, #63) shipped; phase 2 export
-shipped (#64), the global bar on `feature/global-bar`; phase 3 next ·
+**Status:** phases 0 (#60), 1 (#62, #63), and 2 (#64, #65) shipped;
+phase 3 started on `feature/versioned-encodings` ·
 **Type:** `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -174,9 +174,9 @@ look is over the top, and the bottom bar could do more.
       Reset palette / Remove. (Undo, with a bar notice: "Removed blue".
       Edits within 600ms are one step; a shared link is the starting
       point, not a step.)
-- [ ] Follow-up: the prefix isn't saved anywhere (not in the hash, not
-      autosaved), so it's lost on reload. Fold it into the versioned
-      encodings in phase 3.
+- [x] Follow-up: the prefix isn't saved anywhere (not in the hash, not
+      autosaved), so it's lost on reload. (Format 2's `prefix` field, in
+      the link and the autosave; it's part of the undoable snapshot too.)
 - [x] Review round (2026-11-28): "inputs are different sizes", "the export
       can be simpler", "the top and bottom nav have similar buttons".
       Every control is 32px or 36px with one label size; the export is a
@@ -212,13 +212,18 @@ look is over the top, and the bottom bar could do more.
 #### Phase 3 — customizable ladders (`feature`)
 
 - [ ] One shared ladder editor (name + multiplier/value rows; add, remove,
-      rename; presets) used by space sizes, radii (more stops), borders,
-      and durations.
+      rename; presets) used by space sizes, radii (more stops), and
+      borders. Each ladder is a new format-2 field (absent → the preset).
 - [ ] Space pairs: auto one-up pairs as a toggle, plus custom pairs
       (from → to).
 - [ ] Fluid on/off for type and space — off shows one value, and that layer
       exports to the Base collection instead of Mobile/Desktop modes.
-- [ ] Versioned hash/autosave encodings; every legacy link still decodes.
+- [x] Versioned hash/autosave encodings; every legacy link still decodes.
+      (`utils/systemLink`: format 2 is `v=2` + named fields, defaults
+      omitted, each validated on its own; the link and the autosave are one
+      string under one key. No `v` → the old positional segments and
+      per-section autosave keys, still read. The old encoders, and the
+      grid's unused `columnMax`, are gone.)
 
 #### Phase 4 — semantic roles + Figma depth (`feature`)
 

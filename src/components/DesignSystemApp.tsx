@@ -4,29 +4,25 @@ import { colorUtils } from '../utils/colorUtils'
 import { SECTIONS } from '../utils/sections'
 import {
 	DEFAULT_TYPE_CONFIG,
-	encodeConfig,
 	type TypeScaleConfig,
 } from '../utils/typeScale'
 import {
 	DEFAULT_SPACE,
 	DEFAULT_GRID,
-	encodeSpaceGrid,
 	type SpaceConfig,
 	type GridConfig,
 } from '../utils/spaceScale'
 import {
 	DEFAULT_FOUNDATIONS,
-	encodeFoundations,
 	type FoundationsConfig,
 } from '../utils/foundations'
 import {
-	STORAGE_KEYS,
-	decodeSystemHash,
-	encodeSystemHash,
+	STORAGE_KEY,
+	decodeSystem,
+	encodeSystem,
 	readSavedSystem,
-	type SystemHashParts,
-	type SystemState,
-} from '../utils/systemExport'
+	type SharedSystem,
+} from '../utils/systemLink'
 import { useHashSync, useAutosave } from '../hooks/useHashSync'
 import { useUndoHistory } from '../hooks/useUndoHistory'
 import { buttonClass } from './buttonStyles'
@@ -41,42 +37,34 @@ import SpaceSection from './SpaceSection'
 import FoundationsSection from './FoundationsSection'
 import ExportSection from './ExportSection'
 
-// Everything the page owns, as one value (the unit the URL hash serializes).
+// Everything the page owns, as one value: the unit undo steps through, and
+// what the share link and the autosave carry.
 interface Snapshot {
 	scales: ScaleState[]
 	type: TypeScaleConfig
 	space: SpaceConfig
 	grid: GridConfig
 	foundations: FoundationsConfig
+	prefix: string
 }
 
-// Decoded hash/autosave parts as a full snapshot, defaults where a part is
-// missing. The viewport anchors are unified across configs — the type
-// segment's anchors win, then space's — because the page has ONE viewport
-// control; a legacy single-tool link would otherwise leave the configs
-// disagreeing with each other and with the control.
-const snapshotFromParts = (parts: SystemHashParts): Snapshot => {
-	const type = parts.type ?? DEFAULT_TYPE_CONFIG
-	const space = parts.spaceGrid?.space ?? DEFAULT_SPACE
-	const grid = parts.spaceGrid?.grid ?? DEFAULT_GRID
-	const viewportSource = parts.type ? type : parts.spaceGrid ? space : type
-	const minViewport = viewportSource.minViewport
-	const maxViewport = viewportSource.maxViewport
-	return {
-		scales: parts.palette
-			? scalesFromEntries(parts.palette)
-			: defaultScales(),
-		type: { ...type, minViewport, maxViewport },
-		space: { ...space, minViewport, maxViewport },
-		grid: { ...grid, minViewport, maxViewport },
-		foundations: parts.foundations ?? DEFAULT_FOUNDATIONS,
-	}
-}
+const snapshotFrom = ({ palette, ...rest }: SharedSystem): Snapshot => ({
+	...rest,
+	scales: scalesFromEntries(palette),
+})
+
+const sharedFrom = ({ scales, ...rest }: Snapshot): SharedSystem => ({
+	...rest,
+	palette: scales.map((s) => ({ name: s.name, color: s.color })),
+})
 
 const decodeSnapshot = (encoded: string): Snapshot | null => {
-	const parts = decodeSystemHash(encoded)
-	return parts ? snapshotFromParts(parts) : null
+	const shared = decodeSystem(encoded)
+	return shared ? snapshotFrom(shared) : null
 }
+
+const encodeSnapshot = (snapshot: Snapshot): string =>
+	encodeSystem(sharedFrom(snapshot))
 
 const SECTION_IDS: readonly string[] = SECTIONS.map((s) => s.id)
 
@@ -92,9 +80,9 @@ const BAR_HOST_ID = 'app-bar'
 // state comes back.
 const NOTICE_MS = 5000
 
-// The whole suite as one island: every section's state lives here, the
-// combined URL hash (#p=…&t=…&s=…&f=…) serializes it, and the export section
-// consumes it live.
+// The whole suite as one island: every section's state lives here, one
+// string (utils/systemLink) carries it in the URL hash and the autosave, and
+// the export section consumes it live.
 const DesignSystemApp = () => {
 	const [scales, setScales] = useState<ScaleState[]>(defaultScales)
 	const [typeConfig, setTypeConfig] =
@@ -104,8 +92,8 @@ const DesignSystemApp = () => {
 	const [foundations, setFoundations] =
 		useState<FoundationsConfig>(DEFAULT_FOUNDATIONS)
 
-	// Global, set in the bar, and not part of the shared state: it only
-	// shapes the export.
+	// Global, set in the bar: it shapes the export, and the link carries it
+	// so a teammate exports the same names.
 	const [prefix, setPrefix] = useState('')
 
 	const applySnapshot = useCallback((s: Snapshot) => {
@@ -114,6 +102,7 @@ const DesignSystemApp = () => {
 		setSpace(s.space)
 		setGrid(s.grid)
 		setFoundations(s.foundations)
+		setPrefix(s.prefix)
 	}, [])
 
 	// The one viewport control: the anchors live in the type/space/grid
@@ -128,17 +117,9 @@ const DesignSystemApp = () => {
 		setGrid((g) => ({ ...g, [key]: value }))
 	}
 
-	// Per-section encodings (also the localStorage autosave payloads).
-	const encoded = {
-		p: colorUtils.encodePalette(scales),
-		t: encodeConfig(typeConfig),
-		s: encodeSpaceGrid(space, grid),
-		f: encodeFoundations(foundations),
-	}
-
 	const snapshot = useMemo<Snapshot>(
-		() => ({ scales, type: typeConfig, space, grid, foundations }),
-		[scales, typeConfig, space, grid, foundations]
+		() => ({ scales, type: typeConfig, space, grid, foundations, prefix }),
+		[scales, typeConfig, space, grid, foundations, prefix]
 	)
 
 	// Every change to the snapshot is undoable; loading a shared link is the
@@ -166,33 +147,23 @@ const DesignSystemApp = () => {
 		notify('Redone')
 	}, [canRedo, redo, notify])
 
-	// URL-hash persistence: one combined hash for the whole page. Legacy
-	// per-tool links (#p=…, #t=…, …) parse as single-segment hashes.
+	// The URL hash and the autosave hold the same string. Links from before
+	// format 2 (#p=…&t=…) still load; the hash moves to format 2 with the
+	// first change.
 	useHashSync({
 		prefix: '#',
 		value: snapshot,
-		encode: (s) =>
-			encodeSystemHash({
-				p: colorUtils.encodePalette(s.scales),
-				t: encodeConfig(s.type),
-				s: encodeSpaceGrid(s.space, s.grid),
-				f: encodeFoundations(s.foundations),
-			}),
+		encode: encodeSnapshot,
 		decode: decodeSnapshot,
 		onLoad: history.resetTo,
 	})
 
-	// Autosave each section under its own key (the keys predate the single
-	// page; existing saves keep working).
 	const [saveState, setSaveState] = useState<SaveState>('idle')
 	const onSaved = useCallback(
 		(ok: boolean) => setSaveState(ok ? 'saved' : 'failed'),
 		[]
 	)
-	useAutosave(STORAGE_KEYS.palette, encoded.p, onSaved)
-	useAutosave(STORAGE_KEYS.type, encoded.t, onSaved)
-	useAutosave(STORAGE_KEYS.space, encoded.s, onSaved)
-	useAutosave(STORAGE_KEYS.foundations, encoded.f, onSaved)
+	useAutosave(STORAGE_KEY, encodeSnapshot(snapshot), onSaved)
 
 	// The bar's host only exists in the browser; until it's found, the
 	// server and first client render match (no portal).
@@ -201,21 +172,21 @@ const DesignSystemApp = () => {
 
 	// The previous session's autosave, captured in a lazy initializer. Null
 	// when the URL carries state (the URL wins) or nothing real was saved.
-	const [savedParts] = useState<SystemHashParts | null>(() => {
+	const [savedSystem] = useState<SharedSystem | null>(() => {
 		if (typeof window === 'undefined') return null
-		if (decodeSystemHash(window.location.hash.slice(1))) return null
+		if (decodeSystem(window.location.hash.slice(1))) return null
 		return readSavedSystem()
 	})
 	const [restoreOpen, setRestoreOpen] = useState(false)
 	// Banner appears only after hydration so server and first client render
 	// match.
 	useEffect(() => {
-		if (savedParts) setRestoreOpen(true)
-	}, [savedParts])
+		if (savedSystem) setRestoreOpen(true)
+	}, [savedSystem])
 
 	const restoreSaved = () => {
-		if (!savedParts) return
-		applySnapshot(snapshotFromParts(savedParts))
+		if (!savedSystem) return
+		applySnapshot(snapshotFrom(savedSystem))
 		setRestoreOpen(false)
 	}
 
@@ -234,20 +205,11 @@ const DesignSystemApp = () => {
 		}
 	}, [])
 
-	// Live inputs for the export section and the foundations shadow swatches.
-	const system = useMemo<SystemState>(
-		() => ({
-			palette: scales.map((s) => ({ name: s.name, color: s.color })),
-			type: typeConfig,
-			space,
-			grid,
-			foundations,
-		}),
-		[scales, typeConfig, space, grid, foundations]
-	)
+	// Live input for the export section.
+	const system = useMemo(() => sharedFrom(snapshot), [snapshot])
 	const slugs = colorUtils.uniqueSlugs(scales.map((s) => s.name))
 	const palette = scales.map((s, i) => ({ slug: slugs[i], color: s.color }))
-	// The previews (space, radii, motion) draw in the user's first color, so
+	// The previews (space, radii) draw in the user's first color, so
 	// they show their system rather than this site's blue. There is always
 	// at least one scale — the last one can't be removed.
 	const previewColor = scales[0].color
@@ -337,6 +299,7 @@ const DesignSystemApp = () => {
 						minViewport={typeConfig.minViewport}
 						maxViewport={typeConfig.maxViewport}
 						onViewportChange={setViewport}
+						prefix={prefix}
 						onPrefixChange={setPrefix}
 					/>,
 					barHost

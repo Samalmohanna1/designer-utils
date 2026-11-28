@@ -132,6 +132,15 @@ export const generateTypeScale = (config: TypeScaleConfig): TypeStep[] => {
 export const withPrefix = (prefix: string): string =>
 	prefix ? `${prefix}-` : ''
 
+// Export-safe form of a typed (or linked) prefix: lowercase letters, digits,
+// and inner hyphens.
+export const sanitizePrefix = (raw: string): string =>
+	raw
+		.toLowerCase()
+		.trim()
+		.replace(/[^a-z0-9-]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+
 // The CSS :root block: one custom property per step (`--step-0`; with a
 // prefix, `--brand-step-0`; negative steps read `--step--1`, Utopia's
 // convention).
@@ -180,11 +189,22 @@ export const sizeAtViewport = (
 	return Math.min(Math.max(raw, lo), hi)
 }
 
-// --- Shareable config serialization ---
-// Eight comma-joined numbers: `320,1440,18,20,1.2,1.25,5,2`. Links from when
-// the tool also picked fonts carry `|heading|body|mono|url` after the numbers;
-// those parts are ignored, so the links still open with their scale intact.
-// Round-trips through encode/decode.
+// What a link can't be trusted with: a ratio below 1 or a fractional or
+// negative step count would break the scale.
+export const saneTypeConfig = (config: TypeScaleConfig): TypeScaleConfig => ({
+	...config,
+	minRatio: Math.max(1, config.minRatio),
+	maxRatio: Math.max(1, config.maxRatio),
+	stepsUp: Math.max(0, Math.round(config.stepsUp)),
+	stepsDown: Math.max(0, Math.round(config.stepsDown)),
+})
+
+// --- Links from before format 2 ---
+// Share links and autosaves are written by utils/systemLink now. Before
+// that, the type section was eight comma-joined numbers:
+// `320,1440,18,20,1.2,1.25,5,2`. Links from when the tool also picked fonts
+// carry `|heading|body|mono|url` after the numbers; those parts are ignored,
+// so the links still open with their scale intact.
 
 const CONFIG_ORDER = [
 	'minViewport',
@@ -197,14 +217,9 @@ const CONFIG_ORDER = [
 	'stepsDown',
 ] as const
 
-export const encodeConfig = (config: TypeScaleConfig): string =>
-	CONFIG_ORDER.map((k) => config[k]).join(',')
-
 // Parses the encoded string back into a config. Returns null if the numeric
 // block doesn't hold all eight finite numbers, so the caller can fall back
-// to a default. Viewports/sizes/steps are coerced sane (steps non-negative
-// integers; ratios kept >= 1) so a malformed hash can't produce a broken
-// scale.
+// to a default.
 export const decodeConfig = (encoded: string): TypeScaleConfig | null => {
 	if (!encoded) return null
 	const [numericBlock] = encoded.split('|')
@@ -222,14 +237,14 @@ export const decodeConfig = (encoded: string): TypeScaleConfig | null => {
 		stepsUp,
 		stepsDown,
 	] = parts
-	return {
+	return saneTypeConfig({
 		minViewport,
 		maxViewport,
 		minFontSize,
 		maxFontSize,
-		minRatio: Math.max(1, minRatio),
-		maxRatio: Math.max(1, maxRatio),
-		stepsUp: Math.max(0, Math.round(stepsUp)),
-		stepsDown: Math.max(0, Math.round(stepsDown)),
-	}
+		minRatio,
+		maxRatio,
+		stepsUp,
+		stepsDown,
+	})
 }

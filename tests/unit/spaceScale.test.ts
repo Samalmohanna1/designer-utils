@@ -5,7 +5,6 @@ import {
 	DEFAULT_SPACE,
 	computeGrid,
 	decodeSpaceGrid,
-	encodeSpaceGrid,
 	generateSpacePairs,
 	generateSpaceSizes,
 } from '../../src/utils/spaceScale.ts'
@@ -73,13 +72,17 @@ test('@min column rounding is opt-in and directional', () => {
 	assert.equal(up.minColumnRounded, Math.ceil(unrounded.minColumn))
 })
 
-test('space and grid survive a round trip through their hash segment', () => {
-	const space = { ...DEFAULT_SPACE, minBase: 18, maxBase: 22 }
-	const grid = { ...DEFAULT_GRID, columns: 16, maxGutter: 40 }
-	const decoded = decodeSpaceGrid(encodeSpaceGrid(space, grid))
+test('a space segment from before format 2 still opens', () => {
+	// The eighth number was a column max width the grid never used.
+	const decoded = decodeSpaceGrid('320,1440,18,22,1240,16,40,60,16,1')
 	assert.ok(decoded)
-	assert.deepEqual(decoded.space, space)
-	assert.deepEqual(decoded.grid, grid)
+	assert.deepEqual(decoded.space, { ...DEFAULT_SPACE, minBase: 18, maxBase: 22 })
+	assert.deepEqual(decoded.grid, {
+		...DEFAULT_GRID,
+		maxGutter: 40,
+		columns: 16,
+		roundMinColumn: 'up',
+	})
 })
 
 test('a malformed space segment decodes to null so the caller falls back', () => {

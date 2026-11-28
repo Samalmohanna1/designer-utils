@@ -1,0 +1,356 @@
+// The share link and the autosave: the whole system as one string, which
+// the URL hash and localStorage both hold.
+//
+// Format 2 is named fields, each omitted while it matches the default:
+//
+//   v=2&colors=blue:5799DB,red:E11D48&screens=360,1280&prefix=brand&ratio=1.2,1.333
+//
+// So an untouched system is the empty string, a small edit is a short link,
+// and a later field (a custom ladder, say) is one more name that older links
+// simply lack. `v` changes only when a field's meaning does. Anything
+// without a `v` is the format before it — one positional segment per
+// section (`p=…&t=…&s=…&f=…`), and one autosave key per section — which
+// still decodes through the engines' legacy decoders.
+
+import { colorUtils } from './colorUtils.ts'
+import {
+	DEFAULT_TYPE_CONFIG,
+	decodeConfig,
+	sanitizePrefix,
+	saneTypeConfig,
+} from './typeScale.ts'
+import {
+	DEFAULT_GRID,
+	DEFAULT_SPACE,
+	ROUND_MODES,
+	decodeSpaceGrid,
+	saneGrid,
+} from './spaceScale.ts'
+import {
+	DEFAULT_FOUNDATIONS,
+	decodeFoundations,
+	saneFoundations,
+} from './foundations.ts'
+import { defaultPalette, type SystemState } from './systemExport.ts'
+
+export const FORMAT_VERSION = 2
+
+// What a link carries: the system, plus the variable prefix (so a teammate
+// who opens it exports the same names).
+export interface SharedSystem extends SystemState {
+	prefix: string
+}
+
+export const defaultSharedSystem = (): SharedSystem => ({
+	palette: defaultPalette(),
+	type: DEFAULT_TYPE_CONFIG,
+	space: DEFAULT_SPACE,
+	grid: DEFAULT_GRID,
+	foundations: DEFAULT_FOUNDATIONS,
+	prefix: '',
+})
+
+// The one localStorage key the autosave writes.
+export const STORAGE_KEY = 'designer-utils:system'
+
+// --- Format 2 fields ---
+
+interface Field {
+	key: string
+	write: (s: SharedSystem) => string
+	// The state with this field applied, or null when the value is malformed
+	// (the field is then skipped and keeps its default).
+	read: (raw: string, s: SharedSystem) => SharedSystem | null
+}
+
+// Exactly `count` comma-separated, finite, non-negative numbers, handed to
+// `apply`; anything else is malformed.
+const withNumbers = (
+	raw: string,
+	count: number,
+	apply: (n: number[]) => SharedSystem
+): SharedSystem | null => {
+	const parts = raw.split(',')
+	if (parts.length !== count) return null
+	const n = parts.map((p) => (p.trim() === '' ? NaN : Number(p)))
+	return n.every((x) => Number.isFinite(x) && x >= 0) ? apply(n) : null
+}
+
+const list = (...values: (number | string)[]): string => values.join(',')
+
+const HEX = /^[0-9A-F]{6}$/
+const bareHex = (hex: string): string => hex.replace('#', '').toUpperCase()
+
+// In table order, which is the order they're written in.
+const FIELDS: Field[] = [
+	{
+		key: 'colors',
+		write: (s) => colorUtils.encodePalette(s.palette),
+		read: (raw, s) => {
+			const palette = colorUtils.decodePalette(raw)
+			return palette.length > 0 ? { ...s, palette } : null
+		},
+	},
+	{
+		// The one pair of screen widths every fluid scale shares.
+		key: 'screens',
+		write: (s) => list(s.type.minViewport, s.type.maxViewport),
+		read: (raw, s) =>
+			withNumbers(raw, 2, ([minViewport, maxViewport]) => ({
+				...s,
+				type: { ...s.type, minViewport, maxViewport },
+				space: { ...s.space, minViewport, maxViewport },
+				grid: { ...s.grid, minViewport, maxViewport },
+			})),
+	},
+	{
+		key: 'prefix',
+		write: (s) => s.prefix,
+		read: (raw, s) => {
+			const prefix = sanitizePrefix(raw)
+			return prefix ? { ...s, prefix } : null
+		},
+	},
+	{
+		key: 'body',
+		write: (s) => list(s.type.minFontSize, s.type.maxFontSize),
+		read: (raw, s) =>
+			withNumbers(raw, 2, ([minFontSize, maxFontSize]) => ({
+				...s,
+				type: { ...s.type, minFontSize, maxFontSize },
+			})),
+	},
+	{
+		key: 'ratio',
+		write: (s) => list(s.type.minRatio, s.type.maxRatio),
+		read: (raw, s) =>
+			withNumbers(raw, 2, ([minRatio, maxRatio]) => ({
+				...s,
+				type: saneTypeConfig({ ...s.type, minRatio, maxRatio }),
+			})),
+	},
+	{
+		key: 'steps',
+		write: (s) => list(s.type.stepsUp, s.type.stepsDown),
+		read: (raw, s) =>
+			withNumbers(raw, 2, ([stepsUp, stepsDown]) => ({
+				...s,
+				type: saneTypeConfig({ ...s.type, stepsUp, stepsDown }),
+			})),
+	},
+	{
+		// The space unit (the `s` size) on each screen.
+		key: 'space',
+		write: (s) => list(s.space.minBase, s.space.maxBase),
+		read: (raw, s) =>
+			withNumbers(raw, 2, ([minBase, maxBase]) => ({
+				...s,
+				space: { ...s.space, minBase, maxBase },
+			})),
+	},
+	{
+		key: 'container',
+		write: (s) => list(s.grid.containerMax),
+		read: (raw, s) =>
+			withNumbers(raw, 1, ([containerMax]) => ({
+				...s,
+				grid: { ...s.grid, containerMax },
+			})),
+	},
+	{
+		key: 'gutter',
+		write: (s) => list(s.grid.minGutter, s.grid.maxGutter),
+		read: (raw, s) =>
+			withNumbers(raw, 2, ([minGutter, maxGutter]) => ({
+				...s,
+				grid: { ...s.grid, minGutter, maxGutter },
+			})),
+	},
+	{
+		key: 'columns',
+		write: (s) => list(s.grid.columns),
+		read: (raw, s) =>
+			withNumbers(raw, 1, ([columns]) => ({
+				...s,
+				grid: saneGrid({ ...s.grid, columns }),
+			})),
+	},
+	{
+		key: 'column-round',
+		write: (s) => s.grid.roundMinColumn,
+		read: (raw, s) => {
+			const mode = ROUND_MODES.find((m) => m === raw)
+			return mode ? { ...s, grid: { ...s.grid, roundMinColumn: mode } } : null
+		},
+	},
+	{
+		key: 'radius',
+		write: (s) => list(s.foundations.radiusBase),
+		read: (raw, s) =>
+			withNumbers(raw, 1, ([radiusBase]) => ({
+				...s,
+				foundations: { ...s.foundations, radiusBase },
+			})),
+	},
+	{
+		key: 'border',
+		write: (s) => list(s.foundations.borderBase),
+		read: (raw, s) =>
+			withNumbers(raw, 1, ([borderBase]) => ({
+				...s,
+				foundations: { ...s.foundations, borderBase },
+			})),
+	},
+	{
+		key: 'border-sizes',
+		write: (s) => list(s.foundations.borderSteps),
+		read: (raw, s) =>
+			withNumbers(raw, 1, ([borderSteps]) => ({
+				...s,
+				foundations: saneFoundations({ ...s.foundations, borderSteps }),
+			})),
+	},
+	{
+		key: 'shadow-intensity',
+		write: (s) => list(s.foundations.shadowIntensity),
+		read: (raw, s) =>
+			withNumbers(raw, 1, ([shadowIntensity]) => ({
+				...s,
+				foundations: saneFoundations({ ...s.foundations, shadowIntensity }),
+			})),
+	},
+	{
+		// Light, then dark.
+		key: 'shadow-color',
+		write: (s) =>
+			list(
+				bareHex(s.foundations.shadowColor),
+				bareHex(s.foundations.shadowColorDark)
+			),
+		read: (raw, s) => {
+			const hexes = raw.split(',').map((h) => h.trim().toUpperCase())
+			if (hexes.length !== 2 || !hexes.every((h) => HEX.test(h))) return null
+			return {
+				...s,
+				foundations: {
+					...s.foundations,
+					shadowColor: `#${hexes[0]}`,
+					shadowColorDark: `#${hexes[1]}`,
+				},
+			}
+		},
+	},
+]
+
+const DEFAULT_VALUES = new Map(
+	FIELDS.map((f) => [f.key, f.write(defaultSharedSystem())])
+)
+
+export const encodeSystem = (state: SharedSystem): string => {
+	const fields = FIELDS.flatMap((f) => {
+		const value = f.write(state)
+		return value === DEFAULT_VALUES.get(f.key) ? [] : [`${f.key}=${value}`]
+	})
+	return fields.length > 0
+		? [`v=${FORMAT_VERSION}`, ...fields].join('&')
+		: ''
+}
+
+// A link pasted through a chat app may come back with its commas and colons
+// percent-encoded.
+const uriDecoded = (raw: string): string => {
+	try {
+		return decodeURIComponent(raw)
+	} catch {
+		return raw
+	}
+}
+
+const fromFields = (params: Map<string, string>): SharedSystem =>
+	FIELDS.reduce((s, f) => {
+		const raw = params.get(f.key)
+		return (raw !== undefined && f.read(uriDecoded(raw), s)) || s
+	}, defaultSharedSystem())
+
+// --- Before format 2 ---
+// One positional segment per section, each the engine's legacy encoding.
+// Each also carried its own screen widths; the page has one pair, so the
+// type segment's win, then space's. There was no prefix.
+const fromLegacy = (segments: Map<string, string>): SharedSystem | null => {
+	const p = segments.get('p')
+	const t = segments.get('t')
+	const s = segments.get('s')
+	const f = segments.get('f')
+	const palette = p ? colorUtils.decodePalette(p) : []
+	const type = t ? decodeConfig(t) : null
+	const spaceGrid = s ? decodeSpaceGrid(s) : null
+	const foundations = f ? decodeFoundations(f) : null
+	if (palette.length === 0 && !type && !spaceGrid && !foundations) return null
+	const { minViewport, maxViewport } = type ?? spaceGrid?.space ?? DEFAULT_TYPE_CONFIG
+	return {
+		palette: palette.length > 0 ? palette : defaultPalette(),
+		type: { ...(type ?? DEFAULT_TYPE_CONFIG), minViewport, maxViewport },
+		space: { ...(spaceGrid?.space ?? DEFAULT_SPACE), minViewport, maxViewport },
+		grid: { ...(spaceGrid?.grid ?? DEFAULT_GRID), minViewport, maxViewport },
+		foundations: foundations ?? DEFAULT_FOUNDATIONS,
+		prefix: '',
+	}
+}
+
+// A link that holds only defaults holds nothing, as far as the page cares:
+// there's nothing to load, and nothing to offer to restore.
+const unlessDefault = (state: SharedSystem | null): SharedSystem | null =>
+	state && encodeSystem(state) !== '' ? state : null
+
+const params = (encoded: string): Map<string, string> => {
+	const out = new Map<string, string>()
+	for (const segment of encoded.split('&')) {
+		const eq = segment.indexOf('=')
+		if (eq < 1) continue
+		const value = segment.slice(eq + 1)
+		if (value) out.set(segment.slice(0, eq), value)
+	}
+	return out
+}
+
+// Null when the string holds nothing valid, or only the defaults. A version
+// this page doesn't know is null too: its fields can't be trusted to mean
+// what they mean here.
+export const decodeSystem = (encoded: string): SharedSystem | null => {
+	const fields = params(encoded)
+	const version = fields.get('v')
+	if (version === undefined) return unlessDefault(fromLegacy(fields))
+	if (version === String(FORMAT_VERSION)) return unlessDefault(fromFields(fields))
+	return null
+}
+
+// The per-section keys the autosave wrote before format 2, each holding that
+// section's legacy segment. Read only to restore a save from then; they're
+// never written again.
+const LEGACY_STORAGE_KEYS = [
+	['p', 'color-scale-generator:palette'],
+	['t', 'designer-utils:type-scale'],
+	['s', 'designer-utils:space-grid'],
+	['f', 'designer-utils:foundations'],
+] as const
+
+// The previous session's autosave, or null when there's none or it's just
+// the defaults (so the restore banner never offers to "restore" those).
+// Client-only.
+export const readSavedSystem = (): SharedSystem | null => {
+	const read = (key: string): string | null => {
+		try {
+			return window.localStorage.getItem(key)
+		} catch {
+			return null
+		}
+	}
+	const saved = read(STORAGE_KEY)
+	if (saved !== null) return decodeSystem(saved)
+	const legacy = new Map<string, string>()
+	for (const [segment, key] of LEGACY_STORAGE_KEYS) {
+		const value = read(key)
+		if (value) legacy.set(segment, value)
+	}
+	return unlessDefault(fromLegacy(legacy))
+}

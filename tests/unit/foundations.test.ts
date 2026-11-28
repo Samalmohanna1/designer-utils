@@ -4,7 +4,6 @@ import {
 	BORDER_LADDER,
 	DEFAULT_FOUNDATIONS,
 	decodeFoundations,
-	encodeFoundations,
 	foundationsToSvg,
 	generateBorders,
 	generateElevation,
@@ -68,16 +67,13 @@ test('intensity scales both modes together', () => {
 	assert.ok(doubled.layers[0].alpha > base.layers[0].alpha)
 })
 
-test('the foundations config survives a round trip through its hash segment', () => {
-	const config = {
+test('the 6-part segment, the last before format 2, still decodes', () => {
+	assert.deepEqual(decodeFoundations('12|1|3|1|1e4d8c|A51D1D'), {
 		...DEFAULT_FOUNDATIONS,
 		radiusBase: 12,
 		shadowColor: '#1E4D8C',
 		shadowColorDark: '#A51D1D',
-	}
-	assert.deepEqual(decodeFoundations(encodeFoundations(config)), config)
-	// Four numbers and two hexes: nothing for motion any more.
-	assert.equal(encodeFoundations(config).split('|').length, 6)
+	})
 })
 
 test('a 9-part segment from when motion was picked still decodes', () => {

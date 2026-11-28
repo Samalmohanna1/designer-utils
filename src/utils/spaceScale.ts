@@ -108,7 +108,6 @@ export interface GridConfig {
 	containerMax: number // max container width (px)
 	minGutter: number // gutter at the min viewport (px)
 	maxGutter: number // gutter at the max viewport (px)
-	columnMax: number // a column's max width (px)
 	columns: number
 	roundMinColumn: 'none' | 'up' | 'down'
 }
@@ -119,7 +118,6 @@ export const DEFAULT_GRID: GridConfig = {
 	containerMax: 1240,
 	minGutter: 16,
 	maxGutter: 32,
-	columnMax: 60,
 	columns: 12,
 	roundMinColumn: 'none',
 }
@@ -280,30 +278,26 @@ export const gutterClampFor = (config: GridConfig): string =>
 // px formatted for display, trimming trailing zeros (e.g. "7.17px", "60px").
 export const px = (n: number): string => `${round(n, 2)}px`
 
-// --- Shareable config serialization (space + grid) ---
-// The combined config encodes to a fixed comma-separated list for the URL hash.
-// Order is locked; decodeConfig drops malformed input so the caller falls back
-// to the default. Mirrors typeScale's encodeConfig/decodeConfig.
+export const ROUND_MODES: readonly GridConfig['roundMinColumn'][] = [
+	'none',
+	'up',
+	'down',
+]
 
-const ROUND_CODES = { none: 0, up: 1, down: 2 } as const
-const ROUND_FROM_CODE: GridConfig['roundMinColumn'][] = ['none', 'up', 'down']
+// What a link can't be trusted with: a grid needs a whole number of
+// columns, at least one.
+export const saneGrid = (grid: GridConfig): GridConfig => ({
+	...grid,
+	columns: Math.max(1, Math.round(grid.columns)),
+})
 
-export const encodeSpaceGrid = (
-	space: SpaceConfig,
-	grid: GridConfig
-): string =>
-	[
-		space.minViewport,
-		space.maxViewport,
-		space.minBase,
-		space.maxBase,
-		grid.containerMax,
-		grid.minGutter,
-		grid.maxGutter,
-		grid.columnMax,
-		grid.columns,
-		ROUND_CODES[grid.roundMinColumn],
-	].join(',')
+// --- Links from before format 2 ---
+// Share links and autosaves are written by utils/systemLink now. Before
+// that, space + grid were ten comma-separated numbers: the screen widths,
+// the space unit at each, the container, the gutter at each, a column max
+// width the grid never used (skipped), the column count, and a rounding
+// code (0 none, 1 up, 2 down). Malformed input decodes to null so the
+// caller falls back to the default.
 
 export const decodeSpaceGrid = (
 	encoded: string
@@ -311,22 +305,21 @@ export const decodeSpaceGrid = (
 	if (!encoded) return null
 	const p = encoded.split(',').map((x) => parseFloat(x.trim()))
 	if (p.length !== 10 || p.some((n) => !Number.isFinite(n))) return null
-	const [minV, maxV, minB, maxB, cMax, minG, maxG, colMax, cols, roundCode] = p
+	const [minV, maxV, minB, maxB, cMax, minG, maxG, , cols, roundCode] = p
 	const space: SpaceConfig = {
 		minViewport: minV,
 		maxViewport: maxV,
 		minBase: minB,
 		maxBase: maxB,
 	}
-	const grid: GridConfig = {
+	const grid = saneGrid({
 		minViewport: minV,
 		maxViewport: maxV,
 		containerMax: cMax,
 		minGutter: minG,
 		maxGutter: maxG,
-		columnMax: colMax,
-		columns: Math.max(1, Math.round(cols)),
-		roundMinColumn: ROUND_FROM_CODE[roundCode] ?? 'none',
-	}
+		columns: cols,
+		roundMinColumn: ROUND_MODES[roundCode] ?? 'none',
+	})
 	return { space, grid }
 }
