@@ -20,6 +20,15 @@ const awaitHydrated = async (page: Page): Promise<void> => {
 	await expect(page.locator('pre code')).toHaveClass(/language-/)
 }
 
+// Unfold one elevation mode's palette swatches ('Light' or 'Dark').
+const openShadowPalette = async (page: Page, mode: string): Promise<void> => {
+	await page
+		.locator('#foundations')
+		.getByRole('group', { name: mode, exact: true })
+		.getByRole('button', { name: 'Pick from palette' })
+		.click()
+}
+
 test('one page carries every section', async ({ page }) => {
 	await page.goto(BASE)
 	await expect(page).toHaveTitle(/Design System Foundations/)
@@ -104,9 +113,9 @@ test('the shared viewport control drives type, space, and grid', async ({
 	await page.goto(BASE)
 	// The export block below re-renders live off the same state.
 	await expect(page.locator('pre code')).toHaveClass(/language-/)
-	await page.getByLabel('Max viewport').fill('1200')
-	await expect(page.getByText('At max viewport (1200px)')).toBeVisible()
-	await expect(page.getByText('Base size @max (1200px)')).toBeVisible()
+	await page.getByLabel('Desktop width').fill('1200')
+	await expect(page.getByText('Desktop (1200px)')).toBeVisible()
+	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
 	const code = page.locator('pre code')
 	await expect(code).toContainText(
 		'--step-0: clamp(1.125rem, 1.0795rem + 0.2273vw, 1.25rem)'
@@ -153,16 +162,21 @@ test('foundations previews every layer and offers every palette shade for shadow
 	// Scoped to the section — the export code block repeats these strings.
 	const foundations = page.locator('#foundations')
 	await expect(foundations.getByText('9999px')).toBeVisible()
-	await expect(foundations.getByLabel('Sizes')).toHaveValue('3')
+	await expect(foundations.getByLabel('How many sizes')).toHaveValue('3')
 	await expect(foundations.getByText('Light', { exact: true })).toBeVisible()
 	await expect(foundations.getByText('Dark', { exact: true })).toBeVisible()
 	await expect(
 		foundations.getByText('cubic-bezier(0.4, 0, 0.2, 1)')
 	).toBeVisible()
-	// The default palette's full ramp is offered, not just 500/900, and each
-	// color mode tints independently.
+	// The palette swatches are folded away until asked for, per mode.
 	const light = foundations.getByLabel(/^Light shadow color blue-300,/)
 	const dark = foundations.getByLabel(/^Dark shadow color blue-700,/)
+	await expect(light).toHaveCount(0)
+	await openShadowPalette(page, 'Light')
+	await expect(dark).toHaveCount(0)
+	await openShadowPalette(page, 'Dark')
+	// The default palette's full ramp is offered, not just 500/900, and each
+	// color mode tints independently.
 	await expect(light).toBeVisible()
 	await light.click()
 	await expect(light).toHaveAttribute('aria-pressed', 'true')
@@ -204,6 +218,7 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	)
 
 	// A palette swatch shows up in the hex field too.
+	await openShadowPalette(page, 'Light')
 	const swatch = foundations.getByLabel(/^Light shadow color blue-300,/)
 	const swatchHex = (await swatch.getAttribute('aria-label'))!.split(', ')[1]
 	await swatch.click()
@@ -211,17 +226,15 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	await expect(picker).toHaveValue(new RegExp(`^${swatchHex}$`, 'i'))
 })
 
-test('the Foundations link to Export keeps the state in the URL', async ({
+test('previews draw in the first scale color, not the site blue', async ({
 	page,
 }) => {
 	await page.goto(`${BASE}/#p=red:E11D48`)
 	await awaitHydrated(page)
-	await page
-		.locator('#foundations')
-		.getByRole('link', { name: 'Export' })
-		.click()
-	await expect(page.locator('#export')).toBeInViewport()
-	expect(new URL(page.url()).hash).toBe('#p=red:E11D48')
+	// The md radius (the 8px default base) — the only inline 8px radius.
+	await expect(
+		page.locator('#foundations span[style*="border-radius: 8px"]')
+	).toHaveCSS('background-color', 'rgb(225, 29, 72)')
 })
 
 test('export section merges every layer into one CSS file', async ({
@@ -322,7 +335,7 @@ test('legacy per-tool links redirect, keep their state, and unify the viewport',
 	await page.waitForURL(/\/#t=320,1200/)
 	await expect(page.locator('#type')).toBeInViewport()
 	// The legacy segment's viewport anchors landed in the shared control…
-	await expect(page.getByLabel('Max viewport')).toHaveValue('1200')
+	await expect(page.getByLabel('Desktop width')).toHaveValue('1200')
 	// …and were stamped onto the space config too (one viewport everywhere).
-	await expect(page.getByText('Base size @max (1200px)')).toBeVisible()
+	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
 })

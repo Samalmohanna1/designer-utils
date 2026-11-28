@@ -20,6 +20,11 @@ test('the default @min base lands on a clean 4/8pt ramp', () => {
 		sizes.map((s) => s.label),
 		['3xs', '2xs', 'xs', 's', 'm', 'l', 'xl', '2xl', '3xl']
 	)
+	// Each size reports its multiplier (the "× s" column), and `s` is the unit.
+	assert.deepEqual(
+		sizes.map((s) => s.multiplier),
+		[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6]
+	)
 })
 
 test('sizes scale with the base', () => {

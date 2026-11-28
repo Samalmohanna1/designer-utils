@@ -59,8 +59,8 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phase 0 shipped (#60); phase 1 visual half on
-`style/visual-cleanup`, copy half next (`feature/clarity-copy`) · **Type:**
+**Status:** phases 0 (#60) and 1 visual (#62) shipped; phase 1 copy on
+`feature/clarity-copy`; phase 2 next · **Type:**
 `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -112,16 +112,24 @@ look is over the top, and the bottom bar could do more.
 - [x] Three button variants (primary / secondary / ghost) with quieter
       hovers than the current invert-to-black. (`buttonClass`, plus
       selected / success / danger / terminal states.)
-- [ ] Copy: one-sentence section intros; explanations move to one-line
+- [x] Copy: one-sentence section intros; explanations move to one-line
       helper text at the field; deeper "why" behind an info popover.
-- [ ] Space & Grid relabel: "Space unit · mobile / desktop" with helper text
+      (`Field`'s `hint`; a `MoreInfo` disclosure rather than a floating
+      popover — native, accessible, no positioning. Mobile/Desktop replaces
+      min/max everywhere it's shown.)
+- [x] Space & Grid relabel: "Space unit · mobile / desktop" with helper text
       (the `s` step; every size is a multiple); a "× s" multiplier column;
       intro says mobile/desktop become Figma modes. Pairs explained in one
       line ("grows from one size on mobile to the next on desktop").
-- [ ] Previews (space, radii, motion) in the user's own primary color, not
-      the site blue.
-- [ ] Elevation: palette swatches move into a "Pick from palette" popover;
+- [x] Previews (space, radii, motion) in the user's own primary color, not
+      the site blue. (The first scale's base color.)
+- [x] Elevation: palette swatches move into a "Pick from palette" popover;
       larger preview cards so a tint is actually visible at 8–25% alpha.
+      (A per-mode disclosure, folded by default.)
+- [ ] Follow-up: secondary text in `black-300` (table headers, px readouts,
+      units) is AA, not the AAA the chrome targets. New copy uses
+      `black-400`; the existing uses need a pass, plus a pinned pair in
+      theme.test.ts.
 - [x] Copy/Download buttons stand out from the terminal in dark mode.
 
 #### Phase 2 — export + global bar (`feature`)

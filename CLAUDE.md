@@ -133,7 +133,8 @@ src/
     FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation/motion; shadow tint pickable from every shade of the live palette prop.
     ExportSection.tsx     Export section (was SystemExport.tsx). Renders the one ExportBlock from the LIVE SystemState prop — no localStorage indirection.
     ExportBlock.tsx       The shared export panel (format select, scoped Prism highlight, Copy Code + Download, optional prefix field, plus `notice`/`actions` slots the tokens format fills). Controls share CONTROL_CLASS so the selects and the prefix input line up.
-    Field.tsx             The shared labeled number input (was triplicated across sections).
+    Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
+    MoreInfo.tsx          The "How … works" disclosure (native <details>) for anything longer than a one-line intro or hint.
     CvdBar.tsx            Fixed bottom bar; toggles a page-wide color-blindness SVG filter.
   hooks/
     useHashSync.ts        URL-hash persistence (mount read → hydrated gate → replaceState live-sync; decode owns URI-decoding) + useAutosave (write-on-change localStorage). Used by DesignSystemApp.
@@ -290,6 +291,15 @@ in the foreground and independent of any dev server the user is running.
 
 ## Design system & UX standards
 
+- **Copy: short, at the point of use, in the user's words.** Users said the
+  long descriptions went unread and still left them confused about what a
+  control was *for*. So: a section intro is one sentence; what a value *is*
+  goes in that field's `hint` (one line); anything longer goes in a
+  `MoreInfo` disclosure, closed by default. Say **Mobile / Desktop** — never
+  `min`/`max`, `@min`/`@max`, or "viewport anchor" — for the two screen
+  widths, because that's also what the Figma modes are called. Name what a
+  base value is the base *of* (`Space unit`, the `s` size; `Body size`, step
+  0).
 - **Pull colors, type, and spacing from the `@theme` tokens** in
   [global.css](./src/styles/global.css) rather than inventing inline values. If
   a value isn't there, add it to `@theme` first, then use it — and never reach
@@ -588,8 +598,9 @@ the live page reflects the merged commit before calling anything fixed.
   `snapshotFromParts` unifies them (a type segment's anchors win, then
   space's) — a legacy single-tool link therefore sets the viewport for the
   whole page. The type/space sections show the current anchors in their
-  legends/labels (`At max viewport (1440px)`, `Base size @max (1440px)`) but
-  have no viewport inputs of their own.
+  legends and hints (`Desktop (1440px)`, "Grows to this by 1440px") but have
+  no viewport inputs of their own. The control itself is labeled **Mobile
+  width** / **Desktop width**.
 - **Space & Grid** — the space section
   ([SpaceSection](./src/components/SpaceSection.tsx) at `#space`). Math lives
   in [spaceScale.ts](./src/utils/spaceScale.ts), which
@@ -606,8 +617,12 @@ the live page reflects the merged commit before calling anything fixed.
   **Engine emitters** (consumed by the Export section): `toCss` → `--space-*`
   + the grid `:root` plus `.u-container`/`.u-grid` (all prefix-aware);
   `toTailwind` → `@theme` with `--spacing-*`; `spaceTokensObject` → DTCG
-  under `space`/`grid` groups, see **Fluid values as tokens**. Preview
-  swatches/bars use the blue-500 token (not Utopia's pink); size rows show px
+  under `space`/`grid` groups, see **Fluid values as tokens**. The base is
+  labeled **Space unit · mobile / desktop** (the `s` size), and each size
+  reports its `multiplier` for the table's "× s" column. Preview
+  swatches/bars draw in the user's first scale color (`previewColor` from
+  `DesignSystemApp`, also used by the radii and motion previews — so the
+  previews show the user's system, not the site's blue); size rows show px
   and rem. The config serializes to the `s=` segment
   (`encodeSpaceGrid`/`decodeSpaceGrid`, ten numbers). Output matches
   utopia.fyi for the same inputs.
@@ -623,12 +638,15 @@ the live page reflects the merged commit before calling anything fixed.
   ambient shadow pair; fixed geometry, opacity scaled by one shared intensity
   control, and **a shadow color per color mode** — `shadowColor` for light,
   `shadowColorDark` for dark — each pickable from **EVERY shade of every live
-  scale** (the `palette` prop from `DesignSystemApp` — one swatch row per
-  scale, all 10 shades, plus a native picker with a `HexInput` beside it —
-  both always show the current tint. There is deliberately no black swatch
-  or preset beside them: users read it as the current-color readout and
-  reported it "didn't update"; type `000000` to get back to the default).
-  The two tints are
+  scale** (the `palette` prop from `DesignSystemApp`: one swatch row per
+  scale, all 10 shades, folded behind a per-mode **Pick from palette**
+  toggle because both modes' rows were most of the section's height — each
+  mode is a `role='group'` named by its Light/Dark h4 — plus a native picker
+  with a `HexInput` beside it; both always show the current tint. There is
+  deliberately no black swatch or preset beside them: users read it as the
+  current-color readout and reported it "didn't update"; type `000000` to
+  get back to the default). Larger preview cards with more room around them,
+  since a tint at 8–25% alpha only shows across a wide shadow. The two tints are
   independent (both default to black, so a system that wants one tint just
   sets both the same); the section lays each mode's picker directly above the
   fixed `preview-*` panel it drives, two columns from `lg:` and stacked

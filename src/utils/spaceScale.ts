@@ -44,6 +44,7 @@ export const DEFAULT_SPACE: SpaceConfig = {
 
 export interface SpaceSize {
 	label: string
+	multiplier: number // × the base (the `s` size)
 	minSize: number // px at minViewport
 	maxSize: number // px at maxViewport
 	clamp: string
@@ -58,7 +59,7 @@ export interface SpacePair {
 	clamp: string
 }
 
-// Every size as { label, min px, max px, clamp() }.
+// Every size as { label, multiplier, min px, max px, clamp() }.
 export const generateSpaceSizes = (config: SpaceConfig): SpaceSize[] => {
 	const { minViewport, maxViewport, minBase, maxBase } = config
 	return SPACE_SIZES.map(({ label, multiplier }) => {
@@ -66,6 +67,7 @@ export const generateSpaceSizes = (config: SpaceConfig): SpaceSize[] => {
 		const maxSize = maxBase * multiplier
 		return {
 			label,
+			multiplier,
 			minSize,
 			maxSize,
 			clamp: clampFor(minSize, maxSize, minViewport, maxViewport),

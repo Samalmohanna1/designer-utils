@@ -1,5 +1,8 @@
 // A labeled number input wired to one config field, shared by every section.
 // Empty/NaN keeps the last valid value so the field stays editable mid-typing.
+// `hint` is one line under the input saying what the value *is* (screen
+// readers get it through aria-describedby) — the explanation belongs at the
+// field, not in a paragraph above the section.
 const Field: React.FC<{
 	id: string
 	label: string
@@ -8,8 +11,9 @@ const Field: React.FC<{
 	min?: number
 	max?: number
 	step?: number
+	hint?: React.ReactNode
 	onChange: (v: number) => void
-}> = ({ id, label, unit, value, min, max, step, onChange }) => (
+}> = ({ id, label, unit, value, min, max, step, hint, onChange }) => (
 	<div className='space-y-3xs'>
 		<label
 			htmlFor={id}
@@ -26,6 +30,7 @@ const Field: React.FC<{
 				max={max}
 				step={step}
 				value={value}
+				aria-describedby={hint ? `${id}-hint` : undefined}
 				onChange={(e) => {
 					const v = parseFloat(e.target.value)
 					if (!Number.isNaN(v)) onChange(v)
@@ -34,6 +39,11 @@ const Field: React.FC<{
 			/>
 			{unit && <span className='text-step--2 text-black-300'>{unit}</span>}
 		</div>
+		{hint && (
+			<p id={`${id}-hint`} className='text-step--2 leading-snug'>
+				{hint}
+			</p>
+		)}
 	</div>
 )
 

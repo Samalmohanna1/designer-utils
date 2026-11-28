@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Field from './Field'
+import MoreInfo from './MoreInfo'
 import SectionHeading from './SectionHeading'
 import SubHeading from './SubHeading'
 import {
@@ -224,12 +225,22 @@ const TypeSection: React.FC<{
 	return (
 		<>
 			<SectionHeading section='type'>Type Scale</SectionHeading>
-			<p className='text-step--1 mb-s max-w-prose'>
-				Pick your font families first, then set a font size and
-				modular-scale ratio at each viewport anchor. Every step fluidly
-				interpolates with a CSS{' '}
-				<code className='font-bold'>clamp()</code>.
+			<p className='text-step--1 mb-2xs max-w-prose'>
+				Pick fonts, then a body size and ratio for mobile and desktop.
 			</p>
+			<MoreInfo summary='How the type scale works'>
+				<p>
+					Step 0 is your body text. Each step up is the one below times
+					the <strong>ratio</strong> (step 1 = body × ratio, step 2 =
+					body × ratio², …); each step down divides by it.
+				</p>
+				<p>
+					A larger ratio on desktop makes headings grow faster than body
+					text as the screen widens. Between the two widths every step
+					scales smoothly, and in Figma mobile and desktop become two
+					modes of the same variables.
+				</p>
+			</MoreInfo>
 
 			{/* Font stacks — chosen before the scale is sized. */}
 			<SubHeading>Font stacks</SubHeading>
@@ -270,19 +281,12 @@ const TypeSection: React.FC<{
 						placeholder='https://your-cdn.com/fonts.css'
 						className='h-9 w-full max-w-xl rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--2 font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-600'
 					/>
-					<p className='text-step--2 text-black-300 max-w-prose'>
-						Hosting your own fonts? Paste the stylesheet URL that
-						declares the <code>@font-face</code> rules, then type the
-						family name into a stack above. It loads here for the
-						preview and ships as an <code>@import</code> in the
-						exports.
+					<p className='text-step--2 max-w-prose'>
+						Self-hosting? Link the stylesheet with your{' '}
+						<code>@font-face</code> rules, then type the family name
+						into a stack above.
 					</p>
 				</div>
-				<p className='text-step--2 text-black-300 max-w-prose'>
-					System stacks (modernfontstacks.com) are OS-native — zero
-					downloads. Google Fonts load from fonts.googleapis.com in the
-					preview and add an <code>@import</code> to the exported CSS.
-				</p>
 			</section>
 
 			{/* Controls: size + ratio at each shared viewport anchor */}
@@ -291,12 +295,12 @@ const TypeSection: React.FC<{
 				<div className='grid gap-s sm:grid-cols-2'>
 					<fieldset className='space-y-2xs'>
 						<legend className='text-step--2 font-roboto-condensed uppercase tracking-tight mb-3xs'>
-							At min viewport ({config.minViewport}px)
+							Mobile ({config.minViewport}px)
 						</legend>
 						<div className='grid grid-cols-2 gap-2xs'>
 							<Field
 								id='min-size'
-								label='Font size'
+								label='Body size'
 								unit='px'
 								min={1}
 								value={config.minFontSize}
@@ -304,7 +308,7 @@ const TypeSection: React.FC<{
 							/>
 							<RatioField
 								id='min-ratio'
-								label='Type scale'
+								label='Ratio'
 								value={config.minRatio}
 								onChange={(v) => set('minRatio', v)}
 							/>
@@ -313,12 +317,12 @@ const TypeSection: React.FC<{
 
 					<fieldset className='space-y-2xs'>
 						<legend className='text-step--2 font-roboto-condensed uppercase tracking-tight mb-3xs'>
-							At max viewport ({config.maxViewport}px)
+							Desktop ({config.maxViewport}px)
 						</legend>
 						<div className='grid grid-cols-2 gap-2xs'>
 							<Field
 								id='max-size'
-								label='Font size'
+								label='Body size'
 								unit='px'
 								min={1}
 								value={config.maxFontSize}
@@ -326,7 +330,7 @@ const TypeSection: React.FC<{
 							/>
 							<RatioField
 								id='max-ratio'
-								label='Type scale'
+								label='Ratio'
 								value={config.maxRatio}
 								onChange={(v) => set('maxRatio', v)}
 							/>
@@ -335,10 +339,10 @@ const TypeSection: React.FC<{
 				</div>
 
 				<div className='flex flex-wrap gap-s mt-s'>
-					<div className='w-28'>
+					<div className='w-36'>
 						<Field
 							id='steps-up'
-							label='Steps up'
+							label='Steps above body'
 							min={0}
 							step={1}
 							value={config.stepsUp}
@@ -347,10 +351,10 @@ const TypeSection: React.FC<{
 							}
 						/>
 					</div>
-					<div className='w-28'>
+					<div className='w-36'>
 						<Field
 							id='steps-down'
-							label='Steps down'
+							label='Steps below body'
 							min={0}
 							step={1}
 							value={config.stepsDown}

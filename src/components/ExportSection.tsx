@@ -83,10 +83,8 @@ const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
 		<>
 			<SectionHeading section='export'>Export</SectionHeading>
 			<p className='text-step--1 mb-s max-w-prose'>
-				Your whole design system in one file — color scales, type scale
-				&amp; fonts, space &amp; grid, and foundations, live from the
-				sections above. The Markdown style guide documents the color
-				palette.
+				Everything above, as CSS, Tailwind, a Markdown style guide, or
+				Figma variables.
 			</p>
 			<ExportBlock
 				id='system-format'

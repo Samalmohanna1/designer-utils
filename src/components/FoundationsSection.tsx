@@ -21,12 +21,14 @@ const sectionClass = 'mb-l'
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
-// picked from any shade of any scale.
+// picked from any shade of any scale; `previewColor` is the first scale, so
+// the radii and motion previews show the user's system, not the site's blue.
 const FoundationsSection: React.FC<{
 	config: FoundationsConfig
 	onChange: (next: FoundationsConfig) => void
 	palette: { slug: string; color: string }[]
-}> = ({ config, onChange, palette }) => {
+	previewColor: string
+}> = ({ config, onChange, palette, previewColor }) => {
 	const set = <K extends keyof FoundationsConfig>(
 		key: K,
 		value: FoundationsConfig[K]
@@ -58,6 +60,9 @@ const FoundationsSection: React.FC<{
 
 	// Which easing demos are in their "played" position.
 	const [played, setPlayed] = useState<Record<string, boolean>>({})
+	// Each mode's palette swatches stay folded away until asked for — every
+	// shade of every scale, twice, was most of this section's height.
+	const [paletteOpen, setPaletteOpen] = useState<Record<string, boolean>>({})
 
 	// One entry per color mode: its own tint, its own fixed preview surface.
 	const shadowModes: {
@@ -113,35 +118,20 @@ const FoundationsSection: React.FC<{
 		<>
 			<SectionHeading section='foundations'>Foundations</SectionHeading>
 			<p className='text-step--1 mb-s max-w-prose'>
-				The token layers beyond color, type, and space: corner radii,
-				border widths, elevation, and motion. Grab everything from the{' '}
-				<a
-					href='#export'
-					onClick={(e) => {
-						// The URL hash carries the design-system state, so
-						// scroll rather than navigate (same as the site nav).
-						e.preventDefault()
-						document
-							.getElementById('export')
-							?.scrollIntoView({ behavior: 'smooth' })
-					}}
-					className='underline font-bold'
-				>
-					Export
-				</a>{' '}
-				section below.
+				Corner radii, border widths, elevation, and motion.
 			</p>
 
 			{/* Radii */}
 			<SubHeading>Corner radii</SubHeading>
 			<section className={sectionClass}>
-				<div className='w-40 mb-s'>
+				<div className='max-w-xs mb-s'>
 					<Field
 						id='radius-base'
 						label='Base radius (md)'
 						unit='px'
 						min={0}
 						value={config.radiusBase}
+						hint='sm is ½×, lg 2×, xl 4×; full makes a pill.'
 						onChange={(v) => set('radiusBase', v)}
 					/>
 				</div>
@@ -149,8 +139,11 @@ const FoundationsSection: React.FC<{
 					{radii.map((r) => (
 						<div key={r.label} className='space-y-3xs text-center'>
 							<span
-								className='block w-20 h-20 bg-blue-500 border border-black-100'
-								style={{ borderRadius: `${r.px}px` }}
+								className='block w-20 h-20 border border-black-100'
+								style={{
+									borderRadius: `${r.px}px`,
+									backgroundColor: previewColor,
+								}}
 							/>
 							<span className='block text-step--2 font-roboto-condensed font-bold uppercase'>
 								{r.label}
@@ -167,7 +160,7 @@ const FoundationsSection: React.FC<{
 			<SubHeading>Border widths</SubHeading>
 			<section className={sectionClass}>
 				<div className='flex flex-wrap gap-s mb-s'>
-					<div className='w-40'>
+					<div className='max-w-xs'>
 						<Field
 							id='border-base'
 							label='Base width (s)'
@@ -175,13 +168,14 @@ const FoundationsSection: React.FC<{
 							min={0.5}
 							step={0.5}
 							value={config.borderBase}
+							hint='m is 2×, l 4×, xl 6×, and so on.'
 							onChange={(v) => set('borderBase', v)}
 						/>
 					</div>
 					<div className='w-40'>
 						<Field
 							id='border-steps'
-							label='Sizes'
+							label='How many sizes'
 							min={1}
 							max={BORDER_LADDER.length}
 							step={1}
@@ -223,9 +217,13 @@ const FoundationsSection: React.FC<{
 
 			{/* Elevation */}
 			<SubHeading>Elevation</SubHeading>
+			<p className='text-step--2 mb-s max-w-prose'>
+				Five levels, with a shadow color for each theme. Dark-theme
+				shadows are drawn stronger so they still read on dark surfaces.
+			</p>
 			<section className={sectionClass}>
 				{/* Intensity scales both modes; the tint is per-mode below. */}
-				<div className='w-40 mb-s'>
+				<div className='max-w-xs mb-s'>
 					<Field
 						id='shadow-intensity'
 						label='Intensity'
@@ -233,6 +231,7 @@ const FoundationsSection: React.FC<{
 						max={2}
 						step={0.25}
 						value={config.shadowIntensity}
+						hint='Shadow strength, from 0.5× to 2×.'
 						onChange={(v) =>
 							set('shadowIntensity', Math.min(2, Math.max(0.5, v)))
 						}
@@ -244,9 +243,17 @@ const FoundationsSection: React.FC<{
 				    site itself is in. */}
 				<div className='grid gap-s lg:grid-cols-2'>
 					{shadowModes.map((m) => (
-						<div key={m.mode} className='space-y-s'>
+						<div
+							key={m.mode}
+							role='group'
+							aria-labelledby={`elevation-${m.mode}-label`}
+							className='space-y-s'
+						>
 							<div className='space-y-2xs'>
-								<h4 className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
+								<h4
+									id={`elevation-${m.mode}-label`}
+									className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'
+								>
 									{m.label}
 								</h4>
 								<div className='space-y-3xs'>
@@ -276,32 +283,65 @@ const FoundationsSection: React.FC<{
 											onChange={(hex) => set(m.key, hex)}
 											className='h-9 w-24'
 										/>
+										<button
+											type='button'
+											aria-expanded={!!paletteOpen[m.mode]}
+											aria-controls={`shadow-palette-${m.mode}`}
+											onClick={() =>
+												setPaletteOpen((o) => ({
+													...o,
+													[m.mode]: !o[m.mode],
+												}))
+											}
+											className={`h-9 ${buttonClass('secondary')}`}
+										>
+											Pick from palette
+											<svg
+												xmlns='http://www.w3.org/2000/svg'
+												viewBox='0 0 320 512'
+												aria-hidden='true'
+												className={`w-2 h-2 fill-current transition-transform ${
+													paletteOpen[m.mode] ? '-rotate-90' : 'rotate-90'
+												}`}
+											>
+												<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
+											</svg>
+										</button>
 									</div>
 								</div>
-								{shadowRows.map((row) => (
+								{paletteOpen[m.mode] && (
 									<div
-										key={row.slug}
-										className='flex flex-wrap items-center gap-2xs'
+										id={`shadow-palette-${m.mode}`}
+										className='space-y-2xs'
 									>
-										<span className='w-20 shrink-0 text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
-											{row.slug}
-										</span>
-										<div className='flex flex-wrap gap-3xs'>
-											{row.swatches.map((s) =>
-												swatchButton(m, s)
-											)}
-										</div>
+										{shadowRows.map((row) => (
+											<div
+												key={row.slug}
+												className='flex flex-wrap items-center gap-2xs'
+											>
+												<span className='w-20 shrink-0 text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
+													{row.slug}
+												</span>
+												<div className='flex flex-wrap gap-3xs'>
+													{row.swatches.map((s) =>
+														swatchButton(m, s)
+													)}
+												</div>
+											</div>
+										))}
 									</div>
-								))}
+								)}
 							</div>
+							{/* Larger cards with room around them: at 8–25% alpha a
+							    tint is only visible across a wide shadow. */}
 							<div
-								className={`p-s rounded-lg border border-black-100 ${m.panel}`}
+								className={`p-m rounded-lg border border-black-100 ${m.panel}`}
 							>
-								<div className='flex flex-wrap gap-s'>
+								<div className='flex flex-wrap gap-m'>
 									{m.tokens.map((e, i) => (
 										<div
 											key={e.label}
-											className={`w-20 h-20 rounded-md flex items-center justify-center text-step--2 font-bold ${m.card}`}
+											className={`w-24 h-24 rounded-md flex items-center justify-center text-step--2 font-bold ${m.card}`}
 											style={{
 												boxShadow: elevationCss(e),
 											}}
@@ -365,8 +405,9 @@ const FoundationsSection: React.FC<{
 							</div>
 							<div className='relative h-6 rounded-full bg-cream-200 border border-black-50'>
 								<span
-									className='absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-blue-500'
+									className='absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full'
 									style={{
+										backgroundColor: previewColor,
 										left: played[e.label]
 											? 'calc(100% - 20px)'
 											: '4px',
