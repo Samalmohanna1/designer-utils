@@ -183,8 +183,18 @@ look is over the top, and the bottom bar could do more.
       guide), each with its own actions and an opt-in preview, with no
       format picker, per-mode buttons, or cards; color values joined the
       prefix in Settings; the nav became tabs and the bar lost Export.
-- [ ] A full visual pass over the page (asked for in the same review) —
-      needs screenshots of every section in both schemes first.
+- [x] Second review round (2026-11-28): "components feel horsey, they
+      take up so much space", "the type scale and preview should be
+      viewable at the same time", "Settings doesn't make sense — its items
+      could be in the bottom bar", "everything is full width, which makes
+      it repetitive and hard to tell the sections apart", "drop Tailwind",
+      "motion doesn't do much good". Tools now lay out controls beside a
+      preview canvas (`SplitLayout`), with compact fields; the screen
+      widths and prefix are labelled fields in the bar and Settings is
+      gone; the CSS color values moved into the CSS row; the grid gained a
+      column diagram; Tailwind and Motion are dropped (see Decisions).
+- [ ] A full visual pass over the page — needs screenshots of every
+      section in both schemes first (ask before taking any).
 
 #### Phase 3 — customizable ladders (`feature`)
 

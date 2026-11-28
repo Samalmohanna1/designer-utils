@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import Field from './Field'
 import MoreInfo from './MoreInfo'
 import SectionHeading from './SectionHeading'
-import SubHeading from './SubHeading'
-import { inputClass } from './buttonStyles'
+import SplitLayout from './SplitLayout'
+import { CONTROL_HEIGHT, inputClass } from './buttonStyles'
 import {
 	generateTypeScale,
 	pxToRem,
@@ -53,7 +53,8 @@ const DEVICE_ICON: Record<
 	},
 }
 
-// Ratio input plus a select of named ratios; either drives the value.
+// Ratio input plus a select of named ratios on one row; either drives the
+// value.
 const RatioField: React.FC<{
 	id: string
 	label: string
@@ -69,38 +70,43 @@ const RatioField: React.FC<{
 			>
 				{label}
 			</label>
-			<input
-				id={id}
-				type='number'
-				inputMode='decimal'
-				min={1}
-				step={0.001}
-				value={value}
-				onChange={(e) => {
-					const v = parseFloat(e.target.value)
-					if (!Number.isNaN(v)) onChange(v)
-				}}
-				className='h-9 w-full rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--1 font-mono tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-600'
-			/>
-			<select
-				aria-label={`${label} named ratio`}
-				value={name ? value : ''}
-				onChange={(e) => {
-					const v = parseFloat(e.target.value)
-					if (!Number.isNaN(v)) onChange(v)
-				}}
-				className={`${inputClass()} w-full`}
-			>
+			<div className='flex gap-3xs'>
+				<input
+					id={id}
+					type='number'
+					inputMode='decimal'
+					min={1}
+					step={0.001}
+					value={value}
+					onChange={(e) => {
+						const v = parseFloat(e.target.value)
+						if (!Number.isNaN(v)) onChange(v)
+					}}
+					className={`${CONTROL_HEIGHT} w-20 shrink-0 rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--1 font-mono tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-600`}
+				/>
+				<select
+					aria-label={`${label} named ratio`}
+					value={name ? value : ''}
+					onChange={(e) => {
+						const v = parseFloat(e.target.value)
+						if (!Number.isNaN(v)) onChange(v)
+					}}
+					className={`${inputClass()} min-w-0 flex-1`}
+				>
 				<option value=''>{name || 'Custom'}</option>
 				{NAMED_RATIOS.map((r) => (
 					<option key={r.value} value={r.value}>
 						{r.label} · {r.value}
-					</option>
-				))}
-			</select>
+						</option>
+					))}
+				</select>
+			</div>
 		</div>
 	)
 }
+
+const LEGEND =
+	'text-step--2 font-roboto-condensed font-bold uppercase tracking-tight mb-2xs'
 
 // The type section: the scale controls and a live preview. Viewport anchors
 // come from the shared viewport control (state lives in DesignSystemApp).
@@ -140,86 +146,81 @@ const TypeSection: React.FC<{
 				</p>
 			</MoreInfo>
 
-			{/* Controls: size + ratio at each shared viewport anchor */}
-			<SubHeading>Scale</SubHeading>
-			<section className='mb-xl'>
-				<div className='grid gap-s sm:grid-cols-2'>
-					<fieldset className='space-y-2xs'>
-						<legend className='text-step--2 font-roboto-condensed uppercase tracking-tight mb-3xs'>
-							Mobile ({config.minViewport}px)
-						</legend>
+			<SplitLayout
+				previewLabel='Type scale preview'
+				controls={
+					<>
+						{(
+							[
+								['min', 'Mobile', config.minViewport],
+								['max', 'Desktop', config.maxViewport],
+							] as const
+						).map(([anchor, label, width]) => (
+							<fieldset key={anchor}>
+								<legend className={LEGEND}>
+									{label} ({width}px)
+								</legend>
+								<div className='space-y-2xs'>
+									<div className='w-32'>
+										<Field
+											id={`${anchor}-size`}
+											label='Body size'
+											unit='px'
+											min={1}
+											value={
+												anchor === 'min'
+													? config.minFontSize
+													: config.maxFontSize
+											}
+											onChange={(v) =>
+												set(
+													anchor === 'min'
+														? 'minFontSize'
+														: 'maxFontSize',
+													v
+												)
+											}
+										/>
+									</div>
+									<RatioField
+										id={`${anchor}-ratio`}
+										label='Ratio'
+										value={
+											anchor === 'min' ? config.minRatio : config.maxRatio
+										}
+										onChange={(v) =>
+											set(anchor === 'min' ? 'minRatio' : 'maxRatio', v)
+										}
+									/>
+								</div>
+							</fieldset>
+						))}
 						<div className='grid grid-cols-2 gap-2xs'>
 							<Field
-								id='min-size'
-								label='Body size'
-								unit='px'
-								min={1}
-								value={config.minFontSize}
-								onChange={(v) => set('minFontSize', v)}
+								id='steps-up'
+								label='Steps above body'
+								min={0}
+								step={1}
+								value={config.stepsUp}
+								onChange={(v) =>
+									set('stepsUp', Math.max(0, Math.round(v)))
+								}
 							/>
-							<RatioField
-								id='min-ratio'
-								label='Ratio'
-								value={config.minRatio}
-								onChange={(v) => set('minRatio', v)}
-							/>
-						</div>
-					</fieldset>
-
-					<fieldset className='space-y-2xs'>
-						<legend className='text-step--2 font-roboto-condensed uppercase tracking-tight mb-3xs'>
-							Desktop ({config.maxViewport}px)
-						</legend>
-						<div className='grid grid-cols-2 gap-2xs'>
 							<Field
-								id='max-size'
-								label='Body size'
-								unit='px'
-								min={1}
-								value={config.maxFontSize}
-								onChange={(v) => set('maxFontSize', v)}
-							/>
-							<RatioField
-								id='max-ratio'
-								label='Ratio'
-								value={config.maxRatio}
-								onChange={(v) => set('maxRatio', v)}
+								id='steps-down'
+								label='Steps below body'
+								min={0}
+								step={1}
+								value={config.stepsDown}
+								onChange={(v) =>
+									set('stepsDown', Math.max(0, Math.round(v)))
+								}
 							/>
 						</div>
-					</fieldset>
-				</div>
+					</>
+				}
+			>
 
-				<div className='flex flex-wrap gap-s mt-s'>
-					<div className='w-36'>
-						<Field
-							id='steps-up'
-							label='Steps above body'
-							min={0}
-							step={1}
-							value={config.stepsUp}
-							onChange={(v) =>
-								set('stepsUp', Math.max(0, Math.round(v)))
-							}
-						/>
-					</div>
-					<div className='w-36'>
-						<Field
-							id='steps-down'
-							label='Steps below body'
-							min={0}
-							step={1}
-							value={config.stepsDown}
-							onChange={(v) =>
-								set('stepsDown', Math.max(0, Math.round(v)))
-							}
-						/>
-					</div>
-				</div>
-			</section>
-
-			{/* Live preview */}
-			<SubHeading>Preview</SubHeading>
-			<section>
 				<div className='flex flex-wrap items-center gap-2xs mb-s'>
 					<label
 						htmlFor='preview-vw'
@@ -315,7 +316,7 @@ const TypeSection: React.FC<{
 						return (
 							<li
 								key={s.step}
-								className='flex items-baseline justify-between gap-s border-b border-black-50 pb-2xs'
+								className='flex items-baseline justify-between gap-s border-b border-black-100 pb-2xs'
 							>
 								<span className='flex items-baseline gap-2xs min-w-0'>
 									<span className='text-step--2 text-black-300 font-roboto-condensed uppercase tracking-tight shrink-0'>
@@ -338,7 +339,7 @@ const TypeSection: React.FC<{
 						)
 					})}
 				</ul>
-			</section>
+			</SplitLayout>
 		</>
 	)
 }

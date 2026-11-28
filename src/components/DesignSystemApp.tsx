@@ -254,7 +254,7 @@ const DesignSystemApp = () => {
 			<h1 className='text-step-2 sm:text-step-3 mb-2xs tracking-tight uppercase'>
 				Design System Foundations
 			</h1>
-			<p className='text-step--1 mb-s max-w-prose'>
+			<p className='text-step--1 mb-xl max-w-prose'>
 				Set up a design system's foundations, then export them as Figma
 				variables and code.
 			</p>

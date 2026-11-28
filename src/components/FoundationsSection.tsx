@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import Field from './Field'
 import HexInput from './HexInput'
 import SectionHeading from './SectionHeading'
+import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
 import { buttonClass } from './buttonStyles'
 import { colorUtils } from '../utils/colorUtils'
@@ -15,7 +16,8 @@ import {
 	type FoundationsConfig,
 } from '../utils/foundations'
 
-const sectionClass = 'mb-l'
+// Each sub-section after the first sits a rule's worth of space below.
+const PART_CLASS = 'mt-xl'
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
@@ -117,10 +119,10 @@ const FoundationsSection: React.FC<{
 				Corner radii, border widths, and elevation.
 			</p>
 
-			{/* Radii */}
 			<SubHeading>Corner radii</SubHeading>
-			<section className={sectionClass}>
-				<div className='max-w-sm mb-s'>
+			<SplitLayout
+				previewLabel='Corner radii preview'
+				controls={
 					<Field
 						id='radius-base'
 						label='Base radius (md)'
@@ -130,7 +132,8 @@ const FoundationsSection: React.FC<{
 						hint='sm is ½×, lg 2×, xl 4×; full makes a pill.'
 						onChange={(v) => set('radiusBase', v)}
 					/>
-				</div>
+				}
+			>
 				<div className='flex flex-wrap gap-s items-end'>
 					{radii.map((r) => (
 						<div key={r.label} className='space-y-3xs text-center'>
@@ -144,213 +147,216 @@ const FoundationsSection: React.FC<{
 							<span className='block text-step--2 font-roboto-condensed font-bold uppercase'>
 								{r.label}
 							</span>
-							<span className='block text-step--2 text-black-300 font-mono tabular-nums'>
+							<span className='block text-step--2 text-black-400 font-mono tabular-nums'>
 								{r.label === 'full' ? '9999px' : `${r.px}px`}
 							</span>
 						</div>
 					))}
 				</div>
-			</section>
+			</SplitLayout>
 
-			{/* Borders */}
-			<SubHeading>Border widths</SubHeading>
-			<section className={sectionClass}>
-				<div className='flex flex-wrap gap-s mb-s'>
-					<div className='max-w-sm'>
-						<Field
-							id='border-base'
-							label='Base width (s)'
-							unit='px'
-							min={0.5}
-							step={0.5}
-							value={config.borderBase}
-							hint='m is 2×, l 4×, xl 6×, and so on.'
-							onChange={(v) => set('borderBase', v)}
-						/>
-					</div>
-					<div className='w-40'>
-						<Field
-							id='border-steps'
-							label='How many sizes'
-							min={1}
-							max={BORDER_LADDER.length}
-							step={1}
-							value={config.borderSteps}
-							onChange={(v) =>
-								set(
-									'borderSteps',
-									Math.min(
-										BORDER_LADDER.length,
-										Math.max(1, Math.round(v))
-									)
-								)
-							}
-						/>
-					</div>
-				</div>
-				<ul className='space-y-s'>
-					{borders.map((b) => (
-						<li key={b.label} className='space-y-3xs'>
-							<div className='flex items-baseline justify-between text-step--2'>
-								<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
-									{b.label}
-								</span>
-								<span className='text-black-300 font-mono tabular-nums'>
-									{b.px}px
-								</span>
-							</div>
-							<div
-								className='w-full border-black-500'
-								style={{
-									borderTopWidth: `${b.px}px`,
-									borderTopStyle: 'solid',
-								}}
+			<div className={PART_CLASS}>
+				<SubHeading>Border widths</SubHeading>
+				<SplitLayout
+					previewLabel='Border widths preview'
+					controls={
+						<>
+							<Field
+								id='border-base'
+								label='Base width (s)'
+								unit='px'
+								min={0.5}
+								step={0.5}
+								value={config.borderBase}
+								hint='m is 2×, l 4×, xl 6×, and so on.'
+								onChange={(v) => set('borderBase', v)}
 							/>
-						</li>
-					))}
-				</ul>
-			</section>
-
-			{/* Elevation */}
-			<SubHeading>Elevation</SubHeading>
-			<p className='text-step--2 mb-s max-w-prose'>
-				Five levels, with a shadow color for each theme. Dark-theme
-				shadows are drawn stronger so they still read on dark surfaces.
-			</p>
-			<section className={sectionClass}>
-				{/* Intensity scales both modes; the tint is per-mode below. */}
-				<div className='max-w-sm mb-s'>
-					<Field
-						id='shadow-intensity'
-						label='Intensity'
-						min={0.5}
-						max={2}
-						step={0.25}
-						value={config.shadowIntensity}
-						hint='Shadow strength, from 0.5× to 2×.'
-						onChange={(v) =>
-							set('shadowIntensity', Math.min(2, Math.max(0.5, v)))
-						}
-					/>
-				</div>
-				{/* Each mode picks its own tint from every shade of the live
-				    palette, directly above the fixed preview-* surface it
-				    applies to — so both read correctly whichever theme the
-				    site itself is in. */}
-				<div className='grid gap-s lg:grid-cols-2'>
-					{shadowModes.map((m) => (
-						<div
-							key={m.mode}
-							role='group'
-							aria-labelledby={`elevation-${m.mode}-label`}
-							className='space-y-s'
-						>
-							<div className='space-y-2xs'>
-								<h4
-									id={`elevation-${m.mode}-label`}
-									className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'
-								>
-									{m.label}
-								</h4>
-								<div className='space-y-3xs'>
-									<label
-										htmlFor={`shadow-color-${m.mode}`}
-										className='block text-step--2 font-roboto-condensed font-bold'
-									>
-										Shadow color
-									</label>
-									<div className='flex flex-wrap items-center gap-2xs'>
-										<input
-											id={`shadow-color-${m.mode}`}
-											type='color'
-											value={config[m.key]}
-											onChange={(e) =>
-												set(
-													m.key,
-													e.target.value.toUpperCase()
-												)
-											}
-											className='h-9 w-16 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
-										/>
-										<HexInput
-											id={`shadow-hex-${m.mode}`}
-											label={`${m.label} shadow color hex`}
-											value={config[m.key]}
-											onChange={(hex) => set(m.key, hex)}
-											className='h-9 w-24'
-										/>
-										<button
-											type='button'
-											aria-expanded={!!paletteOpen[m.mode]}
-											aria-controls={`shadow-palette-${m.mode}`}
-											onClick={() =>
-												setPaletteOpen((o) => ({
-													...o,
-													[m.mode]: !o[m.mode],
-												}))
-											}
-											className={buttonClass('secondary', 'md')}
-										>
-											Pick from palette
-											<svg
-												xmlns='http://www.w3.org/2000/svg'
-												viewBox='0 0 320 512'
-												aria-hidden='true'
-												className={`w-2 h-2 fill-current transition-transform ${
-													paletteOpen[m.mode] ? '-rotate-90' : 'rotate-90'
-												}`}
-											>
-												<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
-											</svg>
-										</button>
-									</div>
+							<div className='w-32'>
+								<Field
+									id='border-steps'
+									label='How many sizes'
+									min={1}
+									max={BORDER_LADDER.length}
+									step={1}
+									value={config.borderSteps}
+									onChange={(v) =>
+										set(
+											'borderSteps',
+											Math.min(
+												BORDER_LADDER.length,
+												Math.max(1, Math.round(v))
+											)
+										)
+									}
+								/>
+							</div>
+						</>
+					}
+				>
+					<ul className='space-y-s'>
+						{borders.map((b) => (
+							<li key={b.label} className='space-y-3xs'>
+								<div className='flex items-baseline justify-between text-step--2'>
+									<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
+										{b.label}
+									</span>
+									<span className='text-black-400 font-mono tabular-nums'>
+										{b.px}px
+									</span>
 								</div>
-								{paletteOpen[m.mode] && (
-									<div
-										id={`shadow-palette-${m.mode}`}
-										className='space-y-2xs'
+								<div
+									className='w-full border-black-500'
+									style={{
+										borderTopWidth: `${b.px}px`,
+										borderTopStyle: 'solid',
+									}}
+								/>
+							</li>
+						))}
+					</ul>
+				</SplitLayout>
+			</div>
+
+			<div className={PART_CLASS}>
+				<SubHeading>Elevation</SubHeading>
+				<p className='text-step--2 mb-s max-w-prose'>
+					Five levels, with a shadow color for each theme. Dark-theme
+					shadows are drawn stronger so they still read on dark surfaces.
+				</p>
+				<SplitLayout
+					previewLabel='Elevation preview'
+					controls={
+						<>
+							{/* Intensity scales both modes; the tint is per mode. */}
+							<Field
+								id='shadow-intensity'
+								label='Intensity'
+								min={0.5}
+								max={2}
+								step={0.25}
+								value={config.shadowIntensity}
+								hint='Shadow strength, from 0.5× to 2×.'
+								onChange={(v) =>
+									set('shadowIntensity', Math.min(2, Math.max(0.5, v)))
+								}
+							/>
+							{/* Each mode picks its own tint from every shade of the
+							    live palette; the canvas shows each on the fixed
+							    preview-* surface it applies to, so both read
+							    correctly whichever theme the site itself is in. */}
+							{shadowModes.map((m) => (
+								<div
+									key={m.mode}
+									role='group'
+									aria-labelledby={`elevation-${m.mode}-label`}
+									className='space-y-2xs'
+								>
+									<h4
+										id={`elevation-${m.mode}-label`}
+										className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'
 									>
-										{shadowRows.map((row) => (
-											<div
-												key={row.slug}
-												className='flex flex-wrap items-center gap-2xs'
+										{m.label}
+									</h4>
+									<div className='space-y-3xs'>
+										<label
+											htmlFor={`shadow-color-${m.mode}`}
+											className='block text-step--2 font-roboto-condensed font-bold'
+										>
+											Shadow color
+										</label>
+										<div className='flex flex-wrap items-center gap-2xs'>
+											<input
+												id={`shadow-color-${m.mode}`}
+												type='color'
+												value={config[m.key]}
+												onChange={(e) =>
+													set(m.key, e.target.value.toUpperCase())
+												}
+												className='h-9 w-12 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
+											/>
+											<HexInput
+												id={`shadow-hex-${m.mode}`}
+												label={`${m.label} shadow color hex`}
+												value={config[m.key]}
+												onChange={(hex) => set(m.key, hex)}
+												className='h-9 w-24'
+											/>
+											<button
+												type='button'
+												aria-expanded={!!paletteOpen[m.mode]}
+												aria-controls={`shadow-palette-${m.mode}`}
+												onClick={() =>
+													setPaletteOpen((o) => ({
+														...o,
+														[m.mode]: !o[m.mode],
+													}))
+												}
+												className={buttonClass('secondary', 'md')}
 											>
-												<span className='w-20 shrink-0 text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
-													{row.slug}
-												</span>
-												<div className='flex flex-wrap gap-3xs'>
-													{row.swatches.map((s) =>
-														swatchButton(m, s)
-													)}
+												Pick from palette
+												<svg
+													xmlns='http://www.w3.org/2000/svg'
+													viewBox='0 0 320 512'
+													aria-hidden='true'
+													className={`w-2 h-2 fill-current transition-transform ${
+														paletteOpen[m.mode] ? '-rotate-90' : 'rotate-90'
+													}`}
+												>
+													<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
+												</svg>
+											</button>
+										</div>
+									</div>
+									{paletteOpen[m.mode] && (
+										<div
+											id={`shadow-palette-${m.mode}`}
+											className='space-y-2xs'
+										>
+											{shadowRows.map((row) => (
+												<div key={row.slug} className='space-y-3xs'>
+													<span className='block text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
+														{row.slug}
+													</span>
+													<div className='flex flex-wrap gap-3xs'>
+														{row.swatches.map((s) => swatchButton(m, s))}
+													</div>
 												</div>
+											))}
+										</div>
+									)}
+								</div>
+							))}
+						</>
+					}
+				>
+					{/* Larger cards with room around them: at 8–25% alpha a tint
+					    is only visible across a wide shadow. */}
+					<div className='space-y-s'>
+						{shadowModes.map((m) => (
+							<figure key={m.mode}>
+								<figcaption className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight mb-3xs'>
+									{m.label}
+								</figcaption>
+								<div
+									className={`p-m rounded-lg border border-black-100 ${m.panel}`}
+								>
+									<div className='flex flex-wrap gap-m'>
+										{m.tokens.map((e, i) => (
+											<div
+												key={e.label}
+												className={`w-24 h-24 rounded-md flex items-center justify-center text-step--2 font-bold ${m.card}`}
+												style={{ boxShadow: elevationCss(e) }}
+											>
+												{i + 1}
 											</div>
 										))}
 									</div>
-								)}
-							</div>
-							{/* Larger cards with room around them: at 8–25% alpha a
-							    tint is only visible across a wide shadow. */}
-							<div
-								className={`p-m rounded-lg border border-black-100 ${m.panel}`}
-							>
-								<div className='flex flex-wrap gap-m'>
-									{m.tokens.map((e, i) => (
-										<div
-											key={e.label}
-											className={`w-24 h-24 rounded-md flex items-center justify-center text-step--2 font-bold ${m.card}`}
-											style={{
-												boxShadow: elevationCss(e),
-											}}
-										>
-											{i + 1}
-										</div>
-									))}
 								</div>
-							</div>
-						</div>
-					))}
-				</div>
-			</section>
+							</figure>
+						))}
+					</div>
+				</SplitLayout>
+			</div>
 		</>
 	)
 }

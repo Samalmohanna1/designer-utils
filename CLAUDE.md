@@ -126,7 +126,8 @@ src/
   components/
     SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). Icons from utils/sectionIcons.
     SectionHeading.tsx    A section's h2: the nav's icon for that section + title + optional right-hand `actions` slot.
-    SubHeading.tsx        A sub-section's h3 (sentence case, a step below the h2).
+    SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
+    SplitLayout.tsx       A tool's body: controls in a narrow sticky column (20rem) beside a preview canvas (a named region on cream-300), from lg; stacked below.
     buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and INPUT_CLASS, so selects and text inputs match the md height.
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations, plus the export prefix), the undo history, the combined hash sync + per-key autosaves (and their saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
@@ -359,6 +360,16 @@ in the foreground and independent of any dev server the user is running.
   height on a control by hand: a 48px segmented control beside a 36px
   select, and big-type buttons beside small ones, were what made the export
   look uneven.
+- **Controls beside their preview.** Type, Space & Grid, and each
+  Foundations part lay out through `SplitLayout`: the controls in a narrow
+  column that stays in view (sticky from `lg:`), and what they make on a
+  tinted canvas beside it. Stacked full width, every section looked alike
+  and the type scale's fields sat a scroll away from their preview; side by
+  side, a change and its result are on screen together, and "what you set"
+  and "what it makes" read as different things. New tools follow the
+  pattern; fields in the controls column stay compact (a `w-32` wrapper for
+  a short number) rather than stretching. An e2e test holds the
+  side-by-side layout at 1280px and the stack at 390px.
 - **The nav navigates, the bar acts.** The top nav is tabs (no boxes, an
   underline for the current section); the bottom bar is tools (undo,
   status, vision, settings, share). Don't put a jump-to-section in the bar
@@ -691,8 +702,10 @@ the live page reflects the merged commit before calling anything fixed.
   `spaceTokensObject` → DTCG
   under `space`/`grid` groups, see **Fluid values as tokens**. The base is
   labeled **Space unit · mobile / desktop** (the `s` size), and each size
-  reports its `multiplier` for the table's "× s" column. Preview
-  swatches/bars draw in the user's first scale color (`previewColor` from
+  reports its `multiplier` for the table's "× s" column. The grid's
+  canvas draws both screens' columns to scale (`ColumnDiagram`: a gutter at
+  each edge and between columns) above the container/gutter/column table.
+  Preview swatches/bars draw in the user's first scale color (`previewColor` from
   `DesignSystemApp`, also used by the radii preview — so the
   previews show the user's system, not the site's blue); size rows show px
   and rem. The config serializes to the `s=` segment
@@ -720,9 +733,8 @@ the live page reflects the merged commit before calling anything fixed.
   get back to the default). Larger preview cards with more room around them,
   since a tint at 8–25% alpha only shows across a wide shadow. The two tints are
   independent (both default to black, so a system that wants one tint just
-  sets both the same); the section lays each mode's picker directly above the
-  fixed `preview-*` panel it drives, two columns from `lg:` and stacked
-  below. The dark variant also raises opacity ×1.8 — shadows need more
+  sets both the same); each mode's picker sits in the controls column and
+  its fixed `preview-*` panel on the canvas, captioned to match. The dark variant also raises opacity ×1.8 — shadows need more
   contrast on dark surfaces). **Motion** (durations and easings) was
   dropped 2026-11-28, as not doing much good yet: gone from the page, the
   CSS, the tokens, and the Figma paste. Engine emitters (consumed by the

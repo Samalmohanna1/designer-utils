@@ -157,8 +157,13 @@ test('foundations previews every layer and offers every palette shade for shadow
 	const foundations = page.locator('#foundations')
 	await expect(foundations.getByText('9999px')).toBeVisible()
 	await expect(foundations.getByLabel('How many sizes')).toHaveValue('3')
-	await expect(foundations.getByText('Light', { exact: true })).toBeVisible()
-	await expect(foundations.getByText('Dark', { exact: true })).toBeVisible()
+	// Each mode is named twice: over its picker, and over its canvas panel.
+	for (const mode of ['Light', 'Dark']) {
+		await expect(
+			foundations.getByRole('group', { name: mode, exact: true })
+		).toBeVisible()
+		await expect(foundations.getByText(mode, { exact: true })).toHaveCount(2)
+	}
 	// Motion was dropped: no durations, no easing demos.
 	await expect(foundations.getByText(/cubic-bezier/)).toHaveCount(0)
 	// The palette swatches are folded away until asked for, per mode.
@@ -230,6 +235,36 @@ test('field hints get room to read, not one letter per line', async ({
 		const box = await page.locator(`#${id}`).boundingBox()
 		expect(box?.width, id).toBeGreaterThan(150)
 	}
+})
+
+test('controls and their preview sit side by side on a desktop screen', async ({
+	page,
+}) => {
+	// Stacked full width, the type scale's fields and its preview were a
+	// scroll apart. From lg they share a row; below it they stack.
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	for (const [field, preview] of [
+		['#min-size', 'Type scale preview'],
+		['#space-min-base', 'Space scale preview'],
+		['#radius-base', 'Corner radii preview'],
+	]) {
+		const controls = (await page.locator(field).boundingBox())!
+		const canvas = (await page
+			.getByRole('region', { name: preview })
+			.boundingBox())!
+		expect(canvas.x, `${preview} is beside its controls`).toBeGreaterThan(
+			controls.x + controls.width
+		)
+		expect(canvas.y).toBeLessThan(controls.y + controls.height)
+	}
+	await page.setViewportSize({ width: 390, height: 900 })
+	const controls = (await page.locator('#min-size').boundingBox())!
+	const canvas = (await page
+		.getByRole('region', { name: 'Type scale preview' })
+		.boundingBox())!
+	expect(canvas.y, 'stacked on a phone').toBeGreaterThan(controls.y)
 })
 
 test('previews draw in the first scale color, not the site blue', async ({

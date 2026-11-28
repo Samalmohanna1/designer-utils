@@ -64,6 +64,9 @@ const ratio = (
 const TEXT_PAIRS: [string, string, string][] = [
 	['body text', 'black-400', 'cream-100'],
 	['muted text on the page card', 'black-400', 'cream-50'],
+	// SplitLayout's preview canvas.
+	['text on the preview canvas', 'black-400', 'cream-300'],
+	['heading on the preview canvas', 'black-500', 'cream-300'],
 	['heading', 'black-500', 'cream-100'],
 	['nav current', 'cream-100', 'black-500'],
 	['accent hover', 'accent-ink', 'accent'],

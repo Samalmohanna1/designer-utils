@@ -110,7 +110,7 @@ const ExportSection: React.FC<{
 			</p>
 
 			<GroupLabel>For Figma</GroupLabel>
-			<ul className='divide-y divide-black-50 border-b border-black-50 mb-2xs'>
+			<ul className='max-w-4xl divide-y divide-black-50 border-b border-black-50 mb-2xs'>
 				<ExportRow
 					title='Variables'
 					description={`Three collections, one file per mode: ${collections}.`}
@@ -163,7 +163,7 @@ const ExportSection: React.FC<{
 
 			<div className='mt-l'>
 				<GroupLabel>For code</GroupLabel>
-				<ul className='divide-y divide-black-50 border-b border-black-50'>
+				<ul className='max-w-4xl divide-y divide-black-50 border-b border-black-50'>
 					{CODE_FILES.map((f) => {
 						const open = preview === f.value
 						const previewId = `preview-${f.value}`
