@@ -4,6 +4,9 @@ import { copySvg } from '../utils/clipboard'
 import ColorInput from './ColorInput'
 import ShadeRamp from './ShadeRamp'
 import ContrastChecker from './ContrastChecker'
+import SectionHeading from './SectionHeading'
+import SubHeading from './SubHeading'
+import { buttonClass } from './buttonStyles'
 
 export interface ScaleState extends ColorScale {
 	// True once the user types a name, which stops auto-naming from the hue.
@@ -164,49 +167,47 @@ const ColorSection: React.FC<{
 
 	return (
 		<>
-			<div className='flex flex-wrap items-center justify-between gap-2xs mb-2xs'>
-				<h2 className='text-step-1 sm:text-step-2 tracking-tight uppercase'>
-					&#127912; Color Scales
-				</h2>
-				<div className='flex items-center gap-2xs'>
-					<button
-						onClick={copyPalette}
-						aria-live='polite'
-						title='Copy the whole palette as SVG (paste into Figma)'
-						className={`px-xs py-3xs border rounded-sm text-step--2 font-roboto-condensed ${
-							paletteCopied
-								? 'border-success-line bg-success-soft text-success'
-								: 'border-black-100 hover:bg-black-500 hover:text-cream-100'
-						}`}
-					>
-						{paletteCopied ? 'Palette copied!' : 'Copy palette SVG'}
-					</button>
-					<button
-						onClick={copyShareLink}
-						aria-live='polite'
-						className={`px-xs py-3xs border rounded-sm text-step--2 font-roboto-condensed ${
-							linkCopied
-								? 'border-success-line bg-success-soft text-success'
-								: 'border-black-100 hover:bg-black-500 hover:text-cream-100'
-						}`}
-					>
-						{linkCopied ? 'Link copied!' : 'Copy share link'}
-					</button>
-					{(scales.length > 1 ||
-						scales[0]?.nameEdited ||
-						scales[0]?.color !==
-							colorUtils.defaultColorForIndex(0)) && (
+			<SectionHeading
+				section='colors'
+				actions={
+					<div className='flex flex-wrap items-center gap-2xs'>
 						<button
-							onClick={resetScales}
-							className='px-xs py-3xs border border-black-100 rounded-sm hover:bg-black-500 hover:text-cream-100 text-step--2 font-roboto-condensed'
+							onClick={copyPalette}
+							aria-live='polite'
+							title='Copy the whole palette as SVG (paste into Figma)'
+							className={buttonClass(
+								paletteCopied ? 'success' : 'secondary'
+							)}
 						>
-							Reset palette
+							{paletteCopied ? 'Palette copied!' : 'Copy palette SVG'}
 						</button>
-					)}
-				</div>
-			</div>
+						<button
+							onClick={copyShareLink}
+							aria-live='polite'
+							className={buttonClass(
+								linkCopied ? 'success' : 'secondary'
+							)}
+						>
+							{linkCopied ? 'Link copied!' : 'Copy share link'}
+						</button>
+						{(scales.length > 1 ||
+							scales[0]?.nameEdited ||
+							scales[0]?.color !==
+								colorUtils.defaultColorForIndex(0)) && (
+							<button
+								onClick={resetScales}
+								className={buttonClass('ghost')}
+							>
+								Reset palette
+							</button>
+						)}
+					</div>
+				}
+			>
+				Color Scales
+			</SectionHeading>
 
-			<section className='tracking-tight container p-xs mb-xl bg-cream-50 rounded-lg border border-black-100 divide-y divide-black-50'>
+			<section className='mb-xl divide-y divide-black-50'>
 				{scales.map((scale, index) => (
 					<div
 						key={scale.id}
@@ -244,11 +245,12 @@ const ColorSection: React.FC<{
 									}
 									aria-label='Copy as SVG to paste into Figma'
 									title='Copy as SVG (paste into Figma)'
-									className={`p-3xs border rounded-sm flex items-center justify-center ${
+									className={buttonClass(
 										copiedScaleId === scale.id
-											? 'border-success-line bg-success-soft text-success'
-											: 'border-black-100 hover:bg-black-500 hover:text-cream-100'
-									}`}
+											? 'success'
+											: 'secondary',
+										'icon'
+									)}
 								>
 									<svg
 										xmlns='http://www.w3.org/2000/svg'
@@ -265,7 +267,7 @@ const ColorSection: React.FC<{
 											disabled={index === 0}
 											aria-label='Move color up'
 											title='Move up'
-											className='p-3xs border border-black-100 rounded-sm hover:bg-black-500 hover:text-cream-100 text-step--2 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-current flex items-center justify-center'
+											className={buttonClass('secondary', 'icon')}
 										>
 											<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 384 512' className='w-3 h-3 fill-current'>
 												<path d='M214.6 41.4c-12.5-12.5-32.8-12.5-45.3 0l-160 160c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L160 141.2 160 448c0 17.7 14.3 32 32 32s32-14.3 32-32l0-306.7L329.4 246.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3l-160-160z' />
@@ -276,7 +278,7 @@ const ColorSection: React.FC<{
 											disabled={index === scales.length - 1}
 											aria-label='Move color down'
 											title='Move down'
-											className='p-3xs border border-black-100 rounded-sm hover:bg-black-500 hover:text-cream-100 text-step--2 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-current flex items-center justify-center'
+											className={buttonClass('secondary', 'icon')}
 										>
 											<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 384 512' className='w-3 h-3 fill-current'>
 												<path d='M169.4 470.6c12.5 12.5 32.8 12.5 45.3 0l160-160c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L224 370.8 224 64c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 306.7L54.6 265.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l160 160z' />
@@ -286,7 +288,7 @@ const ColorSection: React.FC<{
 											onClick={() => removeColorScale(scale.id)}
 											aria-label='Remove color'
 											title='Remove color'
-											className='p-3xs border border-black-100 rounded-sm hover:bg-danger hover:text-danger-ink flex items-center justify-center'
+											className={buttonClass('danger', 'icon')}
 										>
 											<svg
 												xmlns='http://www.w3.org/2000/svg'
@@ -304,68 +306,68 @@ const ColorSection: React.FC<{
 					</div>
 				))}
 
-				<div className='mt-s flex flex-wrap gap-xs'>
-					<button
-						onClick={addColorScale}
-						className='px-xs py-2xs bg-black-500 text-cream-100 rounded-sm hover:bg-accent hover:text-accent-ink font-roboto-condensed flex items-center justify-center'
-					>
-						<span className='inline-block mr-2xs'>
+				{/* One child, so the row dividers stop above the controls. */}
+				<div className='pt-s space-y-s'>
+					<div className='flex flex-wrap gap-xs'>
+						<button
+							onClick={addColorScale}
+							className={buttonClass('primary', 'md')}
+						>
 							<svg
 								xmlns='http://www.w3.org/2000/svg'
 								viewBox='0 0 448 512'
+								aria-hidden='true'
 								className='w-4 h-4 fill-current'
 							>
 								<path d='M256 80c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 144L48 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l144 0 0 144c0 17.7 14.3 32 32 32s32-14.3 32-32l0-144 144 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-144 0 0-144z' />
 							</svg>
-						</span>
-						Add a Color
-					</button>
-					<button
-						onClick={() => setBulkOpen((o) => !o)}
-						aria-expanded={bulkOpen}
-						className='px-xs py-2xs border border-black-100 rounded-sm hover:bg-black-500 hover:text-cream-100 font-roboto-condensed text-step--2'
-					>
-						{bulkOpen ? 'Cancel' : 'Paste a list'}
-					</button>
-				</div>
-
-				{bulkOpen && (
-					<div className='mt-s flex flex-col gap-2xs'>
-						<label
-							htmlFor='bulk-hex'
-							className='text-step--2 font-roboto-condensed'
-						>
-							Paste hex values (commas, spaces, or new lines)
-						</label>
-						<textarea
-							id='bulk-hex'
-							rows={3}
-							value={bulkText}
-							onChange={(e) => setBulkText(e.target.value)}
-							placeholder='#5799DB, #E11D48, #16A34A'
-							className='w-full max-w-xl px-2xs py-3xs rounded-sm border border-black-100 bg-cream-50 text-step--2 font-mono'
-						/>
+							Add a Color
+						</button>
 						<button
-							onClick={addFromHexList}
-							disabled={
-								colorUtils.parseHexList(bulkText).length === 0
-							}
-							className='self-start px-xs py-2xs bg-black-500 text-cream-100 rounded-sm hover:bg-accent hover:text-accent-ink font-roboto-condensed text-step--2 disabled:opacity-40'
+							onClick={() => setBulkOpen((o) => !o)}
+							aria-expanded={bulkOpen}
+							className={buttonClass('secondary', 'md')}
 						>
-							Add{' '}
-							{colorUtils.parseHexList(bulkText).length || ''}{' '}
-							color
-							{colorUtils.parseHexList(bulkText).length === 1
-								? ''
-								: 's'}
+							{bulkOpen ? 'Cancel' : 'Paste a list'}
 						</button>
 					</div>
-				)}
+
+					{bulkOpen && (
+						<div className='flex flex-col gap-2xs'>
+							<label
+								htmlFor='bulk-hex'
+								className='text-step--2 font-roboto-condensed'
+							>
+								Paste hex values (commas, spaces, or new lines)
+							</label>
+							<textarea
+								id='bulk-hex'
+								rows={3}
+								value={bulkText}
+								onChange={(e) => setBulkText(e.target.value)}
+								placeholder='#5799DB, #E11D48, #16A34A'
+								className='w-full max-w-xl px-2xs py-3xs rounded-sm border border-black-100 bg-cream-50 text-step--2 font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-600'
+							/>
+							<button
+								onClick={addFromHexList}
+								disabled={
+									colorUtils.parseHexList(bulkText).length === 0
+								}
+								className={`self-start ${buttonClass('primary', 'md')}`}
+							>
+								Add{' '}
+								{colorUtils.parseHexList(bulkText).length || ''}{' '}
+								color
+								{colorUtils.parseHexList(bulkText).length === 1
+									? ''
+									: 's'}
+							</button>
+						</div>
+					)}
+				</div>
 			</section>
 
-			<h3 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128064; WCAG Compliant Combinations
-			</h3>
+			<SubHeading>WCAG-compliant combinations</SubHeading>
 			<ContrastChecker colorScales={scales} />
 		</>
 	)

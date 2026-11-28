@@ -5,9 +5,12 @@
 @theme {
   --breakpoint-3xl: 1920px;
 
-  /* One family, two weights (see the @font-face block). Overriding Tailwind's
-     --font-mono points the `font-mono` utility at our face too, instead of
-     the system stack it defaults to. */
+  /* Three jobs, three faces. Prose runs in the system UI stack (zero
+     download, and it reads as an app rather than a terminal); values — hex,
+     px, ratios, CSS — run in Ubuntu Mono via `font-mono`, so anything you'd
+     paste into code looks like code; Roboto Condensed carries headings,
+     labels, and buttons. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: UbuntuMono, ui-monospace, monospace;
   --font-roboto-condensed: RobotoCondensed, sans-serif;
 
@@ -236,12 +239,17 @@ body {
   transition:
     color 0.5s,
     background-color 0.5s;
-  font-family: UbuntuMono, ui-monospace, monospace;
+  font-family: var(--font-sans);
   font-size: 18px;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-wrap: balance;
+}
+
+/* Balance suits a two-line headline; on a paragraph it leaves ragged short
+   lines, so prose only avoids orphans. */
+p {
+  text-wrap: pretty;
 }
 
 h1,
@@ -250,7 +258,14 @@ h3 {
   color: var(--color-black-500);
   font-family: RobotoCondensed, sans-serif;
   font-weight: 900;
+  text-wrap: balance;
   -webkit-user-select: none;
   -ms-user-select: none;
   user-select: none;
+}
+
+/* Unlayered, so it outranks any font-weight utility: the h3 weight lives
+   here with the others. */
+h3 {
+  font-weight: 700;
 }

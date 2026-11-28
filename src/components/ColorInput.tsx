@@ -39,7 +39,7 @@ const ColorInput: React.FC<ColorInputProps> = ({
 			<input
 				type='text'
 				id={`name-${inputId}`}
-				className='h-8 w-36 px-2xs rounded-sm border border-black-100 bg-cream-50 text-step--2'
+				className='h-8 w-36 px-2xs rounded-sm border border-black-100 bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600'
 				placeholder={autoName}
 				value={showExportSlug ? exportSlug : name}
 				onFocus={(e) => {

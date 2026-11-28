@@ -117,7 +117,10 @@ src/
     export.astro          Redirect stub → /?go=export.
   layouts/Layout.astro    HTML shell: meta/OG tags (per-page title/description/path/image), PostHog, bg pattern, CVD SVG filters + CvdBar.
   components/
-    SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current).
+    SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). Icons from utils/sectionIcons.
+    SectionHeading.tsx    A section's h2: the nav's icon for that section + title + optional right-hand `actions` slot.
+    SubHeading.tsx        A sub-section's h3 (sentence case, a step below the h2).
+    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal × sm / md / icon.
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations), the shared viewport control, the combined hash sync + per-key autosaves, the restore banner, and the /?go= scroll. Composes the five sections.
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
@@ -143,6 +146,7 @@ src/
     systemExport.ts       The whole-system merge (CSS/Tailwind/Markdown/DTCG with hoisted font @imports) + the combined hash codec (encodeSystemHash/decodeSystemHash) + readSavedSystem for the restore banner. Owns the STORAGE_KEYS.
     clipboard.ts          copySvg: writes an SVG to the clipboard as text/plain + image/svg+xml (Figma paste). Shared by ColorSection + ContrastChecker.
     download.ts           downloadAll/downloadText: saves snippets as files via Blob URLs (staggered, so a multi-file token export isn't dropped). Used by ExportBlock.
+    sectionIcons.ts       SECTION_ICONS: one FontAwesome path per section, shared by SiteNav and SectionHeading.
   styles/
     global.css            Tailwind import + @theme tokens (color ramps, the semantic role layer, fonts, fluid type, spacing) + the dark-mode remap (roles only) + the @font-face block.
     reset.css             CSS reset (imported into the base layer).
@@ -203,9 +207,9 @@ Thresholds: **AAA ≥ 7**, **AA ≥ 4.5**, **AA Large ≥ 3.1**.
   constants. Descriptive names; no obscure abbreviations.
 - **No dead code.** No commented-out blocks or scaffolding for unagreed
   features. Prefer deletion over deprecation.
-- **No emojis in code or commit messages** unless explicitly asked. (The
-  decorative emoji *entities* in the section components' headings are existing
-  user-facing copy — leave them unless asked to change the copy.)
+- **No emojis in code or commit messages** unless explicitly asked. Section
+  headings carry the nav's monochrome icon via `SectionHeading`, not emoji
+  (the emoji headings were removed as part of the 2026-11 visual cleanup).
 
 ## Dependency policy
 
@@ -310,6 +314,14 @@ in the foreground and independent of any dev server the user is running.
   Compute with the app's own engine (`colorUtils.getContrastRatio`); the
   theme pairs are pinned in
   [tests/unit/theme.test.ts](./tests/unit/theme.test.ts).
+- **Buttons come from `buttonClass`** in
+  [buttonStyles.ts](./src/components/buttonStyles.ts) — never a hand-rolled
+  class string. Hovers are a quiet `black-50` tint (secondary/ghost) or the
+  accent (primary/terminal); the old invert-to-black made every hover a
+  flash. Containers: the page card is the only box — sections are separated
+  by a rule and space, sub-sections by space alone. A surface that *is*
+  content (the contrast grid, the export terminal, the elevation preview
+  panels) keeps its own fill.
 - **Accessibility beyond contrast:** semantic HTML first, ARIA only when needed.
   Every form control has a label (note `ColorInput` uses an `sr-only` label and
   the selects in `ExportBlock` use `htmlFor`). Keyboard navigation and visible
@@ -674,8 +686,8 @@ the live page reflects the merged commit before calling anything fixed.
   though there's no in-app switch**. CVD filters apply on top unchanged.
 - **Interaction accent** — `--color-accent` (`#FFDA47`, the favicon's yellow)
   with `--color-accent-ink` (`#060404`) is the highlight behind a hovered or
-  active control: the Copy/Download buttons, the CVD bar's active mode, the
-  preview slider's fill. Both are **static on purpose**. The pair used to be
+  active control: the primary and terminal buttons, the CVD bar's active
+  mode, the preview slider's fill. Both are **static on purpose**. The pair used to be
   `bg-yellow-500` + `text-black-500`, and since both of those flip, the
   hovered buttons landed at 3.06:1 in dark mode. Pinning the pair keeps the
   highlight reading as a highlight in both schemes at 14.97:1, and makes the
@@ -687,15 +699,25 @@ the live page reflects the merged commit before calling anything fixed.
   (4.51 light / 3.93 dark). [tests/unit/theme.test.ts](./tests/unit/theme.test.ts)
   parses `global.css` and holds these ratios, so a token edit that breaks
   them fails the unit suite.
-- **Typography** — body is **Ubuntu Mono**, headings are **Roboto Condensed**
-  at weight 900. Ubuntu Mono ships as two *static* files declared under one
+- **Typography** — three faces, three jobs. **Prose** runs in the system UI
+  stack (`--font-sans`, zero download); Ubuntu Mono as the body read as a
+  terminal and was half of why the site felt over the top. **Values** —
+  hex, px/rem readouts, ratios, number and hex inputs, CSS — run in **Ubuntu
+  Mono** via `font-mono`, so anything you'd paste into code looks like code
+  (prose and token *names* stay sans). **Headings, labels, and buttons** run
+  in **Roboto Condensed**: h1/h2 at 900 and uppercase, h3 at 700 in sentence
+  case (the h3 weight is set in global.css, since that unlayered rule
+  outranks a `font-*` utility). Use `SectionHeading` / `SubHeading` rather
+  than hand-rolled heading classes, so the hierarchy stays one size apart.
+  `text-wrap: balance` is for headings only; paragraphs use `pretty`.
+  Ubuntu Mono ships as two *static* files declared under one
   `UbuntuMono` family at their real weights (400 and 700), so `font-bold`
   picks the Bold file. They were previously declared `font-weight: 100 900`
   each, which tells the browser a single face covers the range and suppresses
-  synthetic bolding — every `font-bold` in body copy rendered at regular
-  weight. Roboto Condensed genuinely *is* variable, so its range is accurate.
-  Tailwind's `--font-mono` is pointed at `UbuntuMono` too, so the `font-mono`
-  utility matches the body instead of falling through to the system stack.
+  synthetic bolding — every `font-bold` rendered at regular weight. Roboto
+  Condensed genuinely *is* variable, so its range is accurate. Tailwind's
+  `--font-mono` is pointed at `UbuntuMono`, so `font-mono` lands on our face
+  instead of falling through to the system mono stack.
   All three faces are **`.woff2`** in [public/fonts/](./public/fonts/) (735KB
   of TTF became 329KB). There's no conversion step in the build — the files
   are converted once and committed, so nothing is added to `package.json`;

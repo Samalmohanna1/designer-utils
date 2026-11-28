@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import ExportBlock from './ExportBlock'
+import SectionHeading from './SectionHeading'
+import { buttonClass } from './buttonStyles'
 import { type ColorValueFormat } from '../utils/colorUtils'
 import { foundationsToSvg } from '../utils/foundations'
 import { copySvg } from '../utils/clipboard'
@@ -79,9 +81,7 @@ const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
 
 	return (
 		<>
-			<h2 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128230; Export
-			</h2>
+			<SectionHeading section='export'>Export</SectionHeading>
 			<p className='text-step--1 mb-s max-w-prose'>
 				Your whole design system in one file — color scales, type scale
 				&amp; fonts, space &amp; grid, and foundations, live from the
@@ -152,11 +152,10 @@ const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
 							onClick={copyFoundationsSvg}
 							aria-live='polite'
 							title='Copy elevation and easings as an SVG to paste into Figma'
-							className={`px-xs py-2xs rounded-sm font-roboto-condensed font-bold ${
-								svgCopied
-									? 'bg-success-soft text-success'
-									: 'bg-cream-200 text-black-400 hover:bg-accent hover:text-accent-ink'
-							}`}
+							className={buttonClass(
+								svgCopied ? 'success' : 'terminal',
+								'md'
+							)}
 						>
 							{svgCopied ? 'Copied for Figma!' : 'Copy for Figma'}
 						</button>

@@ -27,6 +27,7 @@ import {
 } from '../utils/systemExport'
 import { useHashSync, useAutosave } from '../hooks/useHashSync'
 import Field from './Field'
+import { buttonClass } from './buttonStyles'
 import ColorSection, {
 	defaultScales,
 	scalesFromEntries,
@@ -75,6 +76,8 @@ const decodeSnapshot = (encoded: string): Snapshot | null => {
 }
 
 const SECTION_IDS = ['colors', 'type', 'space', 'foundations', 'export']
+
+const SECTION_CLASS = 'scroll-mt-2xl mt-xl pt-xl border-t border-black-50'
 
 // The whole suite as one island: every section's state lives here, the
 // combined URL hash (#p=…&t=…&s=…&f=…) serializes it, and the export section
@@ -195,7 +198,7 @@ const DesignSystemApp = () => {
 
 	return (
 		<>
-			<h1 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
+			<h1 className='text-step-2 sm:text-step-3 mb-2xs tracking-tight uppercase'>
 				Design System Foundations
 			</h1>
 			<p className='text-step--1 mb-s max-w-prose'>
@@ -217,13 +220,13 @@ const DesignSystemApp = () => {
 					<div className='flex gap-2xs ml-auto'>
 						<button
 							onClick={restoreSaved}
-							className='px-xs py-3xs bg-black-500 text-cream-100 rounded-sm hover:bg-accent hover:text-accent-ink font-roboto-condensed'
+							className={buttonClass('primary')}
 						>
 							Restore
 						</button>
 						<button
 							onClick={() => setRestoreOpen(false)}
-							className='px-xs py-3xs border border-black-100 rounded-sm hover:bg-black-500 hover:text-cream-100 font-roboto-condensed'
+							className={buttonClass('secondary')}
 						>
 							Dismiss
 						</button>
@@ -268,11 +271,13 @@ const DesignSystemApp = () => {
 				<ColorSection scales={scales} setScales={setScales} />
 			</div>
 
-			<div id='type' className='scroll-mt-2xl mt-xl'>
+			{/* Sections are separated by a rule and space, not by boxes — the
+			    page card is the only container. */}
+			<div id='type' className={SECTION_CLASS}>
 				<TypeSection config={typeConfig} onChange={setTypeConfig} />
 			</div>
 
-			<div id='space' className='scroll-mt-2xl mt-xl'>
+			<div id='space' className={SECTION_CLASS}>
 				<SpaceSection
 					space={space}
 					grid={grid}
@@ -281,7 +286,7 @@ const DesignSystemApp = () => {
 				/>
 			</div>
 
-			<div id='foundations' className='scroll-mt-2xl mt-xl'>
+			<div id='foundations' className={SECTION_CLASS}>
 				<FoundationsSection
 					config={foundations}
 					onChange={setFoundations}
@@ -289,7 +294,7 @@ const DesignSystemApp = () => {
 				/>
 			</div>
 
-			<div id='export' className='scroll-mt-2xl mt-xl'>
+			<div id='export' className={SECTION_CLASS}>
 				<ExportSection system={system} />
 			</div>
 		</>

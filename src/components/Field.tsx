@@ -30,7 +30,7 @@ const Field: React.FC<{
 					const v = parseFloat(e.target.value)
 					if (!Number.isNaN(v)) onChange(v)
 				}}
-				className='h-9 w-full bg-transparent text-step--1 tabular-nums focus:outline-hidden'
+				className='h-9 w-full bg-transparent text-step--1 font-mono tabular-nums focus:outline-hidden'
 			/>
 			{unit && <span className='text-step--2 text-black-300'>{unit}</span>}
 		</div>

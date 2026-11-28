@@ -59,7 +59,8 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phase 0 shipped (#60); phase 1 next · **Type:**
+**Status:** phase 0 shipped (#60); phase 1 visual half on
+`style/visual-cleanup`, copy half next (`feature/clarity-copy`) · **Type:**
 `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -100,15 +101,17 @@ look is over the top, and the bottom bar could do more.
 
 #### Phase 1 — clarity pass (`style`)
 
-- [ ] Heading hierarchy: h2 and h3 currently share one class (900 condensed
-      caps at step-2). h3 → sentence case, smaller.
-- [ ] Drop the emoji headings (13, with repeats and odd picks — 🔭 for the
+- [x] Heading hierarchy: h2 and h3 currently share one class (900 condensed
+      caps at step-2). h3 → sentence case, smaller. (`SectionHeading` /
+      `SubHeading`; h1 also moved a step above h2.)
+- [x] Drop the emoji headings (13, with repeats and odd picks — 🔭 for the
       grid); use the nav's monochrome icons on h2 only.
-- [ ] Body copy in a sans; mono only for values. Drop `text-wrap: balance`
-      from `body` (keep it for headings).
-- [ ] Flatten card-in-card nesting; spacing and dividers instead.
-- [ ] Three button variants (primary / secondary / ghost) with quieter
-      hovers than the current invert-to-black.
+- [x] Body copy in a sans; mono only for values. Drop `text-wrap: balance`
+      from `body` (keep it for headings). (System UI stack.)
+- [x] Flatten card-in-card nesting; spacing and dividers instead.
+- [x] Three button variants (primary / secondary / ghost) with quieter
+      hovers than the current invert-to-black. (`buttonClass`, plus
+      selected / success / danger / terminal states.)
 - [ ] Copy: one-sentence section intros; explanations move to one-line
       helper text at the field; deeper "why" behind an info popover.
 - [ ] Space & Grid relabel: "Space unit · mobile / desktop" with helper text
@@ -119,7 +122,7 @@ look is over the top, and the bottom bar could do more.
       the site blue.
 - [ ] Elevation: palette swatches move into a "Pick from palette" popover;
       larger preview cards so a tint is actually visible at 8–25% alpha.
-- [ ] Copy/Download buttons stand out from the terminal in dark mode.
+- [x] Copy/Download buttons stand out from the terminal in dark mode.
 
 #### Phase 2 — export + global bar (`feature`)
 

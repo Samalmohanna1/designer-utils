@@ -5,6 +5,7 @@ import {
 	colorUtils,
 } from '../utils/colorUtils'
 import { copySvg } from '../utils/clipboard'
+import { buttonClass } from './buttonStyles'
 
 interface ContrastCheckerProps {
 	colorScales: ColorScale[]
@@ -196,7 +197,9 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 						<span className='font-bold'>
 							{colorLabel(background)}
 						</span>
-						<span className='text-black-300'>{background.hex}</span>
+						<span className='text-black-300 font-mono'>
+							{background.hex}
+						</span>
 					</span>
 					<span className='text-step--2 text-black-300'>
 						· {matches.length} pass (≥3:1)
@@ -207,11 +210,9 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 							onClick={copyGrid}
 							aria-live='polite'
 							title='Copy the whole grid as SVG (paste into Figma)'
-							className={`ml-auto px-xs py-3xs border rounded-sm text-step--2 font-roboto-condensed ${
-								gridCopied
-									? 'border-success-line bg-success-soft text-success'
-									: 'border-black-100 hover:bg-black-500 hover:text-cream-100'
-							}`}
+							className={`ml-auto ${buttonClass(
+								gridCopied ? 'success' : 'secondary'
+							)}`}
 						>
 							{gridCopied ? 'Grid copied!' : 'Copy grid SVG'}
 						</button>
@@ -283,7 +284,7 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 															m.foreground
 														)}
 													</span>
-													<span className='font-bold tabular-nums shrink-0'>
+													<span className='font-bold font-mono tabular-nums shrink-0'>
 														{m.contrast}:1
 													</span>
 												</div>
