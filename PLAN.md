@@ -86,6 +86,10 @@ look is over the top, and the bottom bar could do more.
   `Colors-Light.json` / `Colors-Dark.json` dropped into a new collection
   (one mode per file) — adopt `<Collection>-<Mode>.json` naming, and confirm
   the resulting mode name with one real import before building on it.
+- **Font picking dropped (2026-11-28)** — "not helpful at the moment". Gone
+  from the page and from every export (no `--font-*`, no `@import`, no
+  `fontFamily` tokens); old links/autosaves with stacks still open. In git
+  history (`feature/clarity-copy`) if it returns.
 
 #### Phase 0 — bugs (shipped in #60, `fix/foundations-export-bugs`)
 

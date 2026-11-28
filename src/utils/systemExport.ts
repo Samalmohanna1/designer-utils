@@ -6,14 +6,13 @@
 // Token mode strategy (documented in CLAUDE.md): top-level `light`/`dark`
 // groups hold the theme-dependent layers (color, elevation), top-level
 // `min`/`max` hold the viewport-dependent layers (font-size, space, grid),
-// and the static layers (radius, border, font, motion) sit at the top level.
+// and the static layers (radius, border, motion) sit at the top level.
 
 import { colorUtils, type ColorValueFormat } from './colorUtils.ts'
 import {
 	DEFAULT_TYPE_CONFIG,
 	decodeConfig,
 	encodeConfig,
-	fontImports,
 	generateTypeScale,
 	toCss as typeCss,
 	toTailwind as typeTailwind,
@@ -72,8 +71,8 @@ export const defaultPalette = (): { name: string; color: string }[] => {
 // keys match the old per-page prefixes, so a legacy single-tool link
 // (`#t=…`) parses as a one-segment hash. Segments whose encoding equals the
 // default are omitted to keep share links short. Segment values never
-// contain a raw '&': palette names are slugified, type stacks/URL are
-// URI-encoded, and the other segments are numeric.
+// contain a raw '&': palette names are slugified and the rest are numbers
+// and hexes.
 
 const SEGMENT_ORDER = ['p', 't', 's', 'f'] as const
 type SegmentKey = (typeof SEGMENT_ORDER)[number]
@@ -147,10 +146,13 @@ export const readSavedSystem = (): SystemHashParts | null => {
 		const entries = colorUtils.decodePalette(palette)
 		if (entries.length > 0) parts.palette = entries
 	}
+	// Compared after a decode/encode round trip: saves from when the tool
+	// picked fonts carry trailing stack parts, so an untouched scale would
+	// otherwise look edited and raise the restore banner.
 	const type = read(STORAGE_KEYS.type)
-	if (type && type !== defaults.t) {
-		const config = decodeConfig(type)
-		if (config) parts.type = config
+	const typeConfig = type ? decodeConfig(type) : null
+	if (typeConfig && encodeConfig(typeConfig) !== defaults.t) {
+		parts.type = typeConfig
 	}
 	const space = read(STORAGE_KEYS.space)
 	if (space && space !== defaults.s) {
@@ -175,13 +177,6 @@ const spaceParts = (state: SystemState) => {
 	return { sizes, pairs, grid, gutter }
 }
 
-// @import must precede every other rule in a stylesheet, so the font imports
-// (Google Fonts / custom stylesheet) are hoisted above the merged sections.
-const importHeader = (state: SystemState): string[] => {
-	const imports = fontImports(state.type)
-	return imports.length > 0 ? [...imports, ''] : []
-}
-
 export const systemCss = (
 	state: SystemState,
 	colorFormat: ColorValueFormat = 'hex',
@@ -190,12 +185,11 @@ export const systemCss = (
 	const data = colorUtils.paletteShadeData(state.palette)
 	const { sizes, pairs, grid, gutter } = spaceParts(state)
 	return [
-		...importHeader(state),
 		'/* ===== Color ===== */',
 		colorUtils.paletteCss(data, colorFormat, prefix),
 		'',
 		'/* ===== Type ===== */',
-		typeCss(generateTypeScale(state.type), state.type, prefix),
+		typeCss(generateTypeScale(state.type), prefix),
 		'',
 		'/* ===== Space & Grid ===== */',
 		spaceCss(sizes, pairs, grid, gutter, prefix),
@@ -217,7 +211,6 @@ export const systemTailwind = (
 	// `dark:` variant follows prefers-color-scheme unless told otherwise — so
 	// the export declares the class variant, keeping both on one switch.
 	return [
-		...importHeader(state),
 		'/* Dark mode: add the `dark` class to <html> to switch themes. */',
 		'@custom-variant dark (&:where(.dark, .dark *));',
 		'',
@@ -225,7 +218,7 @@ export const systemTailwind = (
 		colorUtils.paletteTailwind(data, colorFormat, prefix),
 		'',
 		'/* ===== Type ===== */',
-		typeTailwind(generateTypeScale(state.type), state.type, prefix),
+		typeTailwind(generateTypeScale(state.type), prefix),
 		'',
 		'/* ===== Space & Grid ===== */',
 		spaceTailwind(sizes, pairs, grid, gutter, prefix),
@@ -273,7 +266,7 @@ const systemTokenTree = (
 	const { sizes, pairs, grid } = spaceParts(state)
 	return mergeGroups(
 		colorUtils.paletteTokensObject(data, prefix),
-		typeTokensObject(generateTypeScale(state.type), state.type, prefix),
+		typeTokensObject(generateTypeScale(state.type), prefix),
 		spaceTokensObject(sizes, pairs, grid, prefix),
 		foundationsTokensObject(state.foundations, prefix)
 	)
@@ -281,10 +274,9 @@ const systemTokenTree = (
 
 // --- Figma variable import ---
 // Figma's importer takes only part of DTCG, so the token files are shaped for
-// it rather than emitted verbatim (the CSS/Tailwind exports keep the rem/ms/
-// stack values). Three value rules — dimensions in px, durations in seconds,
-// fontFamily a single name, not an array — plus two token types it has no
-// variable for at all. Those are dropped here and carried into Figma as
+// it rather than emitted verbatim (the CSS/Tailwind exports keep the rem/ms
+// values). Two value rules — dimensions in px, durations in seconds — plus
+// two token types it has no variable for at all. Those are dropped here and carried into Figma as
 // pasteable layers instead (foundations.foundationsToSvg).
 export const FIGMA_UNSUPPORTED = [
 	{ type: 'shadow', label: 'Elevation shadows', carrier: 'effect styles' },
@@ -327,9 +319,6 @@ const figmaToken = (
 		const { value: v } = value as { value: number }
 		return { ...token, $value: { value: roundTo(v / 1000), unit: 's' } }
 	}
-	if (type === 'fontFamily' && Array.isArray(value)) {
-		return { ...token, $value: value[0] ?? '' }
-	}
 	return token
 }
 
@@ -353,7 +342,7 @@ const figmaReady = (node: Record<string, unknown>): Record<string, unknown> => {
 // Figma imports one JSON file per mode ("Import mode" on a mode column), so a
 // single merged file can only ever land as nested groups inside one mode.
 // These are the mode groups the engines emit at the top level; whatever else
-// is up there (radius/border/font/motion, or the prefix group wrapping them)
+// is up there (radius/border/motion, or the prefix group wrapping them)
 // has no modes and ships as one static file.
 const MODE_GROUPS = ['light', 'dark', 'min', 'max'] as const
 
@@ -371,7 +360,7 @@ const COLLECTIONS: Record<string, string> = {
 	dark: 'Color',
 	min: 'Scale (type, space, grid)',
 	max: 'Scale (type, space, grid)',
-	static: 'Base (radius, border, font, duration)',
+	static: 'Base (radius, border, duration)',
 }
 
 export const systemTokenFiles = (

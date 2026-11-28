@@ -17,10 +17,9 @@ every section's state (see **Single-page architecture**):
 
 - **Color Scales** (`#colors`, the original tool) — build color scales, check
   WCAG contrast, copy swatches to Figma. The bulk of this doc.
-- **Type Scales** (`#type`) — font stacks first (system stacks, Google Fonts,
-  or a custom stylesheet URL), then a fluid type-scale calculator: font size
-  and modular-scale ratio at each shared viewport anchor, preview every step.
-  See the **Type Scale** entry.
+- **Type Scales** (`#type`) — a fluid type-scale calculator: body size and
+  modular-scale ratio at each shared viewport anchor, preview every step.
+  (Font picking was removed — see the **Type Scale** entry.)
 - **Space & Grid** (`#space`) — a fluid spacing scale (T-shirt sizes 3xs–3xl on
   an 8pt grid by default, plus one-up pairs) and a matching column grid. See
   the **Space & Grid** entry.
@@ -128,7 +127,7 @@ src/
     HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
     ShadeRamp.tsx         Renders the 10 swatches (50–900) for one base color (renamed from ColorScale.tsx — collided with the ColorScale type).
     ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards; the whole grid copies as one SVG.
-    TypeSection.tsx       Type section (was TypeScale.tsx). Fonts FIRST (presets incl. Google Fonts + custom stylesheet URL, preview <link> management), then scale controls + preview (specimen renders in the chosen heading stack).
+    TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
     FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation/motion; shadow tint pickable from every shade of the live palette prop.
     ExportSection.tsx     Export section (was SystemExport.tsx). Renders the one ExportBlock from the LIVE SystemState prop — no localStorage indirection.
@@ -141,10 +140,10 @@ src/
     useCopied.ts          Shared copied!-feedback state with the reset timer.
   utils/
     colorUtils.ts         All color math + shared types, the SVG-export builders, and the four color export formats (paletteShadeData/paletteCss/paletteTailwind/paletteMarkdown/paletteTokens). The one place color logic lives.
-    typeScale.ts          Fluid type-scale math + font stacks (FONT_STACKS system presets, GOOGLE_FONTS, weights, fontCssUrl + fontImports/googleFontsUrl): step sizes + clamp() builder + named ratios + CSS/Tailwind/Tokens emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
+    typeScale.ts          Fluid type-scale math: step sizes + clamp() builder + named ratios + CSS/Tailwind/Tokens emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
     spaceScale.ts         Fluid space + grid math: T-shirt sizes + one-up pairs + column/grid calc + CSS/Tailwind/Tokens emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
     foundations.ts        Radii/borders/elevation/motion math + CSS/Tailwind/Tokens emitters. The one place foundations logic lives.
-    systemExport.ts       The whole-system merge (CSS/Tailwind/Markdown/DTCG with hoisted font @imports) + the combined hash codec (encodeSystemHash/decodeSystemHash) + readSavedSystem for the restore banner. Owns the STORAGE_KEYS.
+    systemExport.ts       The whole-system merge (CSS/Tailwind/Markdown/DTCG) + the combined hash codec (encodeSystemHash/decodeSystemHash) + readSavedSystem for the restore banner. Owns the STORAGE_KEYS.
     clipboard.ts          copySvg: writes an SVG to the clipboard as text/plain + image/svg+xml (Figma paste). Shared by ColorSection + ContrastChecker.
     download.ts           downloadAll/downloadText: saves snippets as files via Blob URLs (staggered, so a multi-file token export isn't dropped). Used by ExportBlock.
     sectionIcons.ts       SECTION_ICONS: one FontAwesome path per section, shared by SiteNav and SectionHeading.
@@ -196,6 +195,14 @@ Thresholds: **AAA ≥ 7**, **AA ≥ 4.5**, **AA Large ≥ 3.1**.
   existing tokens; add a new one to `@theme` before using it rather than
   hardcoding hex/px inline. There is **no `tailwind.config` file** — don't add
   one to define theme values.
+- **Never size a width with a spacing name that is also a container size**
+  (`max-w-`/`min-w-`/`w-`/`basis-` + `3xs`, `2xs`, `xs`, `xl`, `2xl`,
+  `3xl`). Tailwind 4 resolves those against the spacing scale first, and
+  ours is the fluid `--spacing-*`, so `max-w-xs` comes out ~18px, not 20rem —
+  it once squeezed every hinted field to one letter per line. Use `sm` /
+  `md` / `lg` (container-only names) or an arbitrary value;
+  [theme.test.ts](./tests/unit/theme.test.ts) scans `src/` and fails on a
+  colliding class.
 - **No comments unless the WHY is non-obvious** — a hidden constraint or a
   surprising workaround. Don't explain WHAT the code does. No `TODO`s without an
   owner.
@@ -479,16 +486,16 @@ the live page reflects the merged commit before calling anything fixed.
   ever land as nested groups inside one mode. `systemExport.systemTokenFiles`
   therefore splits the merged tree by top-level group into one file each:
   `light` / `dark` (Color), `min` / `max` (Scale), and everything left over —
-  radius, border, font, motion, or the prefix group wrapping them — as
+  radius, border, motion, or the prefix group wrapping them — as
   `static` (Base). `systemTokensBundle` joins them for the on-screen preview
   with `// ===== <file> =====` separators, so the preview is deliberately
   **not** valid JSON on its own; each file is.
   The importer also takes only part of DTCG, so `figmaReady` reshapes the
   tree before splitting: `dimension` rem → **px** (×16), `duration` ms →
-  **s**, `fontFamily` array → **the leading family only**. Figma has no
+  **s**. Figma has no
   variable type for `shadow` or `cubicBezier` (`FIGMA_UNSUPPORTED`), so those
   are dropped, along with any group left empty by the pruning. The CSS and
-  Tailwind formats keep the rem/ms/full-stack values — this shaping is for
+  Tailwind formats keep the rem/ms values — this shaping is for
   the token format alone, which is documented as the Figma-targeted one.
   What's dropped is carried into Figma by **Copy for Figma** instead
   (`foundations.foundationsToSvg` → `clipboard.copySvg`): the five elevation
@@ -515,7 +522,7 @@ the live page reflects the merged commit before calling anything fixed.
   `:root` plus a `@media (prefers-color-scheme: dark) { :root { … } }` override;
   `tailwind4` → `@theme { … }` plus a `.dark { … }` override, with
   `systemTailwind` declaring `@custom-variant dark (&:where(.dark, .dark *))`
-  once at the top (after the font `@import`s) — Tailwind 4's `dark:` follows
+  once at the top — Tailwind 4's `dark:` follows
   `prefers-color-scheme` by default, so without it the token overrides and
   the `dark:` utilities would answer to different switches; `markdown` → a **Dark** column in the per-color table; `tokens` →
   top-level `light` and `dark` groups, each `{ slug: { shade: { $type, $value } } }`.
@@ -536,8 +543,8 @@ the live page reflects the merged commit before calling anything fixed.
   (`systemExport.encodeSystemHash`/`decodeSystemHash`; segment keys match the
   old per-page prefixes so legacy single-tool links parse as one-segment
   hashes; segments equal to the default encoding are omitted). Segment values
-  never contain a raw `&`: palette names are slugified, type stacks/URL are
-  URI-encoded, the rest are numeric — and `useHashSync` passes the raw hash
+  never contain a raw `&`: palette names are slugified, the rest are numbers
+  and hexes — and `useHashSync` passes the raw hash
   to `decode` (URI-decoding is the decoder's job, per segment). The palette
   segment is `name:hex,…` (`colorUtils.encodePalette`/`decodePalette`). The
   `useHashSync` hook does mount read → `hydrated` ref gate → `replaceState`
@@ -565,31 +572,25 @@ the live page reflects the merged commit before calling anything fixed.
   is controlled (`TypeScaleConfig` + onChange from `DesignSystemApp`; the
   viewport anchors come from the **shared viewport** control) and has a
   preview-viewport slider that renders each step at its interpolated px size
-  (`sizeAtViewport`) **in the chosen heading stack**. The slider's draggable
+  (`sizeAtViewport`). The slider's draggable
   handle is a device icon (`deviceForWidth`: mobile <768, tablet <1024,
   laptop ≥1024) — a transparent native range input over a custom thick track,
   with the icon overlaid at the value position (so it stays
   accessible/keyboard-operable). Output matches utopia.fyi for the same
-  inputs. **Fonts come FIRST** (pick families before sizing them):
-  heading/body/mono stacks picked from `FONT_STACKS` (curated
-  modernfontstacks.com system stacks, zero-download), `GOOGLE_FONTS` (a
-  curated list; the preset select groups the two), or free text — plus fixed
-  regular/medium/bold weights and an optional **custom font stylesheet URL**
-  (`fontCssUrl`) for self-hosted fonts. Google families in use (detected by a
-  stack's LEADING family, `googleFamiliesIn`) and the custom URL are loaded
-  as `<link>` tags for the live preview (`syncStylesheet`) and emitted as
-  `@import` lines in the CSS/Tailwind exports (`fontImports`, hoisted to the
-  top of the merged file — `@import` must precede all other rules); DTCG has
-  no URL representation, so tokens carry only the `fontFamily` arrays. Engine
-  emitters (consumed by the Export section): `toCss` (`--step-N` clamps +
-  `--font-*` stacks/weights), `toTailwind` (`--text-step-N` + `--font-*`
-  utilities), `typeTokensObject` (DTCG `font-size` dimensions under
-  `min`/`max` — see **Fluid values as tokens** — plus a static `font` group
-  of `fontFamily`/`fontWeight`). The config serializes to the `t=` segment
-  (`encodeConfig` / `decodeConfig`: eight comma-joined numbers, then the
-  three URI-encoded stacks and the URL pipe-appended; numbers-only and
-  three-stack legacy links still decode with defaults for the missing
-  parts).
+  inputs. Engine emitters (consumed by the Export section): `toCss`
+  (`--step-N` clamps), `toTailwind` (`--text-step-N`), `typeTokensObject`
+  (DTCG `font-size` dimensions under `min`/`max` — see **Fluid values as
+  tokens**). The config serializes to the `t=` segment (`encodeConfig` /
+  `decodeConfig`: eight comma-joined numbers).
+  **Font picking was removed (2026-11-28)** — heading/body/mono stacks,
+  Google Fonts, a custom stylesheet URL, and weights — because it wasn't
+  helping the main job (set up the system, import it into Figma, drop the
+  CSS into a codebase), and exporting stacks nobody chose put
+  `system-ui` variables in Figma. It lives in git history if it comes back.
+  Links and autosaves from that era carried `|heading|body|mono|url` after
+  the numbers: `decodeConfig` ignores those parts, and `readSavedSystem`
+  compares a decode/encode round trip (not the raw string) so an untouched
+  old save doesn't raise the restore banner.
 - **Shared viewport** — ONE viewport range control (min/max, at the top of
   the page) drives every fluid scale. The anchors still live inside
   `TypeScaleConfig`, `SpaceConfig`, and `GridConfig` (the engines and the
@@ -671,15 +672,14 @@ the live page reflects the merged commit before calling anything fixed.
   prop from `DesignSystemApp` — no localStorage indirection; edits above show
   up instantly) into one CSS block, Tailwind `@theme`, Markdown style guide
   (colors only), or a set of DTCG files
-  (`systemCss`/`systemTailwind`/`systemMarkdown`/`systemTokenFiles`; the CSS
-  and Tailwind builders hoist the type engine's font `@import`s to the top of
-  the file). The code formats take the hex/HSL/RGB color-format selector.
+  (`systemCss`/`systemTailwind`/`systemMarkdown`/`systemTokenFiles`). The
+  code formats take the hex/HSL/RGB color-format selector.
   **Token mode strategy:** `mergeGroups` deep-merges the per-engine token
   objects one group level deep, so e.g. color's `light` and elevation's
   `light` share one group (and prefix groups merge instead of clobbering).
   Top-level `light`/`dark` hold the theme-dependent layers, `min`/`max` the
-  viewport-dependent ones, and the static layers (radius, border, font,
-  motion) sit alongside them — then `systemTokenFiles` splits that tree into
+  viewport-dependent ones, and the static layers (radius, border, motion)
+  sit alongside them — then `systemTokenFiles` splits that tree into
   one file per Figma mode, because the importer takes one file at a time (see
   **Figma-ready token files**).
 - **Variable prefix** — the export block has an optional prefix field

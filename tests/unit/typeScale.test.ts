@@ -87,24 +87,21 @@ test('withPrefix builds the variable-namespace fragment', () => {
 })
 
 test('the type config survives a round trip through its hash segment', () => {
-	const config = {
-		...DEFAULT_TYPE_CONFIG,
-		minFontSize: 17,
-		maxRatio: 1.333,
-		headingStack: 'Inter, sans-serif',
-		fontCssUrl: 'https://example.com/fonts.css?a=1&b=2',
-	}
-	const decoded = decodeConfig(encodeConfig(config))
-	assert.deepEqual(decoded, config)
+	const config = { ...DEFAULT_TYPE_CONFIG, minFontSize: 17, maxRatio: 1.333 }
+	assert.equal(encodeConfig(config), '320,1440,17,20,1.2,1.333,5,2')
+	assert.deepEqual(decodeConfig(encodeConfig(config)), config)
 })
 
-test('a numbers-only legacy type segment still decodes', () => {
-	// Links predating the font stacks: the stacks fall back to defaults.
-	const decoded = decodeConfig('320,1200,18,20,1.2,1.25,5,2')
-	assert.ok(decoded)
-	assert.equal(decoded.minViewport, 320)
-	assert.equal(decoded.maxViewport, 1200)
-	assert.equal(decoded.headingStack, DEFAULT_TYPE_CONFIG.headingStack)
+test('a link from when the tool picked fonts still opens its scale', () => {
+	// Those links carried |heading|body|mono|url after the numbers; the font
+	// parts are ignored rather than failing the whole segment.
+	const decoded = decodeConfig(
+		'320,1200,18,20,1.2,1.25,5,2|Inter%2C%20sans-serif|system-ui|ui-monospace|https%3A%2F%2Fexample.com%2Ff.css'
+	)
+	assert.deepEqual(decoded, {
+		...DEFAULT_TYPE_CONFIG,
+		maxViewport: 1200,
+	})
 })
 
 test('a malformed type segment decodes to null so the caller falls back', () => {

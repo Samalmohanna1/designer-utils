@@ -120,9 +120,8 @@ const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
 							</ul>
 							<p>
 								Values are shaped for the importer: dimensions in
-								px, durations in seconds, one font family per
-								token. The CSS and Tailwind formats keep the rem,
-								ms, and full font stacks.
+								px, durations in seconds. The CSS and Tailwind
+								formats keep rem and ms.
 							</p>
 							<p>
 								Figma has no variable type for{' '}

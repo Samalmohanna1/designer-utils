@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { colorUtils } from '../../src/utils/colorUtils.ts'
 
 const css = readFileSync(
@@ -104,6 +104,23 @@ test('the focus ring clears 3:1 against every surface it lands on', () => {
 			)
 		}
 	}
+})
+
+test('no width utility uses a name shared by the spacing and container scales', () => {
+	// @theme defines fluid spacing steps named 3xs…3xl, and Tailwind 4 resolves
+	// a width utility against the spacing scale before the container sizes —
+	// so `max-w-xs` came out ~18px (var(--spacing-xs)), not 20rem, and squeezed
+	// fields to one letter per line. Use sm / md / lg, which only exist as
+	// container sizes.
+	const src = new URL('../../src/', import.meta.url)
+	const colliding = /\b(?:max-w|min-w|w|basis)-(?:3xs|2xs|xs|xl|2xl|3xl)\b/g
+	const hits: string[] = []
+	for (const file of readdirSync(src, { recursive: true }) as string[]) {
+		if (!/\.(tsx?|astro)$/.test(file)) continue
+		const text = readFileSync(new URL(file.replace(/\\/g, '/'), src), 'utf8')
+		for (const m of text.matchAll(colliding)) hits.push(`${file}: ${m[0]}`)
+	}
+	assert.deepEqual(hits, [])
 })
 
 test('the success chip border is visible against its own fill', () => {

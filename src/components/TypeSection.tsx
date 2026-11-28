@@ -1,15 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Field from './Field'
 import MoreInfo from './MoreInfo'
 import SectionHeading from './SectionHeading'
 import SubHeading from './SubHeading'
 import {
-	FONT_STACKS,
-	GOOGLE_FONTS,
 	generateTypeScale,
-	googleFamiliesIn,
-	googleFontsUrl,
-	isHttpUrl,
 	pxToRem,
 	sizeAtViewport,
 	NAMED_RATIOS,
@@ -106,87 +101,8 @@ const RatioField: React.FC<{
 	)
 }
 
-// One font-stack picker: preset select (system stacks + Google Fonts) +
-// free-text stack + live specimen.
-const StackField: React.FC<{
-	id: string
-	label: string
-	value: string
-	onChange: (stack: string) => void
-}> = ({ id, label, value, onChange }) => {
-	const preset =
-		FONT_STACKS.find((s) => s.value === value) ??
-		GOOGLE_FONTS.find((g) => g.value === value)
-	return (
-		<div className='space-y-3xs'>
-			<label
-				htmlFor={id}
-				className='block text-step--2 font-roboto-condensed font-bold'
-			>
-				{label}
-			</label>
-			<div className='grid gap-2xs sm:grid-cols-[12rem_1fr]'>
-				<select
-					aria-label={`${label} preset`}
-					value={preset ? preset.value : ''}
-					onChange={(e) => {
-						if (e.target.value) onChange(e.target.value)
-					}}
-					className='rounded-sm border border-black-100 bg-cream-50 px-2xs py-3xs text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600'
-				>
-					<option value=''>{preset ? preset.label : 'Custom'}</option>
-					<optgroup label='System stacks (no download)'>
-						{FONT_STACKS.map((s) => (
-							<option key={s.label} value={s.value}>
-								{s.label}
-							</option>
-						))}
-					</optgroup>
-					<optgroup label='Google Fonts (downloaded)'>
-						{GOOGLE_FONTS.map((g) => (
-							<option key={g.label} value={g.value}>
-								{g.label}
-							</option>
-						))}
-					</optgroup>
-				</select>
-				<input
-					id={id}
-					type='text'
-					value={value}
-					onChange={(e) => onChange(e.target.value)}
-					className='h-9 w-full rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--2 font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-600'
-				/>
-			</div>
-			<p
-				className='text-step-0 text-black-500 truncate'
-				style={{ fontFamily: value }}
-			>
-				The quick brown fox jumps over the lazy dog — 0123456789
-			</p>
-		</div>
-	)
-}
-
-// Add/update/remove a preview stylesheet <link> by id.
-const syncStylesheet = (id: string, href: string | null): void => {
-	let link = document.getElementById(id) as HTMLLinkElement | null
-	if (!href) {
-		link?.remove()
-		return
-	}
-	if (!link) {
-		link = document.createElement('link')
-		link.id = id
-		link.rel = 'stylesheet'
-		document.head.appendChild(link)
-	}
-	if (link.href !== href) link.href = href
-}
-
-// The type section: fonts first (pick families before sizing them), then the
-// scale controls and live preview. Viewport anchors come from the shared
-// viewport control (state lives in DesignSystemApp).
+// The type section: the scale controls and a live preview. Viewport anchors
+// come from the shared viewport control (state lives in DesignSystemApp).
 const TypeSection: React.FC<{
 	config: TypeScaleConfig
 	onChange: (next: TypeScaleConfig) => void
@@ -198,25 +114,6 @@ const TypeSection: React.FC<{
 
 	const steps = useMemo(() => generateTypeScale(config), [config])
 
-	// Load Google Fonts / the custom stylesheet only while they're in use, so
-	// the preview renders with the real families. Exports emit matching
-	// @import lines.
-	useEffect(() => {
-		const families = googleFamiliesIn([
-			config.headingStack,
-			config.bodyStack,
-			config.monoStack,
-		])
-		syncStylesheet(
-			'google-fonts-preview',
-			families.length > 0 ? googleFontsUrl(families) : null
-		)
-		syncStylesheet(
-			'custom-font-preview',
-			isHttpUrl(config.fontCssUrl) ? config.fontCssUrl : null
-		)
-	}, [config.headingStack, config.bodyStack, config.monoStack, config.fontCssUrl])
-
 	// Preview viewport, defaulting to the midpoint between the anchors.
 	const [preview, setPreview] = useState(
 		Math.round((config.minViewport + config.maxViewport) / 2)
@@ -226,7 +123,7 @@ const TypeSection: React.FC<{
 		<>
 			<SectionHeading section='type'>Type Scale</SectionHeading>
 			<p className='text-step--1 mb-2xs max-w-prose'>
-				Pick fonts, then a body size and ratio for mobile and desktop.
+				Set a body size and a ratio for mobile and desktop.
 			</p>
 			<MoreInfo summary='How the type scale works'>
 				<p>
@@ -241,53 +138,6 @@ const TypeSection: React.FC<{
 					modes of the same variables.
 				</p>
 			</MoreInfo>
-
-			{/* Font stacks — chosen before the scale is sized. */}
-			<SubHeading>Font stacks</SubHeading>
-			<section className='mb-xl space-y-s'>
-				<StackField
-					id='stack-heading'
-					label='Heading'
-					value={config.headingStack}
-					onChange={(v) => set('headingStack', v)}
-				/>
-				<StackField
-					id='stack-body'
-					label='Body'
-					value={config.bodyStack}
-					onChange={(v) => set('bodyStack', v)}
-				/>
-				<StackField
-					id='stack-mono'
-					label='Mono'
-					value={config.monoStack}
-					onChange={(v) => set('monoStack', v)}
-				/>
-				<div className='space-y-3xs'>
-					<label
-						htmlFor='font-css-url'
-						className='block text-step--2 font-roboto-condensed font-bold'
-					>
-						Custom font stylesheet URL{' '}
-						<span className='font-normal text-black-300'>
-							(optional)
-						</span>
-					</label>
-					<input
-						id='font-css-url'
-						type='url'
-						value={config.fontCssUrl}
-						onChange={(e) => set('fontCssUrl', e.target.value.trim())}
-						placeholder='https://your-cdn.com/fonts.css'
-						className='h-9 w-full max-w-xl rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--2 font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-600'
-					/>
-					<p className='text-step--2 max-w-prose'>
-						Self-hosting? Link the stylesheet with your{' '}
-						<code>@font-face</code> rules, then type the family name
-						into a stack above.
-					</p>
-				</div>
-			</section>
 
 			{/* Controls: size + ratio at each shared viewport anchor */}
 			<SubHeading>Scale</SubHeading>
@@ -470,14 +320,9 @@ const TypeSection: React.FC<{
 									<span className='text-step--2 text-black-300 font-roboto-condensed uppercase tracking-tight shrink-0'>
 										Step {s.step}
 									</span>
-									{/* Rendered in the chosen heading stack so the
-									    font choice above is what's being sized. */}
 									<span
 										className='font-bold text-black-500 leading-tight truncate pr-[0.15em]'
-										style={{
-											fontSize: `${px}px`,
-											fontFamily: config.headingStack,
-										}}
+										style={{ fontSize: `${px}px` }}
 									>
 										{SAMPLE_TEXT}{' '}
 										<span className='font-normal italic'>

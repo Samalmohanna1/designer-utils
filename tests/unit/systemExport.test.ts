@@ -2,9 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
 	FIGMA_UNSUPPORTED,
+	STORAGE_KEYS,
 	decodeSystemHash,
 	defaultPalette,
 	encodeSystemHash,
+	readSavedSystem,
+	systemCss,
 	systemTailwind,
 	systemTokenFiles,
 	systemTokensBundle,
@@ -114,15 +117,37 @@ test('rem and ms values are converted, not just relabelled', () => {
 	assert.deepEqual(fast[1].$value, { value: 0.15, unit: 's' })
 })
 
-test('fontFamily collapses to the single leading family', () => {
-	const statics = JSON.parse(
-		systemTokenFiles(state()).find((f) => f.mode === 'static')!.json
-	)
-	const families = tokens(statics).filter(([, t]) => t.$type === 'fontFamily')
-	assert.ok(families.length > 0)
-	for (const [path, token] of families) {
-		assert.equal(typeof token.$value, 'string', `${path} must be a string`)
-		assert.ok(!Array.isArray(token.$value))
+test('no export carries font tokens now that fonts are not picked here', () => {
+	// Emitting default stacks nobody chose would put a `font/heading =
+	// system-ui` variable in Figma and --font-* lines in the CSS.
+	for (const file of systemTokenFiles(state())) {
+		for (const [path, token] of tokens(JSON.parse(file.json))) {
+			assert.ok(
+				!['fontFamily', 'fontWeight'].includes(token.$type as string),
+				`${file.filename} carries ${path}`
+			)
+		}
+	}
+	for (const css of [systemCss(state()), systemTailwind(state())]) {
+		assert.ok(!/--font-/.test(css), 'no --font-* variables')
+		assert.ok(!css.includes('@import'), 'no font @imports')
+	}
+})
+
+test('an autosave from when fonts were picked is not mistaken for an edit', () => {
+	// The old type save carried |stacks after the numbers. Untouched, it must
+	// not raise the restore banner just because its string is longer.
+	const store: Record<string, string> = {
+		[STORAGE_KEYS.type]: `${encodeConfig(DEFAULT_TYPE_CONFIG)}|system-ui|system-ui|ui-monospace|`,
+	}
+	const g = globalThis as unknown as { window?: unknown }
+	g.window = { localStorage: { getItem: (k: string) => store[k] ?? null } }
+	try {
+		assert.equal(readSavedSystem(), null)
+		store[STORAGE_KEYS.type] = `${encodeConfig({ ...DEFAULT_TYPE_CONFIG, maxFontSize: 22 })}|system-ui|system-ui|ui-monospace|`
+		assert.equal(readSavedSystem()?.type?.maxFontSize, 22)
+	} finally {
+		delete g.window
 	}
 })
 
@@ -169,18 +194,12 @@ test('a prefix nests inside every mode file rather than clobbering it', () => {
 })
 
 test('the Tailwind export switches dark mode on the same .dark class it overrides', () => {
-	const css = systemTailwind({
-		...state(),
-		type: { ...DEFAULT_TYPE_CONFIG, headingStack: "'Poppins', system-ui, sans-serif" },
-	})
+	const css = systemTailwind(state())
 	const variant = css.indexOf('@custom-variant dark (&:where(.dark, .dark *));')
 	assert.ok(variant > -1, 'declares the class-based dark variant')
-	// Declared once, before the first .dark override, and after the font
-	// @imports (which must stay the first rules in the file).
+	// Declared once, before the first .dark override.
 	assert.equal(css.indexOf('@custom-variant'), css.lastIndexOf('@custom-variant'))
 	assert.ok(variant < css.indexOf('.dark {'))
-	assert.ok(css.includes('@import'), 'the Google font is imported')
-	assert.ok(css.lastIndexOf('@import') < variant)
 })
 
 test('the preview bundle names every file and is not itself valid JSON', () => {

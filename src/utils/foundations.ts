@@ -1,8 +1,7 @@
 // The foundations engine: corner radii, border widths, elevation shadows,
 // and motion tokens — the token layers a design system needs beyond
-// color/type/space (font stacks live with the type scale). Pure functions,
-// no DOM; the one place foundations logic lives (mirrors colorUtils /
-// typeScale / spaceScale).
+// color/type/space. Pure functions, no DOM; the one place foundations logic
+// lives (mirrors colorUtils / typeScale / spaceScale).
 
 import { colorUtils } from './colorUtils.ts'
 import { withPrefix } from './typeScale.ts'
@@ -255,7 +254,7 @@ export const toTailwind = (config: FoundationsConfig, prefix = ''): string => {
 // DTCG 2025.10 token objects. Radii/borders are px dimensions; elevation is
 // the `shadow` composite type (color object + dimension objects per layer)
 // under top-level light/dark mode groups (Figma modes, matching the color
-// tool); fonts are fontFamily/fontWeight; motion is duration/cubicBezier.
+// tool); motion is duration/cubicBezier.
 const pxDimension = (px: number) => ({
 	$type: 'dimension' as const,
 	$value: { value: px, unit: 'px' as const },
@@ -455,8 +454,8 @@ export const foundationsToSvg = (config: FoundationsConfig): string => {
 // Pipe-separated: seven numbers, the light shadow hex, then the dark one (no
 // '#'). Two older formats still decode, both predating a separate dark tint,
 // so dark falls back to the light hex and renders exactly as those links did:
-// 8 parts (one hex), and 10 parts that carried three font stacks (now owned
-// by the type tool) and no borderSteps. Malformed input decodes to null so
+// 8 parts (one hex), and 10 parts that carried three font stacks (ignored —
+// fonts are no longer part of the system) and no borderSteps. Malformed input decodes to null so
 // the caller falls back.
 
 export const encodeFoundations = (config: FoundationsConfig): string =>

@@ -125,35 +125,6 @@ test('the shared viewport control drives type, space, and grid', async ({
 	)
 })
 
-test('type section owns the fonts and can load Google Fonts', async ({
-	page,
-}) => {
-	await page.goto(BASE)
-	await awaitHydrated(page)
-	await expect(
-		page.getByRole('heading', { name: /Font Stacks/i })
-	).toBeVisible()
-	await expect(page.getByLabel('Heading', { exact: true })).toHaveValue(
-		'system-ui, sans-serif'
-	)
-	// Picking a Google font swaps the stack and mounts the preview stylesheet.
-	await page
-		.getByLabel('Heading preset')
-		.selectOption("'Poppins', system-ui, sans-serif")
-	await expect(page.getByLabel('Heading', { exact: true })).toHaveValue(
-		"'Poppins', system-ui, sans-serif"
-	)
-	const link = page.locator('link#google-fonts-preview')
-	await expect(link).toBeAttached()
-	expect(await link.getAttribute('href')).toContain(
-		'fonts.googleapis.com/css2?family=Poppins'
-	)
-	// And the exported CSS hoists a matching @import.
-	await expect(page.locator('pre code')).toContainText(
-		"@import url('https://fonts.googleapis.com/css2?family=Poppins"
-	)
-})
-
 test('foundations previews every layer and offers every palette shade for shadows', async ({
 	page,
 }) => {
@@ -226,6 +197,19 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	await expect(picker).toHaveValue(new RegExp(`^${swatchHex}$`, 'i'))
 })
 
+test('field hints get room to read, not one letter per line', async ({
+	page,
+}) => {
+	// The no-overflow check can't see a field squeezed too NARROW — which is
+	// what max-w-xs (resolved as an ~18px spacing step) did.
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	for (const id of ['space-min-base-hint', 'radius-base-hint', 'border-base-hint']) {
+		const box = await page.locator(`#${id}`).boundingBox()
+		expect(box?.width, id).toBeGreaterThan(150)
+	}
+})
+
 test('previews draw in the first scale color, not the site blue', async ({
 	page,
 }) => {
@@ -242,8 +226,7 @@ test('export section merges every layer into one CSS file', async ({
 }) => {
 	await page.goto(BASE)
 	const code = page.locator('pre code')
-	// Default CSS format carries every layer, fonts included (emitted by the
-	// type engine).
+	// Default CSS format carries every layer.
 	await expect(code).toContainText('/* ===== Color ===== */')
 	await expect(code).toContainText(
 		'--step-0: clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem)'
@@ -251,7 +234,6 @@ test('export section merges every layer into one CSS file', async ({
 	await expect(code).toContainText(
 		'--space-s: clamp(1rem, 0.9286rem + 0.3571vw, 1.25rem)'
 	)
-	await expect(code).toContainText('--font-heading: system-ui')
 	await expect(code).toContainText('--radius-md: 8px;')
 	await expect(code).toContainText('--border-s: 1px;')
 	await expect(code).toContainText('--elevation-1:')
@@ -267,11 +249,10 @@ test('export tokens are one Figma-ready file per mode', async ({ page }) => {
 		await expect(code).toContainText(`design-system-${mode}.json`)
 	}
 	await expect(code).not.toContainText('"light": {')
-	// Values shaped for the importer: px dimensions, seconds, one font name.
+	// Values shaped for the importer: px dimensions, seconds.
 	await expect(code).toContainText('"colorSpace": "srgb"')
 	await expect(code).toContainText('"unit": "px"')
 	await expect(code).toContainText('"unit": "s"')
-	await expect(code).toContainText('"$value": "system-ui"')
 	await expect(code).not.toContainText('"unit": "rem"')
 	await expect(code).not.toContainText('"unit": "ms"')
 	// The two types Figma has no variable for are left out and flagged.

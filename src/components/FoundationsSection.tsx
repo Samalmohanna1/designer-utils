@@ -124,7 +124,7 @@ const FoundationsSection: React.FC<{
 			{/* Radii */}
 			<SubHeading>Corner radii</SubHeading>
 			<section className={sectionClass}>
-				<div className='max-w-xs mb-s'>
+				<div className='max-w-sm mb-s'>
 					<Field
 						id='radius-base'
 						label='Base radius (md)'
@@ -160,7 +160,7 @@ const FoundationsSection: React.FC<{
 			<SubHeading>Border widths</SubHeading>
 			<section className={sectionClass}>
 				<div className='flex flex-wrap gap-s mb-s'>
-					<div className='max-w-xs'>
+					<div className='max-w-sm'>
 						<Field
 							id='border-base'
 							label='Base width (s)'
@@ -223,7 +223,7 @@ const FoundationsSection: React.FC<{
 			</p>
 			<section className={sectionClass}>
 				{/* Intensity scales both modes; the tint is per-mode below. */}
-				<div className='max-w-xs mb-s'>
+				<div className='max-w-sm mb-s'>
 					<Field
 						id='shadow-intensity'
 						label='Intensity'

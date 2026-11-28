@@ -66,7 +66,7 @@ const SpaceSection: React.FC<{
 			</MoreInfo>
 
 			<section className='mb-l'>
-				<div className='grid gap-s sm:grid-cols-2 max-w-xl'>
+				<div className='grid gap-s sm:grid-cols-2 max-w-lg'>
 					<Field
 						id='space-min-base'
 						label='Space unit · mobile'
