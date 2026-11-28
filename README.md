@@ -32,7 +32,7 @@ variables, a CSS file, and a Markdown style guide:
 - **Export** — your whole system, live as you edit, as a list of files.
   **For Figma:** variable files for Figma's native importer, one `.json` per
   mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style
-  guide, each with Preview / Copy / Download.
+  guide of the whole system, each with Preview / Copy / Download.
 
 Everything you set, the variable prefix included, lives in the URL hash
 (`#v=2&colors=…&screens=…&prefix=…`: named fields, defaults left out), so a
@@ -105,8 +105,11 @@ real extension:
 
 -   **CSS** — `:root` variables plus a `prefers-color-scheme: dark` block
     with the ramp mirrored.
--   **Style guide** — Markdown: a Hex + HSL table per color with WCAG
-    text-on-white/black notes and a Dark column.
+-   **Style guide** — Markdown: every variable and its values, layer by
+    layer — color (a Hex + HSL table per scale with a Dark column and WCAG
+    text-on-white/black notes), type, space and its pairs, the grid, radii,
+    border widths, and elevation — and an example card built from your
+    own variable names.
 
 The CSS row also picks how colors are written: **Hex**, **HSL**, or **RGB**.
 

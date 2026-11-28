@@ -5,6 +5,7 @@ import {
 	FIGMA_UNSUPPORTED,
 	defaultPalette,
 	systemCss,
+	systemMarkdown,
 	systemTokenFiles,
 	type SystemState,
 } from '../../src/utils/systemExport.ts'
@@ -113,6 +114,68 @@ test('motion is gone from every export, and Base holds radii and borders only', 
 	assert.deepEqual(Object.keys(statics), ['radius', 'border'])
 	const css = systemCss(state())
 	assert.ok(!/--duration-|--ease-/.test(css), 'no duration or easing variables')
+})
+
+test('the style guide covers every layer, in page order', () => {
+	const md = systemMarkdown(state())
+	const headings = md.split('\n').filter((l) => l.startsWith('## '))
+	assert.deepEqual(headings, [
+		'## Color',
+		'## Type',
+		'## Space',
+		'## Layout grid',
+		'## Corner radii',
+		'## Border widths',
+		'## Elevation',
+		'## Using it',
+	])
+	// One row per type step, and the pairs only when there are some.
+	const steps = DEFAULT_TYPE_CONFIG.stepsUp + DEFAULT_TYPE_CONFIG.stepsDown + 1
+	assert.equal(md.match(/^\| -?\d+ \| `--step-/gm)?.length, steps)
+	assert.ok(md.includes('### Pairs'))
+	const noPairs = systemMarkdown({
+		...state(),
+		space: { ...DEFAULT_SPACE, oneUpPairs: false },
+	})
+	assert.ok(!noPairs.includes('### Pairs'))
+})
+
+test('every variable the style guide names is one the CSS defines', () => {
+	const edited: SystemState = {
+		...state(),
+		palette: [
+			{ name: 'brand', color: '#1E4D8C' },
+			{ name: 'alert', color: '#A51D1D' },
+		],
+		space: {
+			...DEFAULT_SPACE,
+			sizes: [
+				{ name: 'tight', multiplier: 0.5 },
+				{ name: 'base', multiplier: 1 },
+				{ name: 'loose', multiplier: 2.5 },
+			],
+			customPairs: [{ from: 'tight', to: 'loose' }],
+		},
+		foundations: {
+			...DEFAULT_FOUNDATIONS,
+			radii: [{ name: 'card', multiplier: 2 }],
+			borders: [{ name: 'hairline', multiplier: 0.5 }],
+		},
+	}
+	for (const prefix of ['', 'ds']) {
+		const md = systemMarkdown(edited, prefix)
+		const css = systemCss(edited, 'hex', prefix)
+		const named = new Set(
+			(md.match(/--[a-z0-9-]+/g) ?? []).filter((m) => /[a-z]/.test(m))
+		)
+		assert.ok(named.size > 40, `only ${named.size} variables named`)
+		for (const name of named) {
+			assert.ok(css.includes(`${name}:`), `${name} isn't in the CSS (prefix '${prefix}')`)
+			if (prefix) assert.ok(name.startsWith(`--${prefix}-`), name)
+		}
+		// The example uses the system's own names, not the defaults'.
+		assert.ok(md.includes(`padding: var(--${prefix ? 'ds-' : ''}space-loose);`))
+	}
 })
 
 test('no export carries font tokens now that fonts are not picked here', () => {

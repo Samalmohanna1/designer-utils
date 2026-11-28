@@ -255,9 +255,13 @@ Roles were planned first here and dropped (see Decisions).
 - [ ] Scopes per token type (font size, gap/padding, corner radius, stroke,
       fills) and `codeSyntax` WEB = the exported CSS variable, so Dev Mode
       shows exactly what the CSS ships. Verify both with one test import.
-- [ ] Markdown style guide documents the whole system (type, space +
+- [x] Markdown style guide documents the whole system (type, space +
       pairs, grid, radii, borders, elevation, usage snippets), not just
-      color.
+      color. (Each engine writes its section — `typeMarkdown`,
+      `spaceMarkdown`, `gridMarkdown`, `foundationsMarkdown`, and
+      `paletteMarkdown` with a Variable column — and `systemMarkdown`
+      closes with a card example in the system's own names. It takes the
+      prefix now.)
 - [ ] Type: line-height per step (`--text-*--line-height` in TW4) and
       optional step names (`body`, `h1`…).
 

@@ -40,7 +40,8 @@ const CODE_FILES: {
 	{
 		value: 'markdown',
 		title: 'Style guide',
-		description: 'A Markdown page of every color, with contrast notes.',
+		description:
+			'A Markdown page of the whole system: every variable, its values, and an example.',
 		filename: 'design-system.md',
 		language: 'markdown',
 	},
@@ -86,7 +87,7 @@ const ExportSection: React.FC<{
 	const code = useMemo<Record<CodeFormat, string>>(
 		() => ({
 			css: systemCss(system, colorFormat, prefix),
-			markdown: systemMarkdown(system),
+			markdown: systemMarkdown(system, prefix),
 		}),
 		[system, colorFormat, prefix]
 	)

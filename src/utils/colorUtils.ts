@@ -1,3 +1,5 @@
+import { blocks, code, table } from './markdown.ts'
+
 export interface ColorScale {
     id: number
     color: string
@@ -734,52 +736,47 @@ export const colorUtils = {
         ].join('\n')
     },
 
-    // Markdown style guide: a Hex + HSL + Dark table per color with WCAG
-    // text-on-white/black notes. Uses the human name for headings.
-    paletteMarkdown(data: PaletteShadeData[]): string {
+    // The style guide's color section: per scale, a table of every shade
+    // (its variable, Hex, HSL, and its dark-mode value) and which shades
+    // pass as text on white and on black. Headings use the human name.
+    paletteMarkdown(data: PaletteShadeData[], prefix = ''): string {
+        const p = prefix ? `${prefix}-` : ''
         const capitalize = (s: string) =>
             s.charAt(0).toUpperCase() + s.slice(1)
 
-        const sections = data.map(({ name, shades }) => {
-            // Dark column: the value each shade maps to in dark mode.
+        const sections = data.map(({ name, slug, shades }) => {
             const dark = colorUtils.mirrorHexes(shades.map((s) => s.hex))
-            const rows = shades
-                .map(
-                    ({ shade, hex }, i) =>
-                        `| ${shade} | \`${hex}\` | \`${colorUtils.hexToHSL(
-                            hex
-                        )}\` | \`${dark[i]}\` |`
-                )
-                .join('\n')
-
             const safe = colorUtils.textSafeShades(shades.map((s) => s.hex))
-
-            return [
-                `## ${capitalize(name)}`,
-                '',
-                '| Shade | Hex | HSL | Dark |',
-                '| ----: | --- | --- | --- |',
-                rows,
-                '',
-                `- **Text on white** (AA): ${colorUtils.formatShadeRanges(
-                    safe.onWhite
-                )}`,
-                `- **Text on black** (AA): ${colorUtils.formatShadeRanges(
-                    safe.onBlack
-                )}`,
-            ].join('\n')
+            return blocks(
+                `### ${capitalize(name)}`,
+                table(
+                    ['Shade', 'Variable', 'Hex', 'HSL', 'Dark'],
+                    shades.map(({ shade, hex }, i) => [
+                        String(shade),
+                        code(`--${p}${slug}-${shade}`),
+                        code(hex),
+                        code(colorUtils.hexToHSL(hex)),
+                        code(dark[i]),
+                    ]),
+                    [0]
+                ),
+                [
+                    `- **Text on white** (AA): ${colorUtils.formatShadeRanges(safe.onWhite)}`,
+                    `- **Text on black** (AA): ${colorUtils.formatShadeRanges(safe.onBlack)}`,
+                ].join('\n')
+            )
         })
 
-        return [
-            '# Color Palette',
-            '',
-            'Generated color scales. The **Dark** column is the value each',
-            'shade maps to in dark mode (the ramp mirrored). Accessibility',
-            'notes list the shades that pass WCAG AA (≥4.5:1) as text on a',
-            'white or black background.',
-            '',
-            ...sections,
-        ].join('\n\n')
+        return blocks(
+            '## Color',
+            'Every shade is a variable. In dark mode each one takes its ' +
+                'mirror’s value (50 ↔ 900, 100 ↔ 800, and so on), shown in ' +
+                'the **Dark** column, so the 50 end is the light end in light ' +
+                'mode and the dark end in dark mode. The notes under each ' +
+                'scale list the shades that pass WCAG AA (4.5:1) as text on ' +
+                'white or on black.',
+            ...sections
+        )
     },
 
     // W3C Design Tokens (DTCG 2025.10) as an object: top-level `light` and

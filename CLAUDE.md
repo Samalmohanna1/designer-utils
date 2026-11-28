@@ -60,8 +60,9 @@ What the color section does, top to bottom:
    downloadable singly or as one `.zip` with a folder per collection (see
    **Figma-ready token files**). **For code:** **CSS** (`:root` plus a
    `prefers-color-scheme: dark` block with the ramp inverted, in **hex /
-   HSL / RGB**) and a **Markdown style guide** (a Hex + HSL table per color
-   with WCAG text-on-white/black notes), with one-click copy or download.
+   HSL / RGB**) and a **Markdown style guide** (every layer's variables and
+   values — per color a Hex + HSL + Dark table with WCAG text-on-white/black
+   notes — and an example), with one-click copy or download.
    (A Tailwind 4 `@theme` format was dropped 2026-11-28.) One optional variable prefix
    covers both (see **Variable prefix**).
 4. **Share.** The whole system — and the variable prefix — lives in the
@@ -155,11 +156,12 @@ src/
     useCopied.ts          Shared copied!-feedback state with the reset timer.
   utils/
     colorUtils.ts         All color math + shared types, the SVG-export builders, and the color export formats (paletteShadeData/paletteCss/paletteMarkdown/paletteTokens). The one place color logic lives.
-    typeScale.ts          Fluid type-scale math: step sizes + clamp() builder + named ratios + CSS/Tokens emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
-    spaceScale.ts         Fluid space + grid math: the size ladder (SPACE_PRESETS) + one-up pairs + column/grid calc + CSS/Tokens emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
+    typeScale.ts          Fluid type-scale math: step sizes + clamp() builder + named ratios + CSS/Tokens/Markdown emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
+    spaceScale.ts         Fluid space + grid math: the size ladder (SPACE_PRESETS) + one-up pairs + column/grid calc + CSS/Tokens/Markdown emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
     ladder.ts             Ladders: named stops, each a multiple of a base. The link codec (name:multiplier), name rules (nameProblem), presets matching, and adding a stop at either end (next T-shirt or numbered name, the ladder's own step).
-    foundations.ts        Radii/borders/elevation math + CSS/Tokens emitters + the shadows SVG for Figma. The one place foundations logic lives.
-    systemExport.ts       The whole-system merge (CSS/Markdown/DTCG): SystemState, systemCss / systemMarkdown / systemTokenFiles, and the Figma shaping.
+    foundations.ts        Radii/borders/elevation math + CSS/Tokens/Markdown emitters + the shadows SVG for Figma. The one place foundations logic lives.
+    systemExport.ts       The whole-system merge (CSS/Markdown/DTCG): SystemState, systemCss / systemMarkdown (the engines' style-guide sections in page order, then a usage example) / systemTokenFiles, and the Figma shaping.
+    markdown.ts           The style guide's building blocks (code, table, blocks), shared by the engines that each write a section of it.
     systemLink.ts         The share link and autosave: format 2's named fields (encodeSystem / decodeSystem), the reader for links and saves from before it, readSavedSystem for the restore banner, and the STORAGE_KEY.
     clipboard.ts          copySvg: writes an SVG to the clipboard as text/plain + image/svg+xml (Figma paste). Shared by ColorSection + ContrastChecker.
     download.ts           downloadFile: saves a string or bytes as a file via a Blob URL (MIME type from the extension). Used by the export section.
@@ -571,8 +573,8 @@ the live page reflects the merged commit before calling anything fixed.
   `markdown` — one row each in the export list, with no picker between
   them); *color format* is the value encoding (`hex`, `hsl`, `rgb`,
   the **CSS color values** select in the CSS row, local state in
-  `ExportSection`), which applies to the CSS only — the style guide is a fixed
-  Hex + HSL table. The Figma tokens always use a fixed DTCG color object. Markdown and
+  `ExportSection`), which applies to the CSS only — the style guide's color
+  tables are a fixed Hex + HSL + Dark. The Figma tokens always use a fixed DTCG color object. Markdown and
   tokens build from raw-hex shade data, not the `convertColor` pipeline the
   code formats use. The tokens are W3C Design Tokens (**DTCG 2025.10**),
   keyed by the de-duped slug: each `$value` is a color *object*
@@ -865,9 +867,22 @@ the live page reflects the merged commit before calling anything fixed.
   [systemExport.ts](./src/utils/systemExport.ts)); no other section has an
   export block. Merges the **live state of every section** (the `SystemState`
   prop from `DesignSystemApp` — no localStorage indirection; edits above show
-  up instantly) into one CSS block, a Markdown style guide (colors only),
-  and a set of DTCG files (`systemCss`/`systemMarkdown`/`systemTokenFiles`).
+  up instantly) into one CSS block, a Markdown style guide, and a set of
+  DTCG files (`systemCss`/`systemMarkdown`/`systemTokenFiles`).
   The CSS takes the hex/HSL/RGB color format.
+  **The style guide** documents the whole system, in page order: color
+  (`paletteMarkdown`), type (`typeMarkdown`), space and its pairs
+  (`spaceMarkdown`), the layout grid (`gridMarkdown`), radii, border widths,
+  and elevation (`foundationsMarkdown`) — each a table of variables and
+  their values (mobile and desktop for what grows) — then **Using it**, a
+  CSS card built from the system's own names (the unit size and the one
+  above it, the middle radius, the first border, the first scale's ends),
+  so the example never names a variable the CSS doesn't define; a unit
+  test holds every variable the guide names to one in the CSS. Each engine
+  writes its own section, the way it writes its own CSS, with
+  `markdown.ts`'s `table` / `code` / `blocks`. Elevation lists its
+  variables, not its values: a shadow's CSS doesn't say what it looks
+  like.
   **Token mode strategy:** `mergeGroups` deep-merges the per-engine token
   objects one group level deep, so e.g. color's `light` and elevation's
   `light` share one group (and prefix groups merge instead of clobbering).
@@ -888,7 +903,7 @@ the live page reflects the merged commit before calling anything fixed.
   `<prefix>` group inside each mode group (paths like
   `light.brand.blue.500`). Engines take it as a trailing `prefix` param
   (`typeScale.withPrefix` builds the `brand-` fragment); the Markdown style
-  guide ignores it.
+  guide names the variables with it, as the CSS defines them.
 - **Site dark mode** — a `prefers-color-scheme: dark` block in
   [global.css](./src/styles/global.css) remaps the theme tokens: cream
   surfaces go dark, the black ink ramp goes light (so `bg-black-500` +

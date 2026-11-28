@@ -4,6 +4,8 @@
 // interpolates between the two via a CSS clamp(). Pure functions, no DOM — the
 // one place type-scale logic lives (mirrors colorUtils for color).
 
+import { blocks, code, table } from './markdown.ts'
+
 export interface TypeScaleConfig {
 	minViewport: number // px
 	maxViewport: number // px
@@ -172,6 +174,34 @@ export const typeTokensObject = (
 
 export const toTokens = (steps: TypeStep[], prefix = ''): string =>
 	JSON.stringify(typeTokensObject(steps, prefix), null, 2)
+
+// The style guide's type section: what the scale is built from, then each
+// step's variable and its size on each screen.
+export const typeMarkdown = (config: TypeScaleConfig, prefix = ''): string => {
+	const p = withPrefix(prefix)
+	const ratio = (r: number) => {
+		const name = ratioName(r)
+		return name ? `${r} (${name})` : String(r)
+	}
+	const px = (n: number) => `${round(n, 2)}px`
+	return blocks(
+		'## Type',
+		`A modular scale: step 0 is the body size, and each step up ` +
+			`multiplies it by the ratio. On mobile the body is ` +
+			`${px(config.minFontSize)} with a ratio of ${ratio(config.minRatio)}; ` +
+			`on desktop, ${px(config.maxFontSize)} and ${ratio(config.maxRatio)}.`,
+		table(
+			['Step', 'Variable', 'Mobile', 'Desktop'],
+			generateTypeScale(config).map((s) => [
+				String(s.step),
+				code(`--${p}step-${s.step}`),
+				px(s.minSize),
+				px(s.maxSize),
+			]),
+			[0, 2, 3]
+		)
+	)
+}
 
 // The px size at an arbitrary viewport width, for the live preview. Linearly
 // interpolates between the two anchors and clamps to the min/max bounds.
