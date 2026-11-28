@@ -22,7 +22,9 @@ variables, a CSS file, and a Markdown style guide:
 - **Space & Grid** — a fluid spacing scale and a matching column grid, with
   px and rem readouts. The sizes are yours to name and size: T-shirt 3xs–3xl
   on an 8pt grid by default (or numbered 1–24), with sizes added at either
-  end, renamed, re-sized, or removed right in the table, plus one-up pairs.
+  end, renamed, re-sized, or removed right in the table. Pairs grow from one
+  size on mobile to a larger one on desktop: every size to the next one up
+  (a toggle), plus any pairs you add yourself.
 - **Foundations** — the rest of the token layers: corner radii and border
   widths, each an editable ladder like the spacing (radii always keep
   `none` and `full`), and a 5-level elevation ramp where light and dark

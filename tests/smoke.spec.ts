@@ -247,6 +247,47 @@ test('a size name already in use is refused, and the field says why', async ({
 	await expect(page.getByText('m is already used')).toHaveCount(0)
 })
 
+test('one-up pairs are a toggle, and your own pairs add, follow, and go', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const space = page.locator('#space')
+	await space
+		.getByRole('checkbox', { name: 'Pair each size with the next one up' })
+		.uncheck()
+	await expect(space.getByText(/^No pairs yet/)).toBeVisible()
+
+	await space.getByLabel('From', { exact: true }).selectOption('s')
+	await space.getByLabel('To', { exact: true }).selectOption('l')
+	const add = space.getByRole('button', { name: 'Add pair' })
+	await add.click()
+	// The same pair can't go in twice, and the button says why.
+	await expect(add).toBeDisabled()
+	await expect(space.getByText('s → l is already a pair')).toBeVisible()
+
+	const code = await previewCode(page, 'CSS')
+	await expect(code).toContainText('--space-s-l: clamp(1rem,')
+	await expect(code).not.toContainText('--space-s-m:')
+	await expect(page).toHaveURL(/one-up-pairs=off&pairs=s:l$/)
+
+	// A pair follows its size's new name, and its × removes it.
+	await space.getByRole('textbox', { name: 'Size 4 name' }).fill('base')
+	await expect(code).toContainText('--space-base-l: clamp(1rem,')
+	await space.getByRole('button', { name: 'Remove pair base → l' }).click()
+	await expect(code).not.toContainText('--space-base-l')
+})
+
+test("a size can't take a pair's name", async ({ page }) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	// Both would be --space-s-m.
+	const xl = page.locator('#space').getByRole('textbox', { name: 'Size 7 name' })
+	await xl.fill('s-m')
+	await expect(xl).toHaveAttribute('aria-invalid', 'true')
+	await expect(page.getByText("s-m is a pair's name")).toBeVisible()
+})
+
 test('radii and border widths are ladders too', async ({ page }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)

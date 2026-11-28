@@ -8,10 +8,17 @@ import {
 	pxToRem,
 	remDimension,
 	round,
+	sanitizeName,
 	withPrefix,
 	type DimensionToken,
 } from './typeScale.ts'
 import type { Ladder, LadderPreset } from './ladder.ts'
+
+// A pair the user added, by the names of its two sizes.
+export interface PairSpec {
+	from: string
+	to: string
+}
 
 export interface SpaceConfig {
 	minViewport: number // px
@@ -19,6 +26,8 @@ export interface SpaceConfig {
 	minBase: number // base space at the min viewport (px)
 	maxBase: number // base space at the max viewport (px)
 	sizes: Ladder // each size is base × its multiplier
+	oneUpPairs: boolean // pair every size with the next one up
+	customPairs: readonly PairSpec[]
 }
 
 // Two namings of the same multipliers. With an 8pt base (16) they land on a
@@ -63,6 +72,8 @@ export const DEFAULT_SPACE: SpaceConfig = {
 	minBase: 16,
 	maxBase: 20,
 	sizes: SPACE_PRESETS[0].stops,
+	oneUpPairs: true,
+	customPairs: [],
 }
 
 export interface SpaceSize {
@@ -77,9 +88,10 @@ export interface SpacePair {
 	label: string // e.g. `2xs-xs`
 	from: string
 	to: string
-	minSize: number // the smaller size's @min
-	maxSize: number // the larger size's @max
+	minSize: number // the from size's @min
+	maxSize: number // the to size's @max
 	clamp: string
+	custom: boolean // added by the user, rather than one of the one-up pairs
 }
 
 // Every size as { label, multiplier, min px, max px, clamp() }.
@@ -98,28 +110,107 @@ export const generateSpaceSizes = (config: SpaceConfig): SpaceSize[] => {
 	})
 }
 
-// One-up pairs (3xs-2xs, 2xs-xs, …), in ladder order: fluid from the smaller
-// size's @min to the larger size's @max, so spacing grows a notch as the
-// viewport widens.
+// --- Pairs ---
+// A pair is fluid from one size's @min to another's @max, so spacing opens
+// up more than the scale alone as the viewport widens. The one-up pairs
+// (3xs-2xs, 2xs-xs, …, in ladder order) are a toggle; the user's own pairs
+// come after them. Each is named `from-to`, which is its variable.
+
+export const pairLabel = (pair: PairSpec): string => `${pair.from}-${pair.to}`
+
+// Every pair the config asks for whose sizes exist, one per name (a custom
+// pair that repeats a one-up pair is the one-up pair). Names aren't yet
+// checked against the sizes' — see generateSpacePairs.
+export const pairSpecs = (
+	config: SpaceConfig
+): (PairSpec & { custom: boolean })[] => {
+	const names = config.sizes.map((s) => s.name)
+	const oneUp = config.oneUpPairs
+		? names.slice(1).map((to, i) => ({ from: names[i], to, custom: false }))
+		: []
+	const custom = config.customPairs
+		.filter((p) => names.includes(p.from) && names.includes(p.to))
+		.map((p) => ({ ...p, custom: true }))
+	const seen = new Set<string>()
+	return [...oneUp, ...custom].filter((p) => {
+		const label = pairLabel(p)
+		if (seen.has(label)) return false
+		seen.add(label)
+		return true
+	})
+}
+
+// The pairs, measured. A pair whose name a size already has is left out —
+// both would be --space-s-m — though the editors refuse to make one.
 export const generateSpacePairs = (config: SpaceConfig): SpacePair[] => {
-	const sizes = generateSpaceSizes(config)
-	const pairs: SpacePair[] = []
-	for (let i = 0; i < sizes.length - 1; i++) {
-		const a = sizes[i]
-		const b = sizes[i + 1]
-		pairs.push({
-			label: `${a.label}-${b.label}`,
-			from: a.label,
-			to: b.label,
-			minSize: a.minSize,
-			maxSize: b.maxSize,
-			clamp: clampFor(
-				a.minSize,
-				b.maxSize,
-				config.minViewport,
-				config.maxViewport
-			),
-		})
+	const sizes = new Map(generateSpaceSizes(config).map((s) => [s.label, s]))
+	return pairSpecs(config).flatMap((p) => {
+		const label = pairLabel(p)
+		const a = sizes.get(p.from)
+		const b = sizes.get(p.to)
+		if (!a || !b || sizes.has(label)) return []
+		return [
+			{
+				label,
+				from: p.from,
+				to: p.to,
+				minSize: a.minSize,
+				maxSize: b.maxSize,
+				clamp: clampFor(
+					a.minSize,
+					b.maxSize,
+					config.minViewport,
+					config.maxViewport
+				),
+				custom: p.custom,
+			},
+		]
+	})
+}
+
+// Custom pairs name their sizes, so when the ladder changes they follow a
+// rename (the same position under a new name — a preset swap is a rename
+// of every size) and go with a size that's removed.
+export const pairsAfterLadderChange = (
+	before: Ladder,
+	after: Ladder,
+	pairs: readonly PairSpec[]
+): PairSpec[] => {
+	const renamed = new Map(
+		before.length === after.length
+			? before.map((s, i) => [s.name, after[i].name])
+			: []
+	)
+	const names = new Set(after.map((s) => s.name))
+	return pairs
+		.map((p) => ({
+			from: renamed.get(p.from) ?? p.from,
+			to: renamed.get(p.to) ?? p.to,
+		}))
+		.filter((p) => names.has(p.from) && names.has(p.to))
+}
+
+// The custom pairs in a link: `from:to,…`.
+export const encodePairs = (pairs: readonly PairSpec[]): string =>
+	pairs.map((p) => `${p.from}:${p.to}`).join(',')
+
+export const MAX_CUSTOM_PAIRS = 16
+
+// Null unless every pair names two different sizes of `sizes`, none
+// repeats, and there are at most MAX_CUSTOM_PAIRS: all or nothing, like a
+// ladder.
+export const decodePairs = (raw: string, sizes: Ladder): PairSpec[] | null => {
+	const names = sizes.map((s) => s.name)
+	const parts = raw.split(',')
+	if (parts.length > MAX_CUSTOM_PAIRS) return null
+	const pairs: PairSpec[] = []
+	for (const part of parts) {
+		const ends = part.split(':')
+		if (ends.length !== 2) return null
+		const [from, to] = ends.map(sanitizeName)
+		if (from === to || !names.includes(from) || !names.includes(to)) return null
+		if (pairs.some((p) => p.from === from && p.to === to)) return null
+		pairs.push({ from, to })
 	}
 	return pairs
 }
@@ -206,13 +297,14 @@ const spaceVarLines = (
 	pairs: SpacePair[],
 	prefix: string
 ): string => {
-	const sizeLines = sizes.map((s) => `  --${prefix}-${s.label}: ${s.clamp};`)
-	const pairLines = pairs.map((p) => `  --${prefix}-${p.label}: ${p.clamp};`)
+	const line = (v: { label: string; clamp: string }) =>
+		`  --${prefix}-${v.label}: ${v.clamp};`
+	const group = (title: string, members: SpacePair[]) =>
+		members.length > 0 ? ['', `  /* ${title} */`, ...members.map(line)] : []
 	return [
-		...sizeLines,
-		'',
-		'  /* One-up pairs */',
-		...pairLines,
+		...sizes.map(line),
+		...group('One-up pairs', pairs.filter((p) => !p.custom)),
+		...group('Custom pairs', pairs.filter((p) => p.custom)),
 	].join('\n')
 }
 
@@ -336,6 +428,8 @@ export const decodeSpaceGrid = (
 		minBase: minB,
 		maxBase: maxB,
 		sizes: DEFAULT_SPACE.sizes,
+		oneUpPairs: true,
+		customPairs: [],
 	}
 	const grid = saneGrid({
 		minViewport: minV,

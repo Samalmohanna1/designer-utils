@@ -37,6 +37,8 @@ const edited = (): SharedSystem => {
 				{ name: 'base', multiplier: 1 },
 				{ name: 'loose', multiplier: 2.5 },
 			],
+			oneUpPairs: false,
+			customPairs: [{ from: 'tight', to: 'loose' }],
 		},
 		grid: {
 			...screens,
@@ -152,6 +154,32 @@ test('the ladders travel as name:multiplier lists', () => {
 		{ name: 's', multiplier: 1 },
 		{ name: 'm', multiplier: 1.5 },
 	])
+})
+
+test('the pairs travel as a toggle and a from:to list', () => {
+	const s = defaultSharedSystem()
+	const encoded = encodeSystem({
+		...s,
+		space: {
+			...s.space,
+			oneUpPairs: false,
+			customPairs: [
+				{ from: 's', to: 'l' },
+				{ from: 'm', to: '2xl' },
+			],
+		},
+	})
+	assert.equal(encoded, 'v=2&one-up-pairs=off&pairs=s:l,m:2xl')
+	assert.deepEqual(decodeSystem(encoded)?.space.customPairs, [
+		{ from: 's', to: 'l' },
+		{ from: 'm', to: '2xl' },
+	])
+	// Checked against the link's own sizes, wherever the fields sit in it.
+	const reordered = decodeSystem('v=2&pairs=tight:loose&space-sizes=tight:1,loose:2')
+	assert.deepEqual(reordered?.space.customPairs, [{ from: 'tight', to: 'loose' }])
+	// A pair naming a size the link doesn't have is dropped, whole.
+	assert.equal(decodeSystem('v=2&pairs=s:l,s:huge'), null)
+	assert.equal(decodeSystem('v=2&one-up-pairs=maybe'), null)
 })
 
 test('a ladder with a bad stop keeps its default, whole', () => {
