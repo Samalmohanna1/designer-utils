@@ -72,12 +72,13 @@ look is over the top, and the bottom bar could do more.
 
 **Decisions (2026-11-27):**
 
-- **Semantic color roles: yes, and user-defined.** Presets are only a starting
-  point — a role the tool calls "surface" may be something else in the
-  user's system, so every role's name and its per-mode ramp step are
-  editable, and roles can be added/removed. Dark mode comes from the roles;
-  the ramps become mode-less primitives. The current mirror (50↔900) becomes
-  the *suggested* dark step when a role is created, not the export shape.
+- **Semantic color roles: dropped (2026-11-28)** — "it's hard to decide
+  all of this upfront on a project". No role layer (background, surface,
+  text, primary…): the palette is the scales, dark mode stays the mirrored
+  ramp (50↔900), and a new page still starts on one blue scale. (The
+  2026-11-27 call was yes — user-defined roles with presets, each picking
+  a shade per mode, dark mode moving into them — reversed before any of it
+  was built; with it went the role-pair contrast check.)
 - **Body font can change.** Prose moves off Ubuntu Mono; mono stays for
   values (hex, px, code).
 - **Site theme stays OS-decided.** No in-app light/dark toggle.
@@ -244,20 +245,19 @@ look is over the top, and the bottom bar could do more.
       per-section autosave keys, still read. The old encoders, and the
       grid's unused `columnMax`, are gone.)
 
-#### Phase 4 — semantic roles + Figma depth (`feature`)
+#### Phase 4 — Figma depth + the style guide (`feature`)
 
-- [ ] User-defined roles (see Decisions): presets for bg / surface / text /
-      text-muted / border / primary / on-primary / success / warning /
-      danger, all renamable and per-mode editable.
-- [ ] Figma: Primitives collection (no modes) + Theme collection
-      (Light/Dark) aliasing primitives via `com.figma.aliasData`.
+Roles were planned first here and dropped (see Decisions).
+
+- [ ] Figma: a Primitives collection (no modes, each shade once) that the
+      Color collection's Light and Dark modes alias via
+      `com.figma.aliasData`, Dark pointing at the mirrored shade.
 - [ ] Scopes per token type (font size, gap/padding, corner radius, stroke,
       fills) and `codeSyntax` WEB = the exported CSS variable, so Dev Mode
       shows exactly what the CSS ships. Verify both with one test import.
-- [ ] Contrast checker validates the role pairs in both modes.
-- [ ] Markdown style guide documents the whole system (roles + contrast,
-      type, space + pairs, grid, radii, borders, elevation, motion, usage
-      snippets), not just color.
+- [ ] Markdown style guide documents the whole system (type, space +
+      pairs, grid, radii, borders, elevation, usage snippets), not just
+      color.
 - [ ] Type: line-height per step (`--text-*--line-height` in TW4) and
       optional step names (`body`, `h1`…).
 
