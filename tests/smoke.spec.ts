@@ -160,12 +160,14 @@ test('foundations previews every layer and offers every palette shade for shadow
 	await expect(
 		foundations.getByRole('textbox', { name: /^Width \d+ name$/ })
 	).toHaveCount(3)
-	// Each mode is named twice: over its picker, and over its canvas panel.
+	// Each mode is one group in the card: its shadow color over its panel,
+	// named once. (The pickers used to sit in the rail, apart from what
+	// they colored.)
+	const canvas = page.getByRole('region', { name: 'Elevation preview' })
 	for (const mode of ['Light', 'Dark']) {
-		await expect(
-			foundations.getByRole('group', { name: mode, exact: true })
-		).toBeVisible()
-		await expect(foundations.getByText(mode, { exact: true })).toHaveCount(2)
+		const group = canvas.getByRole('group', { name: mode, exact: true })
+		await expect(group.getByLabel('Shadow color', { exact: true })).toBeVisible()
+		await expect(foundations.getByText(mode, { exact: true })).toHaveCount(1)
 	}
 	// Motion was dropped: no durations, no easing demos.
 	await expect(foundations.getByText(/cubic-bezier/)).toHaveCount(0)
@@ -711,6 +713,47 @@ test('sections are numbered steps, in the nav and the headings alike', async ({
 		await expect(
 			page.getByRole('heading', { level: 2, name: label, exact: true })
 		).toContainText(step)
+	}
+})
+
+test('step numbers sit in the middle of their circles', async ({ page }) => {
+	// The digit's ink, not its line box: the font's ascent and descent sat
+	// the digits 0.65–0.75px high, and the heading's tracking pushed them
+	// right. Ink comes from the canvas's measure of the same font, placed
+	// at the text's baseline.
+	await page.goto(BASE)
+	await page.evaluate(() => document.fonts.ready)
+	const offsets = await page.evaluate(() =>
+		[
+			...document.querySelectorAll('nav[aria-label="Tools"] .step'),
+			...document.querySelectorAll('h2 > span[aria-hidden="true"]'),
+		].map((circle) => {
+			const box = circle.getBoundingClientRect()
+			const holder = circle.querySelector('.trim-to-caps') ?? circle
+			const text = [...holder.childNodes].find((n) => n.nodeType === 3) as Text
+			const range = document.createRange()
+			range.selectNodeContents(text)
+			const line = range.getBoundingClientRect()
+			const style = getComputedStyle(holder)
+			const ctx = document.createElement('canvas').getContext('2d')!
+			ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+			const m = ctx.measureText(text.data.trim())
+			const baseline = line.top + m.fontBoundingBoxAscent
+			const inkMiddle = baseline + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2
+			const inkCenter =
+				line.left + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2
+			return {
+				digit: text.data.trim(),
+				dx: inkCenter - (box.left + box.right) / 2,
+				dy: inkMiddle - (box.top + box.bottom) / 2,
+			}
+		})
+	)
+	expect(offsets).toHaveLength(10)
+	for (const { digit, dx, dy } of offsets) {
+		expect(Math.abs(dy), `${digit} vertically`).toBeLessThan(0.4)
+		// A 1's ink leans left of its stem, which is what reads as centered.
+		if (digit !== '1') expect(Math.abs(dx), `${digit} sideways`).toBeLessThan(0.4)
 	}
 })
 

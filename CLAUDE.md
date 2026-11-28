@@ -126,7 +126,7 @@ src/
   layouts/Layout.astro    HTML shell: meta/OG tags (per-page title/description/path/image), PostHog, bg pattern, CVD SVG filters (+ the global CSS that applies them to main/footer).
   components/
     SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). The same static dark strip as the bottom bar; each item shows its step number (utils/sections).
-    SectionHeading.tsx    A section's h2: its step number (aria-hidden) + its title, both from utils/sections, + an optional right-hand `actions` slot.
+    SectionHeading.tsx    A section's h2: its step number (aria-hidden, in a circle, the digit trimmed to its cap height with `trim-to-caps` so it centers) + its title, both from utils/sections, + an optional right-hand `actions` slot.
     SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
     LadderEditor.tsx      A scale's named sizes as an editable table on its canvas: name + multiplier per row (with what it comes to, from the caller), remove, add smaller / larger at the ends, a preset menu, and optional fixed rows (a radius's none and full). Used by space sizes, radii, and border widths.
     SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
@@ -171,7 +171,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), the step numbers centered in their circles (measured ink, within 0.4px), no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -377,9 +377,12 @@ in the foreground and independent of any dev server the user is running.
   side, a change and its result are on screen together, and "what you set"
   and "what it makes" read as different things. New tools follow the
   pattern; fields in the controls column stay compact (a `w-32` wrapper for
-  a short number) rather than stretching. A scale's named sizes are the
-  one thing edited on the canvas: the `LadderEditor` table is its preview,
-  so listing them in the rail too would only repeat them. **The heading heads the rail**:
+  a short number) rather than stretching. **A setting that belongs to one
+  part of the preview sits in the card with that part**, not in the rail:
+  a scale's named sizes (the `LadderEditor` table is their preview, so
+  listing them in the rail too would only repeat them), and each
+  elevation mode's shadow color, over the panel it tints. The rail keeps
+  what applies to the whole preview (a base size, the shadow intensity). **The heading heads the rail**:
   the section's h2 (or a part's h3) and its one-line intro are the first
   thing in the controls column, so the canvas's top edge lines up with
   the heading instead of hanging below a block of copy. An e2e test holds
@@ -794,8 +797,11 @@ the live page reflects the merged commit before calling anything fixed.
   get back to the default). Larger preview cards with more room around them,
   since a tint at 8–25% alpha only shows across a wide shadow. The two tints are
   independent (both default to black, so a system that wants one tint just
-  sets both the same); each mode's picker sits in the controls column and
-  its fixed `preview-*` panel on the canvas, captioned to match. The dark variant also raises opacity ×1.8 — shadows need more
+  sets both the same); each mode is one group in the card — its label,
+  its shadow color (picker, hex, Pick from palette, and the swatches when
+  opened), then its fixed `preview-*` panel — while the rail keeps the
+  intensity, which applies to both. (The pickers sat in the rail, apart
+  from what they colored, until a review asked for them in the card.) The dark variant also raises opacity ×1.8 — shadows need more
   contrast on dark surfaces). **Motion** (durations and easings) was
   dropped 2026-11-28, as not doing much good yet: gone from the page, the
   CSS, the tokens, and the Figma paste. Engine emitters (consumed by the
@@ -903,6 +909,12 @@ the live page reflects the merged commit before calling anything fixed.
   outranks a `font-*` utility). Use `SectionHeading` / `SubHeading` rather
   than hand-rolled heading classes, so the hierarchy stays one size apart.
   `text-wrap: balance` is for headings only; paragraphs use `pretty`.
+  **A digit in a circle** (the step numbers, in the nav and the headings)
+  goes in a `trim-to-caps` block (global.css: `text-box: trim-both cap
+  alphabetic`), so centering the box centers the digit rather than the
+  font's ascent and descent, which sat it 0.65–0.75px high; and with no
+  letter-spacing, which the h2's tracking pushed half a pixel right. An
+  e2e test measures each digit's ink against its circle.
   Ubuntu Mono ships as two *static* files declared under one
   `UbuntuMono` family at their real weights (400 and 700), so `font-bold`
   picks the Bold file. They were previously declared `font-weight: 100 900`
