@@ -1,6 +1,5 @@
 ---
 import '../styles/global.css'
-import CvdBar from '../components/CvdBar'
 interface Props {
 	title: string
 	description?: string
@@ -62,7 +61,8 @@ const canonicalURL = `${SITE}${path}`
 	</head>
 	<body class='bg-black-500 pattern pb-16'>
 		<!-- Color-vision-deficiency simulation filters. Toggled by adding a
-		     `cvd-*` class to <body> (see CvdBar); applied to page content below. -->
+		     `cvd-*` class to <body> (the bar's Vision panel, GlobalBar);
+		     applied to page content below. -->
 		<svg
 			aria-hidden='true'
 			focusable='false'
@@ -96,13 +96,12 @@ const canonicalURL = `${SITE}${path}`
 			</defs>
 		</svg>
 		<slot />
-		<CvdBar client:load />
 	</body>
 </html>
 
 <!-- Global (unscoped) so the runtime body class matches main/footer from
-     other components. The fixed CvdBar sits outside these, so it stays
-     unfiltered. -->
+     other components. The fixed global bar's host sits outside these, so
+     the bar and its panels stay unfiltered. -->
 <style is:global>
 	body.cvd-protanopia main,
 	body.cvd-protanopia footer {

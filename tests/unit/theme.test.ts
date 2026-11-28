@@ -71,6 +71,10 @@ const TEXT_PAIRS: [string, string, string][] = [
 	// the terminal buttons, which sit on the always-dark export block.
 	['button hover tint', 'black-400', 'black-50'],
 	['terminal button', 'code-bg', 'code-fg'],
+	// The global bar: static and dark, so these hold identically in both.
+	['bar text', 'bar-ink', 'bar'],
+	['bar hover', 'bar-ink', 'bar-hover'],
+	['bar status text', 'bar-muted', 'bar'],
 	// Semantic roles: each names a job, and each owes AAA in both schemes.
 	['success chip', 'success', 'success-soft'],
 	['destructive hover', 'danger-ink', 'danger'],
@@ -97,7 +101,13 @@ test('the focus ring clears 3:1 against every surface it lands on', () => {
 		['light', LIGHT],
 		['dark', DARK],
 	] as const) {
-		for (const surface of ['cream-50', 'cream-100', 'cream-200']) {
+		for (const surface of [
+			'cream-50',
+			'cream-100',
+			'cream-200',
+			'bar',
+			'bar-hover',
+		]) {
 			const r = ratio(theme, 'blue-600', surface)
 			assert.ok(
 				r >= 3,
@@ -155,10 +165,19 @@ test('feedback roles own palette colours, not a framework default', () => {
 	}
 })
 
-test('the accent pair is fixed, not theme-dependent', () => {
+test('the accent pair and the bar are fixed, not theme-dependent', () => {
 	// The highlight reads as a highlight in both schemes only because neither
-	// half flips; riding yellow-500/black-500 collapsed it to 3:1 in dark.
-	for (const token of ['accent', 'accent-ink']) {
+	// half flips; riding yellow-500/black-500 collapsed it to 3:1 in dark. The
+	// bar rode black-500 too, and turned into a cream strip in dark mode.
+	for (const token of [
+		'accent',
+		'accent-ink',
+		'bar',
+		'bar-ink',
+		'bar-muted',
+		'bar-line',
+		'bar-hover',
+	]) {
 		assert.equal(
 			LIGHT[token],
 			DARK[token],

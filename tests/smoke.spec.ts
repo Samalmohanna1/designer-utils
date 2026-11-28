@@ -52,9 +52,9 @@ test('one page carries every section', async ({ page }) => {
 	await expect(page.locator('.hex-code')).toHaveCount(10)
 })
 
-test('a shade copies its hex without the leading hash', async ({ page }) => {
-	// Recorded rather than read back: clipboard permissions are Chromium-only,
-	// and the thing under test is what the component hands to the clipboard.
+// Clipboard writes, recorded rather than read back: clipboard permissions are
+// Chromium-only, and the thing under test is what the page hands over.
+const recordClipboard = async (page: Page): Promise<() => Promise<string[]>> => {
 	await page.addInitScript(() => {
 		;(window as unknown as { copied: string[] }).copied = []
 		Object.defineProperty(navigator, 'clipboard', {
@@ -67,15 +67,19 @@ test('a shade copies its hex without the leading hash', async ({ page }) => {
 			},
 		})
 	})
+	return () =>
+		page.evaluate(() => (window as unknown as { copied: string[] }).copied)
+}
+
+test('a shade copies its hex without the leading hash', async ({ page }) => {
+	const clipboard = await recordClipboard(page)
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const swatch = page.locator('#colors button[aria-label^="Copy #"]').first()
 	const hex = (await swatch.getAttribute('aria-label'))!.replace('Copy ', '')
 	await swatch.click()
 	await expect(swatch.getByText('Copied!')).toBeVisible()
-	const copied = await page.evaluate(
-		() => (window as unknown as { copied: string[] }).copied
-	)
+	const copied = await clipboard()
 	expect(copied).toEqual([hex.slice(1)])
 	expect(copied[0]).not.toContain('#')
 	// The swatch still shows the hex with its '#'.
@@ -123,7 +127,12 @@ test('the shared viewport control drives type, space, and grid', async ({
 	await page.goto(BASE)
 	// The export block below re-renders live off the same state.
 	await expect(page.locator('pre code')).toHaveClass(/language-/)
+	// The widths are edited in the bar's Settings, opened from the page.
+	await page.getByRole('button', { name: 'Change screen widths' }).click()
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
 	await page.getByLabel('Desktop width').fill('1200')
+	await page.keyboard.press('Escape')
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden()
 	await expect(page.getByText('Desktop (1200px)')).toBeVisible()
 	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
 	const code = page.locator('pre code')
@@ -329,7 +338,15 @@ test('the prefix reaches both the code and the Figma files', async ({
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	await page.getByLabel('Variable prefix').fill('Brand Co')
+	await page.getByRole('button', { name: 'Change variable prefix' }).click()
+	await page
+		.getByRole('dialog', { name: 'Settings' })
+		.getByRole('textbox', { name: /Variable prefix/ })
+		.fill('Brand Co')
+	await page.keyboard.press('Escape')
+	await expect(
+		page.locator('#export').getByText('brand-co', { exact: true })
+	).toBeVisible()
 	await expect(page.locator('pre code')).toContainText('--brand-co-blue-500')
 	const [download] = await Promise.all([
 		page.waitForEvent('download'),
@@ -388,4 +405,109 @@ test('legacy per-tool links redirect, keep their state, and unify the viewport',
 	await expect(page.getByLabel('Desktop width')).toHaveValue('1200')
 	// …and were stamped onto the space config too (one viewport everywhere).
 	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
+})
+
+test('the bar undoes and redoes edits, by button and by keyboard', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	const undo = bar.getByRole('button', { name: 'Undo' })
+	const shades = page.locator('#colors .hex-code')
+	await expect(undo).toBeDisabled()
+
+	await page.getByRole('button', { name: 'Add a Color' }).click()
+	await expect(shades).toHaveCount(20)
+	await expect(bar.getByRole('status')).toHaveText('Saved')
+
+	await undo.click()
+	await expect(shades).toHaveCount(10)
+	await expect(bar.getByRole('status')).toHaveText('Undone')
+	await bar.getByRole('button', { name: 'Redo' }).click()
+	await expect(shades).toHaveCount(20)
+
+	// Ctrl+Z outside a text field is the page's undo.
+	await page.keyboard.press('Control+z')
+	await expect(shades).toHaveCount(10)
+	await page.keyboard.press('Control+Shift+z')
+	await expect(shades).toHaveCount(20)
+})
+
+test('removing a scale says so in the bar, and Undo brings it back', async ({
+	page,
+}) => {
+	await page.goto(`${BASE}/#p=blue:5799DB,red:E11D48`)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	// Opening a shared link is the starting point, not a step to undo.
+	await expect(bar.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+	await page.getByRole('button', { name: 'Remove color' }).first().click()
+	await expect(page.locator('#colors .hex-code')).toHaveCount(10)
+	await expect(bar.getByRole('status')).toHaveText('Removed blue')
+	await bar.getByRole('button', { name: 'Undo' }).click()
+	await expect(page.locator('#colors .hex-code')).toHaveCount(20)
+	await expect(page.getByLabel('Color name').first()).toHaveValue('blue')
+})
+
+test('vision simulation opens from the bar and shows a chip while on', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	await bar.getByRole('button', { name: 'Vision' }).click()
+	const panel = page.getByRole('dialog', { name: 'Simulate color vision' })
+	await expect(panel).toBeVisible()
+	await panel.getByRole('button', { name: /Deuteranopia/ }).click()
+	await expect(page.locator('body')).toHaveClass(/cvd-deuteranopia/)
+	await page.keyboard.press('Escape')
+	await expect(panel).toBeHidden()
+
+	// The page is filtered; the bar never is.
+	await expect(page.locator('main')).not.toHaveCSS('filter', 'none')
+	await expect(bar).toHaveCSS('filter', 'none')
+
+	const stop = bar.getByRole('button', { name: 'Stop simulating deuteranopia' })
+	await stop.click()
+	await expect(page.locator('body')).not.toHaveClass(/cvd-/)
+	await expect(stop).toHaveCount(0)
+})
+
+test('Share copies the link that reopens this system', async ({ page }) => {
+	const clipboard = await recordClipboard(page)
+	await page.goto(`${BASE}/#p=red:E11D48`)
+	await awaitHydrated(page)
+	await page.locator('#app-bar').getByRole('button', { name: 'Share' }).click()
+	await expect(page.getByText('Link copied!')).toBeVisible()
+	expect(await clipboard()).toEqual([page.url()])
+})
+
+test('the bar fits the space the page keeps clear for it', async ({ page }) => {
+	// Taller than the body's bottom padding, it would sit over the footer.
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible()
+	const padding = await page.evaluate(() =>
+		parseFloat(getComputedStyle(document.body).paddingBottom)
+	)
+	for (const width of [390, 768, 1440]) {
+		await page.setViewportSize({ width, height: 900 })
+		const box = (await bar.boundingBox())!
+		expect(box.height, `bar height at ${width}px`).toBeLessThanOrEqual(padding)
+	}
+})
+
+test('the bar stays dark in both color schemes', async ({ page }) => {
+	// It rode black-500, which flips, so dark mode turned it into a cream strip.
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme })
+		await page.goto(BASE)
+		await expect(page.locator('#app-bar')).toHaveCSS(
+			'background-color',
+			'rgb(6, 4, 4)'
+		)
+	}
 })

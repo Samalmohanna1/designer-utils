@@ -59,9 +59,9 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phases 0 (#60) and 1 (#62, #63) shipped; phase 2 export on
-`feature/export-by-destination`, the global bar next · **Type:**
-`fix` / `style` / `feature`
+**Status:** phases 0 (#60) and 1 (#62, #63) shipped; phase 2 export
+shipped (#64), the global bar on `feature/global-bar`; phase 3 next ·
+**Type:** `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
 as variables with the right modes (light/dark, mobile/desktop), and drop the
@@ -153,14 +153,23 @@ look is over the top, and the bottom bar could do more.
 - [ ] Confirm with one real Figma import that a dropped
       `Color-Light.json` becomes a mode named Light (not `Color-Light`);
       if not, rename the files to match.
-- [ ] Bottom bar becomes the global strip: undo/redo, saved indicator,
+- [x] Bottom bar becomes the global strip: undo/redo, saved indicator,
       Settings popover (prefix + viewport range — both global, both
       currently misplaced), Share link (moves out of the Color header),
       Export button. Vision (CVD) moves into a drawer; an active simulation
       shows a dismissible chip in the bar. Fix the bar inverting to cream in
-      dark mode as part of the rebuild.
-- [ ] Undo/redo over `DesignSystemApp`'s snapshot; confirm or undo for
-      Reset palette / Remove.
+      dark mode as part of the rebuild. (`GlobalBar`, portaled from the
+      island to a host outside `<main>`; Vision and Settings are native
+      popovers; static `bar-*` tokens. The page keeps a "Screen widths"
+      line and the export a prefix line, each with a Change button that
+      opens Settings, so moving them didn't hide them.)
+- [x] Undo/redo over `DesignSystemApp`'s snapshot; confirm or undo for
+      Reset palette / Remove. (Undo, with a bar notice: "Removed blue".
+      Edits within 600ms are one step; a shared link is the starting
+      point, not a step.)
+- [ ] Follow-up: the prefix isn't saved anywhere (not in the hash, not
+      autosaved), so it's lost on reload. Fold it into the versioned
+      encodings in phase 3.
 
 #### Phase 3 — customizable ladders (`feature`)
 

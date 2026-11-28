@@ -11,4 +11,12 @@ import DesignSystemApp from '../components/DesignSystemApp'
 		<DesignSystemApp client:load />
 	</main>
 	<SiteFooter />
+	<!-- The global bar's host: DesignSystemApp portals the bar in here, outside
+	     <main>, so the vision filter on main never applies to it. Styled as the
+	     strip itself so it's there from first paint, before hydration fills it. -->
+	<div
+		id='app-bar'
+		class='fixed bottom-0 inset-x-0 z-50 min-h-11 bg-bar border-t border-bar-line'
+	>
+	</div>
 </Layout>

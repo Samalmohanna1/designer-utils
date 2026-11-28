@@ -98,6 +98,15 @@
   --color-code-bg: #2d2d2d;
   --color-code-fg: #FDFBF4;
 
+  /* The global bar along the bottom of the page. Static and dark in both
+     schemes, like the page frame it sits on — it rode black-500, which
+     flipped it into a bright cream strip in dark mode. */
+  --color-bar: #060404;
+  --color-bar-ink: #FDFBF4;
+  --color-bar-muted: #CFC8BC;
+  --color-bar-line: #3A3433;
+  --color-bar-hover: #2A2524;
+
   /* The elevation preview panels: one always-light, one always-dark surface
      regardless of the site theme, so both shadow variants stay visible. */
   --color-preview-light: #FFFCF5;

@@ -3,6 +3,8 @@ import ExportBlock from './ExportBlock'
 import FigmaExport from './FigmaExport'
 import SectionHeading from './SectionHeading'
 import SubHeading from './SubHeading'
+import { SETTINGS_PANEL_ID } from './GlobalBar'
+import { buttonClass } from './buttonStyles'
 import { type ColorValueFormat } from '../utils/colorUtils'
 import {
 	systemCss,
@@ -21,22 +23,17 @@ const CODE_FORMATS: { value: CodeFormat; label: string; filename: string }[] = [
 	{ value: 'markdown', label: 'Markdown guide', filename: 'design-system.md' },
 ]
 
-const CONTROL_CLASS =
+const SELECT_CLASS =
 	'h-9 px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600'
-
-// Export-safe form of whatever the user types into the prefix field.
-const sanitizePrefix = (raw: string): string =>
-	raw
-		.toLowerCase()
-		.trim()
-		.replace(/[^a-z0-9-]+/g, '-')
-		.replace(/^-+|-+$/g, '')
 
 // The one export surface, split by where the system is going: Figma
 // (variable files) or the codebase (CSS / Tailwind / Markdown). `system` is
-// the live state of every section above, so edits show up instantly.
-const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
-	const [prefix, setPrefix] = useState('')
+// the live state of every section above, so edits show up instantly. The
+// prefix is set in the bar's Settings, since it shapes both halves.
+const ExportSection: React.FC<{ system: SystemState; prefix: string }> = ({
+	system,
+	prefix,
+}) => {
 	const [format, setFormat] = useState<CodeFormat>('css')
 	const [colorFormat, setColorFormat] = useState<ColorValueFormat>('hex')
 
@@ -61,27 +58,20 @@ const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
 				as CSS.
 			</p>
 
-			<div className='space-y-3xs max-w-sm mb-l'>
-				<label
-					htmlFor='export-prefix'
-					className='block text-step--2 font-roboto-condensed font-bold'
+			<p className='flex flex-wrap items-center gap-x-2xs mb-l text-step--2'>
+				<span>
+					Variable prefix:{' '}
+					{prefix ? <code className='font-mono'>{prefix}</code> : 'none'}
+				</span>
+				<button
+					type='button'
+					popoverTarget={SETTINGS_PANEL_ID}
+					aria-label='Change variable prefix'
+					className={buttonClass('ghost')}
 				>
-					Variable prefix{' '}
-					<span className='font-normal text-black-400'>(optional)</span>
-				</label>
-				<input
-					id='export-prefix'
-					type='text'
-					placeholder='e.g. brand'
-					aria-describedby='export-prefix-hint'
-					onChange={(e) => setPrefix(sanitizePrefix(e.target.value))}
-					className={`${CONTROL_CLASS} w-full font-mono`}
-				/>
-				<p id='export-prefix-hint' className='text-step--2 leading-snug'>
-					Starts every name: <code className='font-mono'>--brand-blue-500</code>{' '}
-					in code, <code className='font-mono'>brand/blue/500</code> in Figma.
-				</p>
-			</div>
+					Change
+				</button>
+			</p>
 
 			<div className='mb-l'>
 				<FigmaExport system={system} prefix={prefix} />
@@ -126,7 +116,7 @@ const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
 								onChange={(e) =>
 									setColorFormat(e.target.value as ColorValueFormat)
 								}
-								className={CONTROL_CLASS}
+								className={SELECT_CLASS}
 							>
 								<option value='hex'>Hex</option>
 								<option value='hsl'>HSL</option>

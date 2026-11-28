@@ -35,7 +35,9 @@ Tailwind 4 / W3C Design Tokens file:
 Everything you set lives in the URL hash
 (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so a shared link reopens
 your exact system; old per-tool links (`/type#t=…`) still redirect and load.
-The site follows your OS light/dark preference.
+A bar along the bottom holds what isn't any one section's: undo/redo, the
+saved state, vision simulation, Settings (screen widths and variable prefix),
+Share, and Export. The site follows your OS light/dark preference.
 
 ## ✨ Features
 
@@ -106,19 +108,25 @@ clipboard as named layers instead: paste, select an elevation card, and
 CSS and Tailwind also let you pick the color values: **Hex**, **HSL**, or
 **RGB**.
 
-### 🔗 Share & persist
+### 🔗 Share, save & undo
 
 -   Your whole system lives in the URL hash
     (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so editing updates
-    the link live and a shared link reopens the exact state. Also autosaved
-    to `localStorage` — come back later and the tool offers to restore your
-    last session.
+    the link live and a shared link reopens the exact state. **Share** in the
+    bar copies it. Also autosaved to `localStorage` (the bar says **Saved**)
+    — come back later and the tool offers to restore your last session.
+-   **Undo / Redo** in the bar, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, step
+    through every change on the page. Quick runs of edits (typing a value,
+    dragging a color picker) undo as one step. Removing a color or resetting
+    the palette doesn't ask first: the bar says what happened, and Undo
+    brings it back.
 
 ### 👁 Vision simulation
 
--   A fixed bottom bar simulates color blindness **page-wide** — protanopia,
-    deuteranopia, tritanopia, achromatopsia — so you can sanity-check the whole
-    palette as different viewers see it.
+-   **Vision** in the bar simulates color blindness **page-wide** —
+    protanopia, deuteranopia, tritanopia, achromatopsia — so you can
+    sanity-check the whole palette as different viewers see it. While one is
+    on, the bar shows it as a chip you can dismiss.
 
 ## 🚀 Getting started
 

@@ -61,9 +61,16 @@ export function useHashSync<T>(options: {
 // localStorage autosave with the same write-on-change-only semantics as the
 // hash sync: the first post-mount encoding is the baseline (so simply opening
 // the page never clobbers a previous session's save), and only a real edit
-// writes. Restoring is the caller's decision.
-export function useAutosave(key: string, encoded: string): void {
+// writes. Restoring is the caller's decision. `onSaved` hears whether each
+// write landed, for the bar's saved indicator.
+export function useAutosave(
+	key: string,
+	encoded: string,
+	onSaved?: (ok: boolean) => void
+): void {
 	const lastSaved = useRef<string | null>(null)
+	const onSavedRef = useRef(onSaved)
+	onSavedRef.current = onSaved
 	useEffect(() => {
 		if (lastSaved.current === null) {
 			lastSaved.current = encoded
@@ -73,8 +80,11 @@ export function useAutosave(key: string, encoded: string): void {
 		lastSaved.current = encoded
 		try {
 			window.localStorage.setItem(key, encoded)
+			onSavedRef.current?.(true)
 		} catch {
-			// localStorage may be unavailable (private mode); ignore.
+			// localStorage may be unavailable (private mode); the link still
+			// carries the state.
+			onSavedRef.current?.(false)
 		}
 	}, [key, encoded])
 }

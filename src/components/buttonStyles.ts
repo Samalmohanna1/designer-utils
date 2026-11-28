@@ -11,6 +11,9 @@
 //   danger     destructive (outlined; the danger fill on hover)
 //   terminal   on the always-dark export terminal. Static code-fg / code-bg,
 //              because the flipping cream fill vanished into it in dark mode.
+//              Also the bar's one filled button (Export).
+//   bar        borderless, on the always-dark global bar (static bar-* tokens).
+//   active     a pressed toggle on the bar: the accent.
 
 export type ButtonVariant =
 	| 'primary'
@@ -20,6 +23,8 @@ export type ButtonVariant =
 	| 'success'
 	| 'danger'
 	| 'terminal'
+	| 'bar'
+	| 'active'
 
 export type ButtonSize = 'sm' | 'md' | 'icon'
 
@@ -38,6 +43,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
 		'border border-black-100 hover:bg-danger hover:text-danger-ink hover:border-danger',
 	terminal:
 		'font-bold bg-code-fg text-code-bg hover:bg-accent hover:text-accent-ink',
+	bar: 'text-bar-ink hover:bg-bar-hover disabled:hover:bg-transparent',
+	active: 'bg-accent text-accent-ink',
 }
 
 const SIZES: Record<ButtonSize, string> = {
