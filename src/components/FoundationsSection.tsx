@@ -242,103 +242,88 @@ const FoundationsSection: React.FC<{
 									set('shadowIntensity', Math.min(2, Math.max(0.5, v)))
 								}
 							/>
-							{/* Each mode picks its own tint from every shade of the
-							    live palette; the canvas shows each on the fixed
-							    preview-* surface it applies to, so both read
-							    correctly whichever theme the site itself is in. */}
-							{shadowModes.map((m) => (
-								<div
-									key={m.mode}
-									role='group'
-									aria-labelledby={`elevation-${m.mode}-label`}
-									className='space-y-2xs'
-								>
+						</>
+					}
+				>
+					{/* Each mode on its own: the tint it takes (any shade of the
+					    live palette, or a typed hex) right over the fixed preview-*
+					    surface it applies to, so both read correctly whichever
+					    theme the site itself is in. Larger cards with room around
+					    them: at 8–25% alpha a tint only shows across a wide
+					    shadow. */}
+					<div className='space-y-m'>
+						{shadowModes.map((m) => (
+							<div
+								key={m.mode}
+								role='group'
+								aria-labelledby={`elevation-${m.mode}-label`}
+								className='space-y-2xs'
+							>
+								<div className='flex flex-wrap items-center justify-between gap-2xs'>
 									<h4
 										id={`elevation-${m.mode}-label`}
 										className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'
 									>
 										{m.label}
 									</h4>
-									<div className='space-y-3xs'>
+									<div className='flex flex-wrap items-center gap-2xs'>
 										<label
 											htmlFor={`shadow-color-${m.mode}`}
-											className='block text-step--2 font-roboto-condensed font-bold'
+											className='text-step--2 font-roboto-condensed font-bold'
 										>
 											Shadow color
 										</label>
-										<div className='flex flex-wrap items-center gap-2xs'>
-											<input
-												id={`shadow-color-${m.mode}`}
-												type='color'
-												value={config[m.key]}
-												onChange={(e) =>
-													set(m.key, e.target.value.toUpperCase())
-												}
-												className='h-9 w-12 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
-											/>
-											<HexInput
-												id={`shadow-hex-${m.mode}`}
-												label={`${m.label} shadow color hex`}
-												value={config[m.key]}
-												onChange={(hex) => set(m.key, hex)}
-												className='h-9 w-24'
-											/>
-											<button
-												type='button'
-												aria-expanded={!!paletteOpen[m.mode]}
-												aria-controls={`shadow-palette-${m.mode}`}
-												onClick={() =>
-													setPaletteOpen((o) => ({
-														...o,
-														[m.mode]: !o[m.mode],
-													}))
-												}
-												className={buttonClass('secondary', 'md')}
-											>
-												Pick from palette
-												<svg
-													xmlns='http://www.w3.org/2000/svg'
-													viewBox='0 0 320 512'
-													aria-hidden='true'
-													className={`w-2 h-2 fill-current transition-transform ${
-														paletteOpen[m.mode] ? '-rotate-90' : 'rotate-90'
-													}`}
-												>
-													<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
-												</svg>
-											</button>
-										</div>
-									</div>
-									{paletteOpen[m.mode] && (
-										<div
-											id={`shadow-palette-${m.mode}`}
-											className='space-y-2xs'
+										<input
+											id={`shadow-color-${m.mode}`}
+											type='color'
+											value={config[m.key]}
+											onChange={(e) => set(m.key, e.target.value.toUpperCase())}
+											className='h-9 w-12 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
+										/>
+										<HexInput
+											id={`shadow-hex-${m.mode}`}
+											label={`${m.label} shadow color hex`}
+											value={config[m.key]}
+											onChange={(hex) => set(m.key, hex)}
+											className='h-9 w-24'
+										/>
+										<button
+											type='button'
+											aria-expanded={!!paletteOpen[m.mode]}
+											aria-controls={`shadow-palette-${m.mode}`}
+											onClick={() =>
+												setPaletteOpen((o) => ({ ...o, [m.mode]: !o[m.mode] }))
+											}
+											className={buttonClass('secondary', 'md')}
 										>
-											{shadowRows.map((row) => (
-												<div key={row.slug} className='space-y-3xs'>
-													<span className='block text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
-														{row.slug}
-													</span>
-													<div className='flex flex-wrap gap-3xs'>
-														{row.swatches.map((s) => swatchButton(m, s))}
-													</div>
-												</div>
-											))}
-										</div>
-									)}
+											Pick from palette
+											<svg
+												xmlns='http://www.w3.org/2000/svg'
+												viewBox='0 0 320 512'
+												aria-hidden='true'
+												className={`w-2 h-2 fill-current transition-transform ${
+													paletteOpen[m.mode] ? '-rotate-90' : 'rotate-90'
+												}`}
+											>
+												<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
+											</svg>
+										</button>
+									</div>
 								</div>
-							))}
-						</>
-					}
-				>
-					{/* Larger cards with room around them: at 8–25% alpha a tint
-					    is only visible across a wide shadow. */}
-					<div className='space-y-s'>
-						{shadowModes.map((m) => (
-							<figure key={m.mode}>
-								<figcaption className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight mb-3xs'>
-									{m.label}
-								</figcaption>
+								{paletteOpen[m.mode] && (
+									<div id={`shadow-palette-${m.mode}`} className='space-y-2xs'>
+										{shadowRows.map((row) => (
+											<div key={row.slug} className='space-y-3xs'>
+												<span className='block text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
+													{row.slug}
+												</span>
+												<div className='flex flex-wrap gap-3xs'>
+													{row.swatches.map((s) => swatchButton(m, s))}
+												</div>
+											</div>
+										))}
+									</div>
+								)}
 								<div
 									className={`p-m rounded-lg border border-black-100 ${m.panel}`}
 								>
@@ -354,7 +339,7 @@ const FoundationsSection: React.FC<{
 										))}
 									</div>
 								</div>
-							</figure>
+							</div>
 						))}
 					</div>
 				</SplitLayout>

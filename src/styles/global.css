@@ -219,6 +219,15 @@
   animation-play-state: paused;
 }
 
+/* A digit centered in a circle (the step numbers in the nav and the section
+   headings). Trimming the line box to the cap height and the baseline means
+   centering the box centers the digit itself, not the font's ascent and
+   descent, which sat it 0.65–0.75px high in Chromium. Goes on a block inside
+   the circle. */
+@utility trim-to-caps {
+  text-box: trim-both cap alphabetic;
+}
+
 /* Ubuntu Mono ships as two STATIC files, so each face is declared at the one
    weight it actually contains, under a shared family name. Declaring a static
    face as `100 900` tells the browser it covers the whole range, which

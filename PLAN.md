@@ -206,6 +206,13 @@ look is over the top, and the bottom bar could do more.
       with its heading and intro; the type/space disclosures are gone; the
       grid diagram is drawn to one scale with tall columns, hatched
       gutters, and a key.
+- [x] Fourth review round (2026-11-28): "the light and dark settings should
+      be in the card, not in the rail", "the numbers in the section
+      headings aren't centered in the circles". Each elevation mode is one
+      group in the card (its shadow color over its panel; the rail keeps
+      the intensity); the step digits are trimmed to their cap height
+      (`trim-to-caps`) with no letter-spacing, measured centered within
+      0.4px in Chromium, Firefox, and WebKit.
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 
