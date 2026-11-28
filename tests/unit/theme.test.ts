@@ -122,21 +122,35 @@ test('the focus ring clears 3:1 against every surface it lands on', () => {
 	}
 })
 
+// Every match of `pattern` in src/'s markup and scripts, as `file: match`.
+const sourceMatches = (pattern: RegExp): string[] => {
+	const src = new URL('../../src/', import.meta.url)
+	const hits: string[] = []
+	for (const file of readdirSync(src, { recursive: true }) as string[]) {
+		if (!/\.(tsx?|astro)$/.test(file)) continue
+		const text = readFileSync(new URL(file.replace(/\\/g, '/'), src), 'utf8')
+		for (const m of text.matchAll(pattern)) hits.push(`${file}: ${m[0]}`)
+	}
+	return hits
+}
+
 test('no width utility uses a name shared by the spacing and container scales', () => {
 	// @theme defines fluid spacing steps named 3xs…3xl, and Tailwind 4 resolves
 	// a width utility against the spacing scale before the container sizes —
 	// so `max-w-xs` came out ~18px (var(--spacing-xs)), not 20rem, and squeezed
 	// fields to one letter per line. Use sm / md / lg, which only exist as
 	// container sizes.
-	const src = new URL('../../src/', import.meta.url)
-	const colliding = /\b(?:max-w|min-w|w|basis)-(?:3xs|2xs|xs|xl|2xl|3xl)\b/g
-	const hits: string[] = []
-	for (const file of readdirSync(src, { recursive: true }) as string[]) {
-		if (!/\.(tsx?|astro)$/.test(file)) continue
-		const text = readFileSync(new URL(file.replace(/\\/g, '/'), src), 'utf8')
-		for (const m of text.matchAll(colliding)) hits.push(`${file}: ${m[0]}`)
-	}
-	assert.deepEqual(hits, [])
+	assert.deepEqual(
+		sourceMatches(/\b(?:max-w|min-w|w|basis)-(?:3xs|2xs|xs|xl|2xl|3xl)\b/g),
+		[]
+	)
+})
+
+test('secondary text is black-400, never a lighter ink step', () => {
+	// black-300 only reaches AA on the page card; the field units and the type
+	// preview's readouts used it. The lighter steps are for lines and fills.
+	assert.ok(ratio(LIGHT, 'black-300', 'cream-50') < 7)
+	assert.deepEqual(sourceMatches(/\btext-black-(?:50|100|200|300)\b/g), [])
 })
 
 test("the nav's current-section accent clears 3:1 on the strip", () => {

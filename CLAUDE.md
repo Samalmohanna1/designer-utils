@@ -389,6 +389,10 @@ in the foreground and independent of any dev server the user is running.
   filled). The bottom bar is tools (undo, status, the global fields,
   vision, share). Don't put a jump-to-section in the bar or a tool in the
   nav.
+- **Secondary text is `black-400`.** Units, px readouts, and step labels
+  included: `black-300` only reaches AA, and theme.test.ts fails on any
+  `text-black-50…300` in `src/`. The lighter ink steps are for lines and
+  fills.
 - **Accessibility beyond contrast:** semantic HTML first, ARIA only when needed.
   Every form control has a label (note `ColorInput` uses an `sr-only` label and
   the bar's fields use `htmlFor`). Keyboard navigation and visible

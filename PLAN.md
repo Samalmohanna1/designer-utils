@@ -136,10 +136,11 @@ look is over the top, and the bottom bar could do more.
 - [x] Elevation: palette swatches move into a "Pick from palette" popover;
       larger preview cards so a tint is actually visible at 8–25% alpha.
       (A per-mode disclosure, folded by default.)
-- [ ] Follow-up: secondary text in `black-300` (table headers, px readouts,
-      units) is AA, not the AAA the chrome targets. New copy uses
-      `black-400`; the existing uses need a pass, plus a pinned pair in
-      theme.test.ts.
+- [x] Follow-up: secondary text in `black-300` (table headers, px readouts,
+      units) is AA, not the AAA the chrome targets. (The last three — the
+      field units and the type preview's step labels and readouts — are
+      `black-400`, already pinned on the page card and the preview canvas;
+      theme.test.ts now fails on any lighter ink step used as text.)
 - [x] Copy/Download buttons stand out from the terminal in dark mode.
 
 #### Phase 2 — export + global bar (`feature`)

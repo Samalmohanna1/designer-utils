@@ -41,7 +41,7 @@ const Field: React.FC<{
 				}}
 				className='h-full w-full bg-transparent text-step--1 font-mono tabular-nums focus:outline-hidden'
 			/>
-			{unit && <span className='text-step--2 text-black-300'>{unit}</span>}
+			{unit && <span className='text-step--2 text-black-400'>{unit}</span>}
 		</div>
 		{hint && (
 			<p id={`${id}-hint`} className='text-step--2 leading-snug'>
