@@ -737,7 +737,11 @@ the live page reflects the merged commit before calling anything fixed.
   page. The type/space sections show the current anchors in their
   legends and hints (`Desktop (1440px)`, "Grows to this by 1440px") but have
   no viewport inputs of their own. The control itself is labeled **Mobile
-  width** / **Desktop width**.
+  width** / **Desktop width**. **Type and space are always fluid**: showing
+  how the system scales from mobile to desktop is the point of the tool, so
+  every scale keeps a mobile and a desktop value and exports as two modes.
+  An on/off toggle for a fixed scale was built and turned down (PLAN.md,
+  Decisions).
 - **Space & Grid** — the space section
   ([SpaceSection](./src/components/SpaceSection.tsx) at `#space`). Math lives
   in [spaceScale.ts](./src/utils/spaceScale.ts), which

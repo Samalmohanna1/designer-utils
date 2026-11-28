@@ -59,9 +59,8 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phases 0 (#60), 1 (#62, #63), and 2 (#64, #65) shipped;
-phase 3: versioned links (#66), ladders (#67), pairs on
-`feature/space-pairs` ·
+**Status:** phases 0 (#60), 1 (#62, #63), 2 (#64, #65), and 3 (#66,
+#67, #69) shipped ·
 **Type:** `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -97,6 +96,12 @@ look is over the top, and the bottom bar could do more.
   from the page and from every export (no `--font-*`, no `@import`, no
   `fontFamily` tokens); old links/autosaves with stacks still open. In git
   history (`feature/clarity-copy`) if it returns.
+- **Fluid on/off dropped (2026-11-28)** — "the whole point of this system
+  is to show how the system scales from mobile to desktop". Type and space
+  always have a mobile and a desktop value, and always export as the
+  Responsive collection's two modes. A toggle that made either one fixed
+  (one value, exported to Base) was built on `feature/fluid-toggle` and
+  not merged.
 
 #### Phase 0 — bugs (shipped in #60, `fix/foundations-export-bugs`)
 
@@ -232,8 +237,6 @@ look is over the top, and the bottom bar could do more.
       fields `one-up-pairs` and `pairs`. Custom pairs follow a renamed
       size and go with a removed one; a size can't take a pair's name, or
       a pair a size's.)
-- [ ] Fluid on/off for type and space — off shows one value, and that layer
-      exports to the Base collection instead of Mobile/Desktop modes.
 - [x] Versioned hash/autosave encodings; every legacy link still decodes.
       (`utils/systemLink`: format 2 is `v=2` + named fields, defaults
       omitted, each validated on its own; the link and the autosave are one
