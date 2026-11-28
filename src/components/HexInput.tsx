@@ -33,7 +33,7 @@ const HexInput: React.FC<{
 				setDraft(next)
 				if (HEX.test(next)) onChange(next)
 			}}
-			className={`px-2xs rounded-sm border border-black-100 bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600 ${className}`}
+			className={`px-2xs rounded-sm border border-black-100 bg-cream-50 text-step--2 font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-600 ${className}`}
 		/>
 	)
 }

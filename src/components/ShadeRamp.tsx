@@ -44,7 +44,7 @@ const ShadeRamp: React.FC<ShadeRampProps> = ({ baseColor }) => {
 						<span className='font-bold text-left'>
 							{colorUtils.shadeNumbers[index]}
 						</span>
-						<span className='hex-code text-left tabular-nums opacity-80'>
+						<span className='hex-code text-left font-mono tabular-nums opacity-80'>
 							{hexCode}
 						</span>
 						{isCopied && (

@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
 import HexInput from './HexInput'
+import SectionHeading from './SectionHeading'
+import SubHeading from './SubHeading'
+import { buttonClass } from './buttonStyles'
 import { colorUtils } from '../utils/colorUtils'
 import {
 	BORDER_LADDER,
@@ -14,11 +17,7 @@ import {
 	type FoundationsConfig,
 } from '../utils/foundations'
 
-const sectionClass =
-	'tracking-tight container p-xs mb-m bg-cream-50 rounded-lg border border-black-100'
-
-const headingClass =
-	'text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'
+const sectionClass = 'mb-l'
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
@@ -112,7 +111,7 @@ const FoundationsSection: React.FC<{
 
 	return (
 		<>
-			<h2 className={headingClass}>&#129521; Foundations</h2>
+			<SectionHeading section='foundations'>Foundations</SectionHeading>
 			<p className='text-step--1 mb-s max-w-prose'>
 				The token layers beyond color, type, and space: corner radii,
 				border widths, elevation, and motion. Grab everything from the{' '}
@@ -134,7 +133,7 @@ const FoundationsSection: React.FC<{
 			</p>
 
 			{/* Radii */}
-			<h3 className={headingClass}>&#11093; Corner radii</h3>
+			<SubHeading>Corner radii</SubHeading>
 			<section className={sectionClass}>
 				<div className='w-40 mb-s'>
 					<Field
@@ -156,7 +155,7 @@ const FoundationsSection: React.FC<{
 							<span className='block text-step--2 font-roboto-condensed font-bold uppercase'>
 								{r.label}
 							</span>
-							<span className='block text-step--2 text-black-300 tabular-nums'>
+							<span className='block text-step--2 text-black-300 font-mono tabular-nums'>
 								{r.label === 'full' ? '9999px' : `${r.px}px`}
 							</span>
 						</div>
@@ -165,7 +164,7 @@ const FoundationsSection: React.FC<{
 			</section>
 
 			{/* Borders */}
-			<h3 className={headingClass}>&#12336;&#65039; Border widths</h3>
+			<SubHeading>Border widths</SubHeading>
 			<section className={sectionClass}>
 				<div className='flex flex-wrap gap-s mb-s'>
 					<div className='w-40'>
@@ -206,7 +205,7 @@ const FoundationsSection: React.FC<{
 								<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
 									{b.label}
 								</span>
-								<span className='text-black-300 tabular-nums'>
+								<span className='text-black-300 font-mono tabular-nums'>
 									{b.px}px
 								</span>
 							</div>
@@ -223,7 +222,7 @@ const FoundationsSection: React.FC<{
 			</section>
 
 			{/* Elevation */}
-			<h3 className={headingClass}>&#128230; Elevation</h3>
+			<SubHeading>Elevation</SubHeading>
 			<section className={sectionClass}>
 				{/* Intensity scales both modes; the tint is per-mode below. */}
 				<div className='w-40 mb-s'>
@@ -318,7 +317,7 @@ const FoundationsSection: React.FC<{
 			</section>
 
 			{/* Motion */}
-			<h3 className={headingClass}>&#9201;&#65039; Motion</h3>
+			<SubHeading>Motion</SubHeading>
 			<section className={sectionClass}>
 				<div className='flex flex-wrap gap-s mb-s'>
 					{(
@@ -359,7 +358,7 @@ const FoundationsSection: React.FC<{
 											[e.label]: !p[e.label],
 										}))
 									}
-									className='px-xs py-3xs border border-black-100 rounded-sm text-step--2 font-roboto-condensed hover:bg-black-500 hover:text-cream-100'
+									className={buttonClass('secondary')}
 								>
 									Play
 								</button>

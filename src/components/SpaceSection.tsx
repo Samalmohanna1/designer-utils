@@ -1,5 +1,8 @@
 import { useMemo } from 'react'
 import Field from './Field'
+import SectionHeading from './SectionHeading'
+import SubHeading from './SubHeading'
+import { buttonClass } from './buttonStyles'
 import { pxToRem } from '../utils/typeScale'
 import {
 	generateSpaceSizes,
@@ -40,9 +43,7 @@ const SpaceSection: React.FC<{
 
 	return (
 		<>
-			<h2 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128208; Space &amp; Grid
-			</h2>
+			<SectionHeading section='space'>Space &amp; Grid</SectionHeading>
 			<p className='text-step--1 mb-s max-w-prose'>
 				A fluid spacing scale (T-shirt sizes on an 8pt grid by default)
 				and a matching layout grid, each interpolating between the shared
@@ -51,7 +52,7 @@ const SpaceSection: React.FC<{
 			</p>
 
 			{/* Space inputs */}
-			<section className='tracking-tight container p-xs mb-m bg-cream-50 rounded-lg border border-black-100'>
+			<section className='mb-l'>
 				<div className='grid grid-cols-2 gap-s max-w-md'>
 					<Field
 						id='space-min-base'
@@ -73,10 +74,8 @@ const SpaceSection: React.FC<{
 			</section>
 
 			{/* Size scale */}
-			<h3 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128207; Space scale
-			</h3>
-			<section className='tracking-tight container p-xs mb-m bg-cream-50 rounded-lg border border-black-100'>
+			<SubHeading>Space scale</SubHeading>
+			<section className='mb-l'>
 				<div className='grid grid-cols-[auto_1fr_1fr] gap-x-s gap-y-2xs items-center'>
 					<span className='text-step--2 font-roboto-condensed uppercase tracking-tight text-black-300'>
 						Size
@@ -94,10 +93,8 @@ const SpaceSection: React.FC<{
 			</section>
 
 			{/* Pairs */}
-			<h3 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#11020; Space pairs
-			</h3>
-			<section className='tracking-tight container p-xs mb-m bg-cream-50 rounded-lg border border-black-100'>
+			<SubHeading>Space pairs</SubHeading>
+			<section className='mb-l'>
 				<ul className='space-y-s'>
 					{pairs.map((p) => (
 						<li key={p.label} className='space-y-3xs'>
@@ -105,7 +102,7 @@ const SpaceSection: React.FC<{
 								<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
 									{p.from} → {p.to}
 								</span>
-								<span className='text-black-300 tabular-nums'>
+								<span className='text-black-300 font-mono tabular-nums'>
 									{px(p.minSize)} → {px(p.maxSize)}
 								</span>
 							</div>
@@ -140,10 +137,8 @@ const SpaceSection: React.FC<{
 			</section>
 
 			{/* Grid */}
-			<h3 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128301; Layout grid
-			</h3>
-			<section className='tracking-tight container p-xs mb-m bg-cream-50 rounded-lg border border-black-100 space-y-s'>
+			<SubHeading>Layout grid</SubHeading>
+			<section className='space-y-s'>
 				<div className='grid gap-s sm:grid-cols-2 lg:grid-cols-4'>
 					<Field
 						id='grid-container'
@@ -187,15 +182,15 @@ const SpaceSection: React.FC<{
 					<span className='font-roboto-condensed font-bold'>@max</span>
 
 					<span>Container</span>
-					<span className='tabular-nums'>{px(gridResult.minContainer)}</span>
-					<span className='tabular-nums'>{px(gridResult.maxContainer)}</span>
+					<span className='font-mono tabular-nums'>{px(gridResult.minContainer)}</span>
+					<span className='font-mono tabular-nums'>{px(gridResult.maxContainer)}</span>
 
 					<span>Gutter</span>
-					<span className='tabular-nums'>{px(gridResult.minGutter)}</span>
-					<span className='tabular-nums'>{px(gridResult.maxGutter)}</span>
+					<span className='font-mono tabular-nums'>{px(gridResult.minGutter)}</span>
+					<span className='font-mono tabular-nums'>{px(gridResult.maxGutter)}</span>
 
 					<span>Column</span>
-					<span className='tabular-nums'>
+					<span className='font-mono tabular-nums'>
 						{px(gridResult.minColumn)}
 						{grid.roundMinColumn !== 'none' && (
 							<span className='text-black-300'>
@@ -204,7 +199,7 @@ const SpaceSection: React.FC<{
 							</span>
 						)}
 					</span>
-					<span className='tabular-nums'>{px(gridResult.maxColumn)}</span>
+					<span className='font-mono tabular-nums'>{px(gridResult.maxColumn)}</span>
 				</div>
 
 				<div className='flex flex-wrap items-center gap-2xs text-step--2'>
@@ -215,11 +210,9 @@ const SpaceSection: React.FC<{
 							type='button'
 							onClick={() => setGridField('roundMinColumn', r)}
 							aria-pressed={grid.roundMinColumn === r}
-							className={`px-xs py-3xs rounded-sm border font-roboto-condensed ${
-								grid.roundMinColumn === r
-									? 'border-black-500 bg-black-500 text-cream-100'
-									: 'border-black-100 hover:bg-black-500 hover:text-cream-100'
-							}`}
+							className={buttonClass(
+								grid.roundMinColumn === r ? 'selected' : 'secondary'
+							)}
 						>
 							{r === 'none' ? 'Off' : r}
 						</button>
@@ -244,7 +237,7 @@ const SizeRow: React.FC<{
 				{size.label}
 			</span>
 			<div className='space-y-3xs'>
-				<span className='block text-step--2 text-black-400 tabular-nums'>
+				<span className='block text-step--2 text-black-400 font-mono tabular-nums'>
 					{px(size.minSize)} · {pxToRem(size.minSize)}
 				</span>
 				<span
@@ -257,7 +250,7 @@ const SizeRow: React.FC<{
 				/>
 			</div>
 			<div className='space-y-3xs'>
-				<span className='block text-step--2 text-black-400 tabular-nums'>
+				<span className='block text-step--2 text-black-400 font-mono tabular-nums'>
 					{px(size.maxSize)} · {pxToRem(size.maxSize)}
 				</span>
 				<span

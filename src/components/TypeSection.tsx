@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Field from './Field'
+import SectionHeading from './SectionHeading'
+import SubHeading from './SubHeading'
 import {
 	FONT_STACKS,
 	GOOGLE_FONTS,
@@ -81,7 +83,7 @@ const RatioField: React.FC<{
 					const v = parseFloat(e.target.value)
 					if (!Number.isNaN(v)) onChange(v)
 				}}
-				className='h-9 w-full rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--1 tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-600'
+				className='h-9 w-full rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--1 font-mono tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-600'
 			/>
 			<select
 				aria-label={`${label} named ratio`}
@@ -221,9 +223,7 @@ const TypeSection: React.FC<{
 
 	return (
 		<>
-			<h2 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128209; Type Scale
-			</h2>
+			<SectionHeading section='type'>Type Scale</SectionHeading>
 			<p className='text-step--1 mb-s max-w-prose'>
 				Pick your font families first, then set a font size and
 				modular-scale ratio at each viewport anchor. Every step fluidly
@@ -232,10 +232,8 @@ const TypeSection: React.FC<{
 			</p>
 
 			{/* Font stacks — chosen before the scale is sized. */}
-			<h3 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128292; Font Stacks
-			</h3>
-			<section className='tracking-tight container p-xs mb-xl bg-cream-50 rounded-lg border border-black-100 space-y-s'>
+			<SubHeading>Font stacks</SubHeading>
+			<section className='mb-xl space-y-s'>
 				<StackField
 					id='stack-heading'
 					label='Heading'
@@ -288,10 +286,8 @@ const TypeSection: React.FC<{
 			</section>
 
 			{/* Controls: size + ratio at each shared viewport anchor */}
-			<h3 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128207; Scale
-			</h3>
-			<section className='tracking-tight container p-xs mb-xl bg-cream-50 rounded-lg border border-black-100'>
+			<SubHeading>Scale</SubHeading>
+			<section className='mb-xl'>
 				<div className='grid gap-s sm:grid-cols-2'>
 					<fieldset className='space-y-2xs'>
 						<legend className='text-step--2 font-roboto-condensed uppercase tracking-tight mb-3xs'>
@@ -367,10 +363,8 @@ const TypeSection: React.FC<{
 			</section>
 
 			{/* Live preview */}
-			<h3 className='text-step-1 sm:text-step-2 mb-2xs tracking-tight uppercase'>
-				&#128064; Preview
-			</h3>
-			<section className='tracking-tight container p-xs mb-m bg-cream-50 rounded-lg border border-black-100'>
+			<SubHeading>Preview</SubHeading>
+			<section>
 				<div className='flex flex-wrap items-center gap-2xs mb-s'>
 					<label
 						htmlFor='preview-vw'
@@ -450,7 +444,7 @@ const TypeSection: React.FC<{
 							</div>
 						)
 					})()}
-					<span className='text-step--1 font-bold tabular-nums'>
+					<span className='text-step--1 font-bold font-mono tabular-nums'>
 						{preview}px
 					</span>
 				</div>
@@ -487,7 +481,7 @@ const TypeSection: React.FC<{
 										</span>
 									</span>
 								</span>
-								<span className='text-step--2 text-black-300 tabular-nums shrink-0'>
+								<span className='text-step--2 text-black-300 font-mono tabular-nums shrink-0'>
 									{px.toFixed(2)}px · {pxToRem(px)}
 								</span>
 							</li>

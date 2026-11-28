@@ -66,6 +66,10 @@ const TEXT_PAIRS: [string, string, string][] = [
 	['heading', 'black-500', 'cream-100'],
 	['nav current', 'cream-100', 'black-500'],
 	['accent hover', 'accent-ink', 'accent'],
+	// buttonStyles: the quiet secondary/ghost hover tint under body text, and
+	// the terminal buttons, which sit on the always-dark export block.
+	['button hover tint', 'black-400', 'black-50'],
+	['terminal button', 'code-bg', 'code-fg'],
 	// Semantic roles: each names a job, and each owes AAA in both schemes.
 	['success chip', 'success', 'success-soft'],
 	['destructive hover', 'danger-ink', 'danger'],
@@ -176,9 +180,15 @@ test('static font files are declared at a single weight', () => {
 	}
 })
 
-test('the body and mono utility share one family', () => {
-	// `font-mono` used to fall through to the system stack while the body ran
-	// Ubuntu Mono, so five places quietly rendered in a different typeface.
+test('prose runs in the sans stack and values in Ubuntu Mono', () => {
+	// Mono body copy read as a terminal; it now carries only values (hex,
+	// px, ratios, CSS) through `font-mono`, which must still be our face
+	// rather than Tailwind's system mono fallback.
 	assert.match(css, /--font-mono:\s*UbuntuMono/)
-	assert.match(css, /font-family:\s*UbuntuMono/)
+	assert.match(css, /--font-sans:\s*system-ui/)
+	const body = css.slice(css.indexOf('\nbody {'))
+	assert.match(
+		body.slice(0, body.indexOf('}')),
+		/font-family:\s*var\(--font-sans\)/
+	)
 })

@@ -6,6 +6,7 @@ import 'prismjs/components/prism-markdown'
 import 'prismjs/components/prism-json'
 import { downloadAll, type DownloadFile } from '../utils/download'
 import { useCopied } from '../hooks/useCopied'
+import { buttonClass } from './buttonStyles'
 
 export interface FormatOption {
 	value: string
@@ -140,18 +141,14 @@ const ExportBlock: React.FC<ExportBlockProps> = ({
 					<button
 						onClick={copy}
 						aria-live='polite'
-						className={`px-xs py-2xs rounded-sm font-roboto-condensed font-bold ${
-							copied
-								? 'bg-success-soft text-success'
-								: 'bg-cream-200 text-black-400 hover:bg-accent hover:text-accent-ink'
-						}`}
+						className={buttonClass(copied ? 'success' : 'terminal', 'md')}
 					>
 						{copied ? 'Code Copied!' : 'Copy Code'}
 					</button>
 					{actions}
 					<button
 						onClick={() => downloadAll(files)}
-						className='px-xs py-2xs rounded-sm font-roboto-condensed font-bold bg-cream-200 text-black-400 hover:bg-accent hover:text-accent-ink'
+						className={buttonClass('terminal', 'md')}
 					>
 						{files.length > 1
 							? `Download ${files.length} files`
