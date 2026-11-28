@@ -3,14 +3,24 @@ import { test, expect, type Download, type Page } from '@playwright/test'
 // Matches playwright.config.ts, which reads the same override.
 const BASE = `http://localhost:${process.env.E2E_PORT ?? 4321}`
 
-// Pick a Format in the export section ("Format", not "Color Format", which is
-// a separate selector). The block only reacts once the island has hydrated —
-// Prism adds the `language-*` class at that point — so selecting any earlier
-// fires a change event that nothing is listening to yet and the format
-// silently stays put.
-const selectFormat = async (page: Page, value: string): Promise<void> => {
+// Pick a code format in the export section (a radio group named Format). The
+// section only reacts once the island has hydrated, so a click any earlier
+// lands on server HTML and the format silently stays put.
+const selectCodeFormat = async (page: Page, label: string): Promise<void> => {
 	await awaitHydrated(page)
-	await page.getByLabel('Format', { exact: true }).selectOption(value)
+	await page
+		.locator('#export')
+		.getByRole('group', { name: 'Format' })
+		.getByText(label, { exact: true })
+		.click()
+}
+
+const readDownload = async (download: Download): Promise<Buffer> => {
+	const chunks: Buffer[] = []
+	for await (const chunk of await download.createReadStream()) {
+		chunks.push(chunk as Buffer)
+	}
+	return Buffer.concat(chunks)
 }
 
 // The page is one React island; interacting before it hydrates hits dead
@@ -240,56 +250,96 @@ test('export section merges every layer into one CSS file', async ({
 	await expect(code).toContainText('--ease-standard: cubic-bezier')
 })
 
-test('export tokens are one Figma-ready file per mode', async ({ page }) => {
+const FIGMA_FILES = {
+	Color: ['Light', 'Dark'],
+	Responsive: ['Mobile', 'Desktop'],
+	Base: ['Default'],
+}
+
+test('For Figma shows each collection with a download per mode, and no JSON', async ({
+	page,
+}) => {
 	await page.goto(BASE)
-	await selectFormat(page, 'tokens')
-	const code = page.locator('pre code')
-	// One file per mode, not mode groups nested inside a single file.
-	for (const mode of ['light', 'dark', 'min', 'max', 'static']) {
-		await expect(code).toContainText(`design-system-${mode}.json`)
+	await awaitHydrated(page)
+	const section = page.locator('#export')
+	for (const [collection, modes] of Object.entries(FIGMA_FILES)) {
+		await expect(
+			section.getByRole('heading', { name: collection, exact: true })
+		).toBeVisible()
+		for (const mode of modes) {
+			await expect(
+				section.getByRole('button', {
+					name: `Download ${collection}-${mode}.json`,
+				})
+			).toBeVisible()
+		}
 	}
-	await expect(code).not.toContainText('"light": {')
-	// Values shaped for the importer: px dimensions, seconds.
-	await expect(code).toContainText('"colorSpace": "srgb"')
-	await expect(code).toContainText('"unit": "px"')
-	await expect(code).toContainText('"unit": "s"')
-	await expect(code).not.toContainText('"unit": "rem"')
-	await expect(code).not.toContainText('"unit": "ms"')
-	// The two types Figma has no variable for are left out and flagged.
-	await expect(code).not.toContainText('"$type": "shadow"')
-	await expect(code).not.toContainText('"$type": "cubicBezier"')
+	// The one preview on the page is the code format's.
+	await expect(page.locator('pre code')).toHaveCount(1)
+	await expect(page.locator('pre code')).not.toContainText('"$type"')
 	await expect(
-		page.getByText('Figma has no variable type for')
+		section.getByText(
+			'Figma has no variables for elevation shadows or easing curves'
+		)
 	).toBeVisible()
 })
 
-test('export saves one json download per mode', async ({ page }) => {
+test('a mode downloads as its own Figma-ready file', async ({ page }) => {
 	await page.goto(BASE)
-	await selectFormat(page, 'tokens')
-	const downloads: Download[] = []
-	page.on('download', (d) => downloads.push(d))
-	await page.getByRole('button', { name: 'Download 5 files' }).click()
-	await expect.poll(() => downloads.length, { timeout: 15_000 }).toBe(5)
-	expect(downloads.map((d) => d.suggestedFilename()).sort()).toEqual([
-		'design-system-dark.json',
-		'design-system-light.json',
-		'design-system-max.json',
-		'design-system-min.json',
-		'design-system-static.json',
+	await awaitHydrated(page)
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download Color-Light.json' }).click(),
 	])
-	// Each file is valid JSON on its own, with no mode wrapper.
-	const light = downloads.find(
-		(d) => d.suggestedFilename() === 'design-system-light.json'
-	)!
-	const stream = await light.createReadStream()
-	const chunks: Buffer[] = []
-	for await (const chunk of stream) chunks.push(chunk as Buffer)
-	const parsed = JSON.parse(Buffer.concat(chunks).toString())
+	expect(download.suggestedFilename()).toBe('Color-Light.json')
+	// Valid JSON on its own, with no mode wrapper.
+	const parsed = JSON.parse((await readDownload(download)).toString())
 	expect(Object.keys(parsed)).toEqual(['blue'])
-	expect(parsed.blue['500'].$type).toBe('color')
+	expect(parsed.blue['500'].$value.colorSpace).toBe('srgb')
 })
 
-test('the code formats download with their real extensions', async ({
+test('Download all saves one zip with a folder per collection', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download all (.zip)' }).click(),
+	])
+	expect(download.suggestedFilename()).toBe('design-system-figma.zip')
+	const bytes = await readDownload(download)
+	expect(bytes.subarray(0, 4).toString('binary')).toBe('PK\x03\x04')
+	// Stored uncompressed, so names and values are readable in the bytes.
+	const text = bytes.toString('utf8')
+	for (const [collection, modes] of Object.entries(FIGMA_FILES)) {
+		for (const mode of modes) {
+			expect(text).toContain(`${collection}/${collection}-${mode}.json`)
+		}
+	}
+	// Values shaped for the importer: px and seconds, not rem and ms.
+	expect(text).toContain('"unit": "px"')
+	expect(text).toContain('"unit": "s"')
+	expect(text).not.toContain('"unit": "rem"')
+	expect(text).not.toContain('"$type": "shadow"')
+})
+
+test('the prefix reaches both the code and the Figma files', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	await page.getByLabel('Variable prefix').fill('Brand Co')
+	await expect(page.locator('pre code')).toContainText('--brand-co-blue-500')
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download Color-Light.json' }).click(),
+	])
+	const parsed = JSON.parse((await readDownload(download)).toString())
+	expect(Object.keys(parsed)).toEqual(['brand-co'])
+})
+
+test('the code formats switch, and download with their real extensions', async ({
 	page,
 }) => {
 	await page.goto(BASE)
@@ -300,12 +350,31 @@ test('the code formats download with their real extensions', async ({
 	])
 	expect(css.suggestedFilename()).toBe('design-system.css')
 
-	await selectFormat(page, 'markdown')
+	await selectCodeFormat(page, 'Tailwind 4')
+	await expect(page.locator('pre code')).toContainText('@custom-variant dark')
+
+	// Markdown has no color-value choice (it lists Hex and HSL).
+	await selectCodeFormat(page, 'Markdown guide')
+	await expect(page.getByLabel('Color values')).toHaveCount(0)
 	const [markdown] = await Promise.all([
 		page.waitForEvent('download'),
 		page.getByRole('button', { name: 'Download .md' }).click(),
 	])
 	expect(markdown.suggestedFilename()).toBe('design-system.md')
+})
+
+test('the code preview starts short and opens in full', async ({ page }) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const pre = page.locator('pre#code-preview')
+	const toggle = page.getByRole('button', { name: /^Show all \d+ lines$/ })
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+	const short = (await pre.boundingBox())!.height
+	await toggle.click()
+	await expect(
+		page.getByRole('button', { name: 'Show less' })
+	).toHaveAttribute('aria-expanded', 'true')
+	expect((await pre.boundingBox())!.height).toBeGreaterThan(short * 2)
 })
 
 test('legacy per-tool links redirect, keep their state, and unify the viewport', async ({

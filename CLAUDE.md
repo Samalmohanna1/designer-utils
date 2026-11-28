@@ -50,13 +50,15 @@ What the color section does, top to bottom:
    every other, and combinations meeting at least 3:1 are listed with their
    WCAG level (AAA / AA / AA Large), minimum text size, and a live preview.
 3. **Export.** Handled by the Export section (see **Unified system
-   export**): **CSS + Dark Mode** (`:root` plus a `prefers-color-scheme:
-   dark` block with the ramp inverted), **Tailwind 4.1** `@theme` tokens (in
-   **hex / HSL / RGB**), a **Markdown style guide** (a Hex + HSL table per
-   color with WCAG text-on-white/black notes), or **W3C Design Tokens (DTCG
-   2025.10) JSON** (shaped for Figma's variable importer — one `.json` per
-   mode, see **Figma-ready token files**), with one-click copy or download,
-   and an optional variable prefix (see **Variable prefix**).
+   export**), split by destination. **For Figma:** W3C Design Tokens (DTCG
+   2025.10) shaped for Figma's variable importer — one `.json` per mode,
+   downloadable singly or as one `.zip` with a folder per collection (see
+   **Figma-ready token files**). **For code:** **CSS** (`:root` plus a
+   `prefers-color-scheme: dark` block with the ramp inverted), **Tailwind
+   4** `@theme` tokens (both in **hex / HSL / RGB**), or a **Markdown style
+   guide** (a Hex + HSL table per color with WCAG text-on-white/black
+   notes), with one-click copy or download. One optional variable prefix
+   covers both (see **Variable prefix**).
 4. **Share.** The whole system lives in the URL hash
    (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`, default segments
    omitted), so editing updates the link live and a shared link reopens the
@@ -130,8 +132,9 @@ src/
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
     FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation/motion; shadow tint pickable from every shade of the live palette prop.
-    ExportSection.tsx     Export section (was SystemExport.tsx). Renders the one ExportBlock from the LIVE SystemState prop — no localStorage indirection.
-    ExportBlock.tsx       The shared export panel (format select, scoped Prism highlight, Copy Code + Download, optional prefix field, plus `notice`/`actions` slots the tokens format fills). Controls share CONTROL_CLASS so the selects and the prefix input line up.
+    ExportSection.tsx     Export section (was SystemExport.tsx), split by destination: the shared variable prefix, then For Figma (FigmaExport) and For code (format radio group + color values + ExportBlock). All from the LIVE SystemState prop — no localStorage indirection.
+    FigmaExport.tsx       For Figma: one card per variable collection (FIGMA_COLLECTIONS) with a download per mode, Download all (.zip), Copy shadows & easings, and the import how-to. No JSON preview.
+    ExportBlock.tsx       The code terminal: a scoped Prism preview of one file, folded past 14 lines (Show all), with Copy code + Download.
     Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
     MoreInfo.tsx          The "How … works" disclosure (native <details>) for anything longer than a one-line intro or hint.
     CvdBar.tsx            Fixed bottom bar; toggles a page-wide color-blindness SVG filter.
@@ -145,7 +148,8 @@ src/
     foundations.ts        Radii/borders/elevation/motion math + CSS/Tailwind/Tokens emitters. The one place foundations logic lives.
     systemExport.ts       The whole-system merge (CSS/Tailwind/Markdown/DTCG) + the combined hash codec (encodeSystemHash/decodeSystemHash) + readSavedSystem for the restore banner. Owns the STORAGE_KEYS.
     clipboard.ts          copySvg: writes an SVG to the clipboard as text/plain + image/svg+xml (Figma paste). Shared by ColorSection + ContrastChecker.
-    download.ts           downloadAll/downloadText: saves snippets as files via Blob URLs (staggered, so a multi-file token export isn't dropped). Used by ExportBlock.
+    download.ts           downloadFile: saves a string or bytes as a file via a Blob URL (MIME type from the extension). Used by the export section.
+    zip.ts                zipFiles: a hand-rolled store-only .zip writer (CRC-32, UTF-8 names) for the Figma download — no dependency.
     sectionIcons.ts       SECTION_ICONS: one FontAwesome path per section, shared by SiteNav and SectionHeading.
   styles/
     global.css            Tailwind import + @theme tokens (color ramps, the semantic role layer, fonts, fluid type, spacing) + the dark-mode remap (roles only) + the @font-face block.
@@ -455,20 +459,19 @@ the live page reflects the merged commit before calling anything fixed.
   Modes: `protanopia`, `deuteranopia`, `tritanopia`, `achromatopsia` — one active
   at a time; re-clicking the active one (or "Reset to full color") clears it.
   There's no "normal" option — that's just the unfiltered default.
-- **Format vs. color format** — *format* is the output syntax (`css`,
-  `tailwind4`, `markdown`, `tokens`; `css` is the default); *color format* is
-  the value encoding (`hex`, `hsl`, `rgb`). Independent selectors in
-  `ExportSection`/`ExportBlock`,
-  except the color format is hidden for the fixed-value formats (`markdown` →
-  Hex + HSL table; `tokens` → a fixed DTCG color object). Those two build from
-  raw-hex shade data, not the `convertColor` pipeline the code formats use.
-  `tokens` emits W3C Design Tokens (**DTCG 2025.10**), keyed by the de-duped
-  slug: each `$value` is a color *object*
+- **Format vs. color format** — *format* is the For code output syntax
+  (`css`, `tailwind4`, `markdown`; `css` is the default — a radio group in
+  `ExportSection`); *color format* is the value encoding (`hex`, `hsl`,
+  `rgb`, labeled **Color values**), hidden for `markdown`, which is a fixed
+  Hex + HSL table. The Figma tokens are not a format any more but the For
+  Figma half, and they always use a fixed DTCG color object. Markdown and
+  tokens build from raw-hex shade data, not the `convertColor` pipeline the
+  code formats use. The tokens are W3C Design Tokens (**DTCG 2025.10**),
+  keyed by the de-duped slug: each `$value` is a color *object*
   (`colorUtils.hexToDtcgColor` → `{ colorSpace: 'srgb', components, alpha, hex }`,
   components normalized 0..1 at 6 decimals), which is what Figma's native
   variables importer expects — a bare hex string is the old style and no longer
-  imports. The Prism language switches
-  `css` / `markdown` / `json` by format (the CSS and Tailwind formats use `css`).
+  imports. The Prism language is `css` or `markdown` by format.
 - **Fluid values as tokens** — DTCG 2025.10 requires a `dimension` `$value` to
   be an **object**, `{ value: <number>, unit: 'px' | 'rem' }` — never a string.
   A `clamp()` therefore has no representation as a dimension token (one number,
@@ -476,20 +479,26 @@ the live page reflects the merged commit before calling anything fixed.
   So the Type and Space tools' `toTokens` flatten each fluid value to its two
   viewport anchors under top-level **`min`** and **`max`** groups — mirroring
   the color tool's `light`/`dark` groups — which `systemTokenFiles` then
-  splits into one file per Figma mode (see **Figma-ready token files**).
+  ships as the Responsive collection's **Mobile** and **Desktop** modes (see
+  **Figma-ready token files**). The engine-level group names stay
+  `min`/`max`; only what Figma and the page show is Mobile/Desktop.
   `typeScale.remDimension(px)` (+ the `DimensionToken` type) builds the
   object and is shared by both engines; `grid.columns` stays `$type: 'number'`,
   which is already spec-valid. The `clamp()` strings live only in the CSS and
   Tailwind formats, which is where they're actually consumable.
 - **Figma-ready token files** — Figma imports **one JSON file per variable
-  mode** ("Import mode" on a mode column), so a single merged file can only
-  ever land as nested groups inside one mode. `systemExport.systemTokenFiles`
-  therefore splits the merged tree by top-level group into one file each:
-  `light` / `dark` (Color), `min` / `max` (Scale), and everything left over —
-  radius, border, motion, or the prefix group wrapping them — as
-  `static` (Base). `systemTokensBundle` joins them for the on-screen preview
-  with `// ===== <file> =====` separators, so the preview is deliberately
-  **not** valid JSON on its own; each file is.
+  mode** (drop the files into a new collection and each becomes a mode, or
+  "Import mode" on an existing one), so a single merged file can only ever
+  land as nested groups inside one mode. `systemExport.systemTokenFiles`
+  therefore splits the merged tree by top-level group, as
+  `FIGMA_COLLECTIONS` maps it: **Color** (`light` → Light, `dark` → Dark),
+  **Responsive** (`min` → Mobile, `max` → Desktop), and **Base** — everything
+  left over (radius, border, duration, or the prefix group wrapping them) as
+  its one mode, Default. Files are named `<Collection>-<Mode>.json` (the
+  naming Figma's own import prompt shows) and sit in a folder per collection
+  inside the `.zip`. Figma's docs don't say how a mode gets its name on
+  import; check one real import before building on the names. There is no
+  JSON preview on the page — the files are for the importer.
   The importer also takes only part of DTCG, so `figmaReady` reshapes the
   tree before splitting: `dimension` rem → **px** (×16), `duration` ms →
   **s**. Figma has no
@@ -497,25 +506,27 @@ the live page reflects the merged commit before calling anything fixed.
   are dropped, along with any group left empty by the pruning. The CSS and
   Tailwind formats keep the rem/ms values — this shaping is for
   the token format alone, which is documented as the Figma-targeted one.
-  What's dropped is carried into Figma by **Copy for Figma** instead
+  What's dropped is carried into Figma by **Copy shadows & easings** instead
   (`foundations.foundationsToSvg` → `clipboard.copySvg`): the five elevation
   levels per mode drawn on their own surface with the shadows as stacked
   `<feDropShadow>` primitives (Figma imports those as drop-shadow effects, so
   "Create style from selection" makes a matching effect style), plus the
   three easing curves plotted with their `cubic-bezier()` values. Layers are
   `id`-named to match the tokens (`elevation-3-dark`, `ease-standard`).
-- **Snippet download** — the export block pairs **Copy Code** with a
-  **Download** button driven by a `files` prop (`download.ts`'s
-  `DownloadFile[]`; a Blob URL + synthetic `<a download>`, no backend). The
-  code formats save under their real extensions so the file drops straight
-  into a codebase — `design-system.css`, `design-system-tailwind.css`,
-  `design-system.md` (`ExportSection`'s `CODE_FILENAMES`; `download.ts` maps
-  the extension to its MIME type); `tokens` passes the whole per-mode set and the button reads **Download N
-  files** (`downloadAll` staggers them — browsers drop downloads fired in a
-  tight loop, and Chrome asks once to allow multiple). Token files are
-  `.json` with an `application/json` blob type, because Figma's importer
-  filters its file picker to `.json` (this reverses the earlier `.txt`-only
-  decision from issue #46, which predated the Figma-targeted shaping).
+- **Snippet download** — everything downloads through
+  `download.downloadFile` (a Blob URL + synthetic `<a download>`, no
+  backend; the MIME type comes from the extension). The code terminal pairs
+  **Copy code** with **Download .css / .md**, and each code format saves
+  under its real extension so the file drops straight into a codebase —
+  `design-system.css`, `design-system-tailwind.css`, `design-system.md`
+  (`ExportSection`'s `CODE_FORMATS`). For Figma, each mode has its own
+  download button (for "Import mode" on one mode), and **Download all
+  (.zip)** saves `design-system-figma.zip`: `zip.zipFiles`, a hand-rolled
+  store-only writer, because firing five downloads from one click made
+  Chrome ask to allow multiple files and left five loose files to sort.
+  Token files are `.json` because Figma's importer filters its file picker
+  to `.json` (this reverses the earlier `.txt`-only decision from issue
+  #46, which predated the Figma-targeted shaping).
 - **Dark mode in exports** — the dark ramp is the light ramp **mirrored**
   (`colorUtils.mirrorHexes` — 50↔900, 100↔800, …), so light tints become dark
   and vice versa, keeping hue/chroma. Where each format puts it: `cssDark` →
@@ -682,8 +693,9 @@ the live page reflects the merged commit before calling anything fixed.
   sit alongside them — then `systemTokenFiles` splits that tree into
   one file per Figma mode, because the importer takes one file at a time (see
   **Figma-ready token files**).
-- **Variable prefix** — the export block has an optional prefix field
-  (sanitized slug-safe in `ExportBlock`). CSS/Tailwind prepend it to the
+- **Variable prefix** — the export section has one optional prefix field,
+  shared by For Figma and For code (sanitized slug-safe in
+  `ExportSection`). CSS/Tailwind prepend it to the
   variable namespace (`--brand-blue-500`, `--text-brand-step-0`,
   `--spacing-brand-s`, `--radius-brand-md`); the DTCG format nests a
   `<prefix>` group inside each mode group (paths like

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+	FIGMA_COLLECTIONS,
 	FIGMA_UNSUPPORTED,
 	STORAGE_KEYS,
 	decodeSystemHash,
@@ -10,7 +11,6 @@ import {
 	systemCss,
 	systemTailwind,
 	systemTokenFiles,
-	systemTokensBundle,
 	type SystemState,
 } from '../../src/utils/systemExport.ts'
 import { colorUtils } from '../../src/utils/colorUtils.ts'
@@ -51,22 +51,40 @@ const tokens = (
 	return out
 }
 
-test('the export is one file per Figma variable mode', () => {
+test('the export is one file per Figma variable mode, named for the page', () => {
 	const files = systemTokenFiles(state())
 	assert.deepEqual(
-		files.map((f) => f.mode),
-		['light', 'dark', 'min', 'max', 'static']
-	)
-	assert.deepEqual(
-		files.map((f) => f.filename),
+		files.map((f) => [f.collection, f.mode]),
 		[
-			'design-system-light.json',
-			'design-system-dark.json',
-			'design-system-min.json',
-			'design-system-max.json',
-			'design-system-static.json',
+			['Color', 'Light'],
+			['Color', 'Dark'],
+			['Responsive', 'Mobile'],
+			['Responsive', 'Desktop'],
+			['Base', 'Default'],
 		]
 	)
+	// `<Collection>-<Mode>.json`, in a folder per collection inside the zip.
+	assert.deepEqual(
+		files.map((f) => f.path),
+		[
+			'Color/Color-Light.json',
+			'Color/Color-Dark.json',
+			'Responsive/Responsive-Mobile.json',
+			'Responsive/Responsive-Desktop.json',
+			'Base/Base-Default.json',
+		]
+	)
+	for (const f of files) assert.ok(f.path.endsWith(`/${f.filename}`))
+})
+
+test('every collection card has its files', () => {
+	const files = systemTokenFiles(state())
+	for (const collection of FIGMA_COLLECTIONS) {
+		assert.deepEqual(
+			files.filter((f) => f.collection === collection.name).map((f) => f.mode),
+			collection.modes.map((m) => m.name)
+		)
+	}
 })
 
 test('each file is valid JSON with no mode wrapper left inside', () => {
@@ -104,13 +122,13 @@ test('dimensions are px and durations seconds, as the importer requires', () => 
 
 test('rem and ms values are converted, not just relabelled', () => {
 	const files = systemTokenFiles(state())
-	const max = JSON.parse(files.find((f) => f.mode === 'max')!.json)
+	const max = JSON.parse(files.find((f) => f.mode === 'Desktop')!.json)
 	// Step 0 is 20px at the max viewport: 1.25rem -> 20px, not 1.25px.
 	const step0 = tokens(max).find(([p]) => p.endsWith('font-size.step-0'))
 	assert.ok(step0)
 	assert.deepEqual(step0[1].$value, { value: 20, unit: 'px' })
 
-	const statics = JSON.parse(files.find((f) => f.mode === 'static')!.json)
+	const statics = JSON.parse(files.find((f) => f.collection === 'Base')!.json)
 	// 150ms -> 0.15s.
 	const fast = tokens(statics).find(([p]) => p.endsWith('duration.fast'))
 	assert.ok(fast)
@@ -200,15 +218,6 @@ test('the Tailwind export switches dark mode on the same .dark class it override
 	// Declared once, before the first .dark override.
 	assert.equal(css.indexOf('@custom-variant'), css.lastIndexOf('@custom-variant'))
 	assert.ok(variant < css.indexOf('.dark {'))
-})
-
-test('the preview bundle names every file and is not itself valid JSON', () => {
-	const bundle = systemTokensBundle(state())
-	for (const file of systemTokenFiles(state())) {
-		assert.ok(bundle.includes(file.filename), `names ${file.filename}`)
-	}
-	// It is a set of files joined with comment separators, by design.
-	assert.throws(() => JSON.parse(bundle))
 })
 
 test('the system hash omits segments that match the defaults', () => {
