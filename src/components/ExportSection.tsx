@@ -16,12 +16,11 @@ import {
 	FIGMA_UNSUPPORTED,
 	systemCss,
 	systemMarkdown,
-	systemTailwind,
 	systemTokenFiles,
 	type SystemState,
 } from '../utils/systemExport'
 
-type CodeFormat = 'css' | 'tailwind4' | 'markdown'
+type CodeFormat = 'css' | 'markdown'
 
 // Each saves under its real extension, so a download drops straight into a
 // codebase.
@@ -37,13 +36,6 @@ const CODE_FILES: {
 		title: 'CSS',
 		description: 'Custom properties for every layer, with a dark-mode block.',
 		filename: 'design-system.css',
-		language: 'css',
-	},
-	{
-		value: 'tailwind4',
-		title: 'Tailwind 4',
-		description: '@theme tokens, with a .dark override.',
-		filename: 'design-system-tailwind.css',
 		language: 'css',
 	},
 	{
@@ -100,7 +92,6 @@ const ExportSection: React.FC<{
 	const code = useMemo<Record<CodeFormat, string>>(
 		() => ({
 			css: systemCss(system, colorFormat, prefix),
-			tailwind4: systemTailwind(system, colorFormat, prefix),
 			markdown: systemMarkdown(system),
 		}),
 		[system, colorFormat, prefix]
@@ -115,9 +106,7 @@ const ExportSection: React.FC<{
 	const collections = FIGMA_COLLECTIONS.map(
 		(c) => `${c.name} (${c.modes.map((m) => m.name).join(', ')})`
 	).join(', ')
-	const unsupported = FIGMA_UNSUPPORTED.map((u) => u.label.toLowerCase()).join(
-		' or '
-	)
+	const unsupported = FIGMA_UNSUPPORTED.map((u) => u.label).join(' or ')
 
 	return (
 		<>
@@ -158,11 +147,11 @@ const ExportSection: React.FC<{
 					}
 				/>
 				<ExportRow
-					title='Shadows & easings'
-					description={`Figma has no variables for ${unsupported}. Paste these as layers instead.`}
+					title='Shadows'
+					description={`Figma has no variables for ${unsupported.toLowerCase()}. Paste these as layers, then make effect styles.`}
 					actions={
 						<CopyButton
-							label='Copy shadows & easings'
+							label='Copy shadows'
 							onCopy={(done) =>
 								copySvg(foundationsToSvg(system.foundations), done)
 							}
@@ -181,7 +170,7 @@ const ExportSection: React.FC<{
 						Each file becomes a mode.
 					</li>
 					<li>
-						Paste the shadows &amp; easings on the canvas, select an
+						Paste the shadows on the canvas, select an
 						elevation card, and choose &ldquo;Create style from
 						selection&rdquo; to make its effect style.
 					</li>
@@ -189,8 +178,7 @@ const ExportSection: React.FC<{
 				<p>
 					To update one mode later, right-click it in Figma, choose
 					&ldquo;Import mode&rdquo;, and pick that mode&rsquo;s file.
-					Values are converted for Figma: sizes in px, durations in
-					seconds. The code files keep rem and ms.
+					Sizes are converted to px for Figma; the CSS keeps rem.
 				</p>
 			</MoreInfo>
 

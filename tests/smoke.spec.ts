@@ -13,8 +13,7 @@ const awaitHydrated = async (page: Page): Promise<void> => {
 	).toBeAttached()
 }
 
-// Open one code file's preview in the export list ('CSS', 'Tailwind 4',
-// 'Style guide') and return its code.
+// Open one code file's preview in the export list ('CSS' or 'Style guide') and return its code.
 const previewCode = async (page: Page, title: string) => {
 	await awaitHydrated(page)
 	await page.getByRole('button', { name: `Preview ${title}` }).click()
@@ -160,9 +159,8 @@ test('foundations previews every layer and offers every palette shade for shadow
 	await expect(foundations.getByLabel('How many sizes')).toHaveValue('3')
 	await expect(foundations.getByText('Light', { exact: true })).toBeVisible()
 	await expect(foundations.getByText('Dark', { exact: true })).toBeVisible()
-	await expect(
-		foundations.getByText('cubic-bezier(0.4, 0, 0.2, 1)')
-	).toBeVisible()
+	// Motion was dropped: no durations, no easing demos.
+	await expect(foundations.getByText(/cubic-bezier/)).toHaveCount(0)
 	// The palette swatches are folded away until asked for, per mode.
 	const light = foundations.getByLabel(/^Light shadow color blue-300,/)
 	const dark = foundations.getByLabel(/^Dark shadow color blue-700,/)
@@ -263,7 +261,8 @@ test('export section merges every layer into one CSS file', async ({
 	await expect(code).toContainText('--radius-md: 8px;')
 	await expect(code).toContainText('--border-s: 1px;')
 	await expect(code).toContainText('--elevation-1:')
-	await expect(code).toContainText('--ease-standard: cubic-bezier')
+	await expect(code).not.toContainText('--ease-')
+	await expect(code).not.toContainText('--duration-')
 })
 
 const FIGMA_FILES = {
@@ -286,13 +285,12 @@ test('the export is a list of files, each with its own actions', async ({
 	).toBeVisible()
 	await expect(
 		section.getByText(
-			'Figma has no variables for elevation shadows or easing curves'
+			'Figma has no variables for elevation shadows.'
 		)
 	).toBeVisible()
 	// Code: every file has Preview, Copy, and Download — no format picker.
 	for (const [title, filename] of [
 		['CSS', 'design-system.css'],
-		['Tailwind 4', 'design-system-tailwind.css'],
 		['Style guide', 'design-system.md'],
 	]) {
 		await expect(section.getByRole('button', { name: `Preview ${title}` })).toBeVisible()
@@ -324,10 +322,10 @@ test('the Figma variables download as one zip with a folder per collection', asy
 			expect(text).toContain(`${collection}/${collection}-${mode}.json`)
 		}
 	}
-	// Values shaped for the importer: px and seconds, not rem and ms.
+	// Values shaped for the importer: px, not rem.
 	expect(text).toContain('"unit": "px"')
-	expect(text).toContain('"unit": "s"')
 	expect(text).not.toContain('"unit": "rem"')
+	expect(text).not.toContain('"$type": "duration"')
 	expect(text).not.toContain('"$type": "shadow"')
 })
 
@@ -366,7 +364,6 @@ test('each code file copies and downloads under its real name', async ({
 	await awaitHydrated(page)
 	for (const [title, filename, marker] of [
 		['CSS', 'design-system.css', '@media (prefers-color-scheme: dark)'],
-		['Tailwind 4', 'design-system-tailwind.css', '@custom-variant dark'],
 		['Style guide', 'design-system.md', '| Shade |'],
 	]) {
 		const [download] = await Promise.all([
@@ -378,8 +375,12 @@ test('each code file copies and downloads under its real name', async ({
 		await page.getByRole('button', { name: `Copy ${title}` }).click()
 	}
 	const copied = await clipboard()
-	expect(copied).toHaveLength(3)
-	expect(copied[1]).toContain('@custom-variant dark')
+	expect(copied).toHaveLength(2)
+	expect(copied[0]).toContain('@media (prefers-color-scheme: dark)')
+	// Tailwind was dropped from the exports.
+	await expect(
+		page.getByRole('button', { name: /Tailwind/ })
+	).toHaveCount(0)
 })
 
 test('a preview starts short and opens in full', async ({ page }) => {

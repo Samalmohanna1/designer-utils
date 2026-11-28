@@ -86,6 +86,12 @@ look is over the top, and the bottom bar could do more.
   `Colors-Light.json` / `Colors-Dark.json` dropped into a new collection
   (one mode per file) — adopt `<Collection>-<Mode>.json` naming, and confirm
   the resulting mode name with one real import before building on it.
+- **Tailwind export dropped (2026-11-28).** CSS and the Markdown guide are
+  the code exports; the Tailwind 4 `@theme` file and its emitters are gone.
+- **Motion dropped (2026-11-28)** — "doesn't do much good at this moment".
+  Durations and easings are gone from the page, the CSS, the tokens (Base
+  is radii + borders), and the Figma paste (shadows only). Old links and
+  autosaves with durations still decode. In git history if it returns.
 - **Font picking dropped (2026-11-28)** — "not helpful at the moment". Gone
   from the page and from every export (no `--font-*`, no `@import`, no
   `fontFamily` tokens); old links/autosaves with stacks still open. In git

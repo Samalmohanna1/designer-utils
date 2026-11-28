@@ -7,8 +7,6 @@ import { buttonClass } from './buttonStyles'
 import { colorUtils } from '../utils/colorUtils'
 import {
 	BORDER_LADDER,
-	EASINGS,
-	easingCss,
 	elevationCss,
 	generateBorders,
 	generateElevation,
@@ -22,7 +20,7 @@ const sectionClass = 'mb-l'
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
 // picked from any shade of any scale; `previewColor` is the first scale, so
-// the radii and motion previews show the user's system, not the site's blue.
+// the radii preview shows the user's system, not the site's blue.
 const FoundationsSection: React.FC<{
 	config: FoundationsConfig
 	onChange: (next: FoundationsConfig) => void
@@ -58,8 +56,6 @@ const FoundationsSection: React.FC<{
 		[palette]
 	)
 
-	// Which easing demos are in their "played" position.
-	const [played, setPlayed] = useState<Record<string, boolean>>({})
 	// Each mode's palette swatches stay folded away until asked for — every
 	// shade of every scale, twice, was most of this section's height.
 	const [paletteOpen, setPaletteOpen] = useState<Record<string, boolean>>({})
@@ -118,7 +114,7 @@ const FoundationsSection: React.FC<{
 		<>
 			<SectionHeading section='foundations'>Foundations</SectionHeading>
 			<p className='text-step--1 mb-s max-w-prose'>
-				Corner radii, border widths, elevation, and motion.
+				Corner radii, border widths, and elevation.
 			</p>
 
 			{/* Radii */}
@@ -351,73 +347,6 @@ const FoundationsSection: React.FC<{
 									))}
 								</div>
 							</div>
-						</div>
-					))}
-				</div>
-			</section>
-
-			{/* Motion */}
-			<SubHeading>Motion</SubHeading>
-			<section className={sectionClass}>
-				<div className='flex flex-wrap gap-s mb-s'>
-					{(
-						[
-							['dur-fast', 'Fast', 'durationFast'],
-							['dur-base', 'Base', 'durationBase'],
-							['dur-slow', 'Slow', 'durationSlow'],
-						] as const
-					).map(([id, label, key]) => (
-						<div key={id} className='w-36'>
-							<Field
-								id={id}
-								label={label}
-								unit='ms'
-								min={0}
-								step={25}
-								value={config[key]}
-								onChange={(v) => set(key, v)}
-							/>
-						</div>
-					))}
-				</div>
-				<div className='grid gap-s md:grid-cols-3'>
-					{EASINGS.map((e) => (
-						<div
-							key={e.label}
-							className='p-xs rounded-lg border border-black-50 space-y-2xs'
-						>
-							<div className='flex items-baseline justify-between gap-2xs'>
-								<span className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
-									{e.label}
-								</span>
-								<button
-									type='button'
-									onClick={() =>
-										setPlayed((p) => ({
-											...p,
-											[e.label]: !p[e.label],
-										}))
-									}
-									className={buttonClass('secondary')}
-								>
-									Play
-								</button>
-							</div>
-							<div className='relative h-6 rounded-full bg-cream-200 border border-black-50'>
-								<span
-									className='absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full'
-									style={{
-										backgroundColor: previewColor,
-										left: played[e.label]
-											? 'calc(100% - 20px)'
-											: '4px',
-										transition: `left ${config.durationBase}ms ${easingCss(e.bezier)}`,
-									}}
-								/>
-							</div>
-							<p className='text-step--2 text-black-300 font-mono whitespace-nowrap overflow-hidden text-ellipsis'>
-								{easingCss(e.bezier)}
-							</p>
 						</div>
 					))}
 				</div>

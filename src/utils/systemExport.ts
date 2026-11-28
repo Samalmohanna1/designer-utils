@@ -1,12 +1,12 @@
 // The unified "whole system" export and serialization: every tool section's
-// live state merged into one CSS block, one Tailwind @theme, or one DTCG token
-// file — plus the combined URL-hash codec and the localStorage autosave reader
+// live state merged into one CSS block, a Markdown style guide, or the DTCG
+// token files — plus the combined URL-hash codec and the localStorage autosave reader
 // the single-page island uses.
 //
 // Token mode strategy (documented in CLAUDE.md): top-level `light`/`dark`
 // groups hold the theme-dependent layers (color, elevation), top-level
 // `min`/`max` hold the viewport-dependent layers (font-size, space, grid),
-// and the static layers (radius, border, motion) sit at the top level.
+// and the static layers (radius, border) sit at the top level.
 
 import { colorUtils, type ColorValueFormat } from './colorUtils.ts'
 import {
@@ -15,7 +15,6 @@ import {
 	encodeConfig,
 	generateTypeScale,
 	toCss as typeCss,
-	toTailwind as typeTailwind,
 	typeTokensObject,
 	type TypeScaleConfig,
 } from './typeScale.ts'
@@ -29,7 +28,6 @@ import {
 	computeGrid,
 	gutterClampFor,
 	toCss as spaceCss,
-	toTailwind as spaceTailwind,
 	spaceTokensObject,
 	type SpaceConfig,
 	type GridConfig,
@@ -39,7 +37,6 @@ import {
 	decodeFoundations,
 	encodeFoundations,
 	toCss as foundationsCss,
-	toTailwind as foundationsTailwind,
 	foundationsTokensObject,
 	type FoundationsConfig,
 } from './foundations.ts'
@@ -159,10 +156,12 @@ export const readSavedSystem = (): SystemHashParts | null => {
 		const spaceGrid = decodeSpaceGrid(space)
 		if (spaceGrid) parts.spaceGrid = spaceGrid
 	}
+	// Round-tripped for the same reason: saves from when motion was picked
+	// carry three durations, so an untouched one would look edited.
 	const foundations = read(STORAGE_KEYS.foundations)
-	if (foundations && foundations !== defaults.f) {
-		const config = decodeFoundations(foundations)
-		if (config) parts.foundations = config
+	const foundationsConfig = foundations ? decodeFoundations(foundations) : null
+	if (foundationsConfig && encodeFoundations(foundationsConfig) !== defaults.f) {
+		parts.foundations = foundationsConfig
 	}
 	return Object.keys(parts).length > 0 ? parts : null
 }
@@ -196,35 +195,6 @@ export const systemCss = (
 		'',
 		'/* ===== Foundations ===== */',
 		foundationsCss(state.foundations, prefix),
-	].join('\n')
-}
-
-export const systemTailwind = (
-	state: SystemState,
-	colorFormat: ColorValueFormat = 'hex',
-	prefix = ''
-): string => {
-	const data = colorUtils.paletteShadeData(state.palette)
-	const { sizes, pairs, grid, gutter } = spaceParts(state)
-	// Tailwind 4 merges repeated @theme blocks, so the sections stay readable.
-	// The color and elevation overrides are `.dark` blocks, but Tailwind 4's
-	// `dark:` variant follows prefers-color-scheme unless told otherwise — so
-	// the export declares the class variant, keeping both on one switch.
-	return [
-		'/* Dark mode: add the `dark` class to <html> to switch themes. */',
-		'@custom-variant dark (&:where(.dark, .dark *));',
-		'',
-		'/* ===== Color ===== */',
-		colorUtils.paletteTailwind(data, colorFormat, prefix),
-		'',
-		'/* ===== Type ===== */',
-		typeTailwind(generateTypeScale(state.type), prefix),
-		'',
-		'/* ===== Space & Grid ===== */',
-		spaceTailwind(sizes, pairs, grid, gutter, prefix),
-		'',
-		'/* ===== Foundations ===== */',
-		foundationsTailwind(state.foundations, prefix),
 	].join('\n')
 }
 
@@ -274,13 +244,12 @@ const systemTokenTree = (
 
 // --- Figma variable import ---
 // Figma's importer takes only part of DTCG, so the token files are shaped for
-// it rather than emitted verbatim (the CSS/Tailwind exports keep the rem/ms
-// values). Two value rules — dimensions in px, durations in seconds — plus
-// two token types it has no variable for at all. Those are dropped here and carried into Figma as
-// pasteable layers instead (foundations.foundationsToSvg).
+// it rather than emitted verbatim (the CSS export keeps rem). One value rule
+// — dimensions in px — plus one token type it has no variable for at all:
+// shadows are dropped here and carried into Figma as pasteable layers
+// instead (foundations.foundationsToSvg).
 export const FIGMA_UNSUPPORTED = [
 	{ type: 'shadow', label: 'Elevation shadows' },
-	{ type: 'cubicBezier', label: 'Easing curves' },
 ] as const
 
 const UNSUPPORTED_TYPES: readonly string[] = FIGMA_UNSUPPORTED.map(
@@ -310,15 +279,6 @@ const figmaToken = (
 		const { value: v } = value as { value: number }
 		return { ...token, $value: { value: roundTo(v * 16), unit: 'px' } }
 	}
-	if (
-		type === 'duration' &&
-		value &&
-		typeof value === 'object' &&
-		(value as { unit?: string }).unit === 'ms'
-	) {
-		const { value: v } = value as { value: number }
-		return { ...token, $value: { value: roundTo(v / 1000), unit: 's' } }
-	}
 	return token
 }
 
@@ -344,7 +304,7 @@ const figmaReady = (node: Record<string, unknown>): Record<string, unknown> => {
 // land as nested groups inside one mode. The engines emit `light`/`dark` and
 // `min`/`max` groups at the top level; each becomes a mode of the collection
 // below, under the name the page uses. Whatever else is up there (radius,
-// border, duration, or the prefix group wrapping them) has no modes and is
+// border, or the prefix group wrapping them) has no modes and is
 // the Base collection's one mode (`group: null`).
 export const FIGMA_COLLECTIONS = [
 	{
@@ -365,7 +325,7 @@ export const FIGMA_COLLECTIONS = [
 	},
 	{
 		name: 'Base',
-		holds: 'Radii, border widths, and durations',
+		holds: 'Radii and border widths',
 		modes: [{ group: null, name: 'Default' }],
 	},
 ] as const

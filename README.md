@@ -13,8 +13,8 @@ Astro site; all math runs in the browser.
 
 The suite is a **one-stop shop for design-system foundations**, all on **one
 page**: a sticky nav jumps between the sections, one viewport range drives
-every fluid scale, and the Export section turns the live state into one CSS /
-Tailwind 4 / W3C Design Tokens file:
+every fluid scale, and the Export section turns the live state into Figma
+variables, a CSS file, and a Markdown style guide:
 
 - **Color Scales** — everything below.
 - **Type Scales** — set a body size and modular-scale ratio for mobile and
@@ -25,11 +25,11 @@ Tailwind 4 / W3C Design Tokens file:
 - **Foundations** — the rest of the token layers: corner radii, T-shirt-sized
   border widths (grow the ladder as needed), a 5-level elevation ramp where
   light and dark each take their own shadow color, from any shade of your
-  palette, and motion (durations + replayable easings).
+  palette.
 - **Export** — your whole system, live as you edit, as a list of files.
   **For Figma:** variable files for Figma's native importer, one `.json` per
-  mode, in one `.zip`. **For code:** CSS + dark mode, Tailwind 4 `@theme`,
-  and a Markdown style guide, each with Preview / Copy / Download.
+  mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style
+  guide, each with Preview / Copy / Download.
 
 Everything you set lives in the URL hash
 (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so a shared link reopens
@@ -83,32 +83,29 @@ three collections:
 | --- | --- | --- |
 | Color | Light, Dark | every shade of every scale |
 | Responsive | Mobile, Desktop | type sizes, space, the grid |
-| Base | Default | radii, border widths, durations |
+| Base | Default | radii, border widths |
 
 **Download .zip** saves one archive with a folder per collection
 (`Color/Color-Light.json`, …). In
 Figma, create a collection with the folder's name and drag its files in —
 each file becomes a mode — or right-click an existing mode and choose
-*Import mode*. Values are shaped for the importer (px dimensions, durations
-in seconds); the code formats keep rem and ms.
+*Import mode*. Sizes are converted to px for the importer; the CSS keeps
+rem.
 
-Figma has no variable type for **shadows or easing curves**, so those are
-left out of the files. **Copy shadows & easings** puts them on your
-clipboard as named layers instead: paste, select an elevation card, and
-*Create style from selection* gives you a matching effect style.
+Figma has no variable type for **shadows**, so those are left out of the
+files. **Copy shadows** puts them on your clipboard as named layers
+instead: paste, select an elevation card, and *Create style from
+selection* gives you a matching effect style.
 
 **For code** — each file can be previewed, copied, or downloaded under its
 real extension:
 
 -   **CSS** — `:root` variables plus a `prefers-color-scheme: dark` block
     with the ramp mirrored.
--   **Tailwind 4** — `@theme` tokens, plus a `.dark` override and the
-    `@custom-variant dark` line that puts Tailwind's `dark:` on the same class.
 -   **Style guide** — Markdown: a Hex + HSL table per color with WCAG
     text-on-white/black notes and a Dark column.
 
-CSS and Tailwind take the **Color values** setting: **Hex**, **HSL**, or
-**RGB**.
+The CSS takes the **Color values** setting: **Hex**, **HSL**, or **RGB**.
 
 ### 🔗 Share, save & undo
 

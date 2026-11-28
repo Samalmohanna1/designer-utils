@@ -1,7 +1,9 @@
-// The foundations engine: corner radii, border widths, elevation shadows,
-// and motion tokens — the token layers a design system needs beyond
-// color/type/space. Pure functions, no DOM; the one place foundations logic
-// lives (mirrors colorUtils / typeScale / spaceScale).
+// The foundations engine: corner radii, border widths, and elevation
+// shadows — the token layers a design system needs beyond color/type/space.
+// Pure functions, no DOM; the one place foundations logic lives (mirrors
+// colorUtils / typeScale / spaceScale). Motion (durations and easings) was
+// dropped 2026-11-28 as not earning its place yet; links that carry
+// durations still decode.
 
 import { colorUtils } from './colorUtils.ts'
 import { withPrefix } from './typeScale.ts'
@@ -13,9 +15,6 @@ export interface FoundationsConfig {
 	shadowColor: string // hex — tint for every elevation shadow in light mode
 	shadowColorDark: string // hex — the dark-mode tint, picked independently
 	shadowIntensity: number // 0.5–2 multiplier on shadow opacity
-	durationFast: number // ms
-	durationBase: number // ms
-	durationSlow: number // ms
 }
 
 export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
@@ -25,9 +24,6 @@ export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
-	durationFast: 150,
-	durationBase: 250,
-	durationSlow: 400,
 }
 
 // --- Corner radii ---
@@ -159,25 +155,7 @@ const layerCss = (l: ShadowLayer): string => {
 export const elevationCss = (token: ElevationToken): string =>
 	token.layers.map(layerCss).join(', ')
 
-// --- Motion ---
-export const EASINGS: { label: string; bezier: [number, number, number, number] }[] = [
-	{ label: 'standard', bezier: [0.4, 0, 0.2, 1] },
-	{ label: 'decelerate', bezier: [0, 0, 0.2, 1] },
-	{ label: 'accelerate', bezier: [0.4, 0, 1, 1] },
-]
-
-export const easingCss = (bezier: [number, number, number, number]): string =>
-	`cubic-bezier(${bezier.join(', ')})`
-
-export const durations = (
-	config: FoundationsConfig
-): { label: string; ms: number }[] => [
-	{ label: 'fast', ms: config.durationFast },
-	{ label: 'base', ms: config.durationBase },
-	{ label: 'slow', ms: config.durationSlow },
-]
-
-// --- Exports (CSS / Tailwind 4 / Design Tokens) ---
+// --- Exports (CSS / Design Tokens) ---
 
 export const toCss = (config: FoundationsConfig, prefix = ''): string => {
 	const p = withPrefix(prefix)
@@ -196,14 +174,6 @@ export const toCss = (config: FoundationsConfig, prefix = ''): string => {
 		...generateElevation(config, 'light').map(
 			(e) => `  --${p}${e.label}: ${elevationCss(e)};`
 		),
-		'',
-		'  /* Motion */',
-		...durations(config).map(
-			(d) => `  --${p}duration-${d.label}: ${d.ms}ms;`
-		),
-		...EASINGS.map(
-			(e) => `  --${p}ease-${e.label}: ${easingCss(e.bezier)};`
-		),
 	]
 	const dark = generateElevation(config, 'dark')
 		.map((e) => `    --${p}${e.label}: ${elevationCss(e)};`)
@@ -219,42 +189,10 @@ export const toCss = (config: FoundationsConfig, prefix = ''): string => {
 	].join('\n')
 }
 
-export const toTailwind = (config: FoundationsConfig, prefix = ''): string => {
-	const p = withPrefix(prefix)
-	const lines = [
-		'  /* rounded-* utilities */',
-		...generateRadii(config).map(
-			(r) => `  --radius-${p}${r.label}: ${r.px}px;`
-		),
-		'',
-		'  /* border widths (use as var(--border-width-…)) */',
-		...generateBorders(config).map(
-			(b) => `  --border-width-${p}${b.label}: ${b.px}px;`
-		),
-		'',
-		'  /* shadow-elevation-* utilities */',
-		...generateElevation(config, 'light').map(
-			(e) => `  --shadow-${p}${e.label}: ${elevationCss(e)};`
-		),
-		'',
-		'  /* motion (ease-* utilities; durations as vars) */',
-		...durations(config).map(
-			(d) => `  --duration-${p}${d.label}: ${d.ms}ms;`
-		),
-		...EASINGS.map(
-			(e) => `  --ease-${p}${e.label}: ${easingCss(e.bezier)};`
-		),
-	]
-	const dark = generateElevation(config, 'dark')
-		.map((e) => `  --shadow-${p}${e.label}: ${elevationCss(e)};`)
-		.join('\n')
-	return `@theme {\n${lines.join('\n')}\n}\n\n.dark {\n${dark}\n}`
-}
-
 // DTCG 2025.10 token objects. Radii/borders are px dimensions; elevation is
 // the `shadow` composite type (color object + dimension objects per layer)
 // under top-level light/dark mode groups (Figma modes, matching the color
-// tool); motion is duration/cubicBezier.
+// tool).
 const pxDimension = (px: number) => ({
 	$type: 'dimension' as const,
 	$value: { value: px, unit: 'px' as const },
@@ -290,22 +228,7 @@ export const foundationsTokensObject = (
 		return group
 	}
 
-	const motion: Record<string, unknown> = {
-		duration: Object.fromEntries(
-			durations(config).map((d) => [
-				d.label,
-				{ $type: 'duration', $value: { value: d.ms, unit: 'ms' } },
-			])
-		),
-		easing: Object.fromEntries(
-			EASINGS.map((e) => [
-				e.label,
-				{ $type: 'cubicBezier', $value: e.bezier },
-			])
-		),
-	}
-
-	const staticGroups: Record<string, unknown> = { radius, border, motion }
+	const staticGroups: Record<string, unknown> = { radius, border }
 	const wrap = (g: Record<string, unknown>) =>
 		prefix ? { [prefix]: g } : g
 	return {
@@ -319,12 +242,11 @@ export const toTokens = (config: FoundationsConfig, prefix = ''): string =>
 	JSON.stringify(foundationsTokensObject(config, prefix), null, 2)
 
 // --- Figma paste (SVG) ---
-// Figma has no variable type for shadows or easing curves, so they can't ride
-// along in the token files. This draws them as real layers instead: each
-// elevation card carries its shadows as stacked <feDropShadow> primitives,
-// which Figma imports as drop-shadow effects — select a card, "Create style
-// from selection", and the effect style is named to match the token. The
-// easing curves are documentation: the plotted path plus its cubic-bezier().
+// Figma has no variable type for shadows, so they can't ride along in the
+// token files. This draws them as real layers instead: each elevation card
+// carries its shadows as stacked <feDropShadow> primitives, which Figma
+// imports as drop-shadow effects — select a card, "Create style from
+// selection", and the effect style is named to match the token.
 
 const CARD = 96
 const CARD_GAP = 28
@@ -395,33 +317,7 @@ const elevationRowSvg = (
 	}
 }
 
-// A cubic-bezier plotted in a unit box: the curve itself, plus the CSS value
-// so the number is right there when the designer wires up a prototype.
-const easingCardSvg = (
-	easing: { label: string; bezier: [number, number, number, number] },
-	x: number,
-	y: number
-): string => {
-	const S = CARD
-	const [x1, y1, x2, y2] = easing.bezier
-	const esc = colorUtils.escapeXml
-	// SVG y grows downward, so the curve is drawn from the bottom-left corner.
-	const path =
-		`M 0 ${S} C ${x1 * S} ${S - y1 * S} ${x2 * S} ${S - y2 * S} ${S} 0`
-	return (
-		`<g id="ease-${esc(easing.label)}" transform="translate(${x},${y})">` +
-		`<title>ease-${esc(easing.label)}: ${esc(easingCss(easing.bezier))}</title>` +
-		`<rect x="0" y="0" width="${S}" height="${S}" rx="6" fill="#FFFFFF" stroke="#D8D5CE"/>` +
-		`<path d="${path}" fill="none" stroke="#2F6FB0" stroke-width="2"/>` +
-		`<text x="0" y="${S + 18}" font-family="sans-serif" font-size="13" ` +
-		`font-weight="700" fill="#1A1A1A">ease-${esc(easing.label)}</text>` +
-		`<text x="0" y="${S + 34}" font-family="monospace" font-size="11" ` +
-		`fill="#555555">${esc(easingCss(easing.bezier))}</text>` +
-		`</g>`
-	)
-}
-
-// The whole non-variable half of the foundations as one pasteable SVG.
+// Both modes' elevation cards as one pasteable SVG.
 export const foundationsToSvg = (config: FoundationsConfig): string => {
 	const radius = Math.min(
 		CARD / 2,
@@ -429,34 +325,22 @@ export const foundationsToSvg = (config: FoundationsConfig): string => {
 	)
 	const light = elevationRowSvg(config, 'light', 0, radius)
 	const dark = elevationRowSvg(config, 'dark', light.height, radius)
-	const easingTop = light.height + dark.height
-	const easingH = ROW_LABEL_H + CARD + 44 + SVG_PAD
-	const easings = EASINGS.map((e, i) =>
-		easingCardSvg(e, SVG_PAD + i * (CARD + CARD_GAP), easingTop + ROW_LABEL_H)
-	).join('')
-	const easingHeading =
-		`<text x="${SVG_PAD}" y="${easingTop + 22}" font-family="sans-serif" ` +
-		`font-size="15" font-weight="700" fill="#1A1A1A">Easing curves</text>`
-	const width = Math.max(light.width, dark.width)
-	const height = easingTop + easingH
-	const easingBg = `<rect x="0" y="${easingTop}" width="${width}" height="${easingH}" fill="#FBFAF7"/>`
 	return colorUtils.wrapSvg(
-		`<defs>${light.defs}${dark.defs}</defs>` +
-			light.body +
-			dark.body +
-			`<g id="easings">${easingBg}${easingHeading}${easings}</g>`,
-		width,
-		height
+		`<defs>${light.defs}${dark.defs}</defs>` + light.body + dark.body,
+		Math.max(light.width, dark.width),
+		light.height + dark.height
 	)
 }
 
 // --- Shareable config serialization ---
-// Pipe-separated: seven numbers, the light shadow hex, then the dark one (no
-// '#'). Two older formats still decode, both predating a separate dark tint,
-// so dark falls back to the light hex and renders exactly as those links did:
-// 8 parts (one hex), and 10 parts that carried three font stacks (ignored —
-// fonts are no longer part of the system) and no borderSteps. Malformed input decodes to null so
-// the caller falls back.
+// Pipe-separated: four numbers (radius base, border base, border steps,
+// shadow intensity), the light shadow hex, then the dark one (no '#').
+// Every older format still decodes, ignoring what the system no longer has:
+//   9 parts — the three motion durations sat between the numbers and hexes;
+//   8 parts — the same, before a separate dark tint (dark falls back to the
+//             light hex, so those links render as they always did);
+//   10 parts — no borderSteps, then three font stacks after the hex.
+// Malformed input decodes to null so the caller falls back.
 
 export const encodeFoundations = (config: FoundationsConfig): string =>
 	[
@@ -464,33 +348,46 @@ export const encodeFoundations = (config: FoundationsConfig): string =>
 		config.borderBase,
 		config.borderSteps,
 		config.shadowIntensity,
-		config.durationFast,
-		config.durationBase,
-		config.durationSlow,
 		config.shadowColor.replace('#', ''),
 		config.shadowColorDark.replace('#', ''),
 	].join('|')
+
+const HEX = /^[0-9a-fA-F]{6}$/
+
+// Each format's numbers (validated, though only the first four are kept),
+// light hex, and dark hex.
+const splitFormats = (
+	parts: string[]
+): { numeric: string[]; hex: string; darkHex: string } | null => {
+	switch (parts.length) {
+		case 6:
+			return { numeric: parts.slice(0, 4), hex: parts[4], darkHex: parts[5] }
+		case 9:
+			return { numeric: parts.slice(0, 7), hex: parts[7], darkHex: parts[8] }
+		case 8:
+			return { numeric: parts.slice(0, 7), hex: parts[7], darkHex: parts[7] }
+		case 10:
+			// [radius, border, intensity, fast, base, slow, hex, …stacks]
+			return {
+				numeric: [parts[0], parts[1], '3', ...parts.slice(2, 6)],
+				hex: parts[6],
+				darkHex: parts[6],
+			}
+		default:
+			return null
+	}
+}
 
 export const decodeFoundations = (
 	encoded: string
 ): FoundationsConfig | null => {
 	if (!encoded) return null
-	const parts = encoded.split('|')
-	// Current: 9 parts. Previous: 8 (no dark hex). Legacy: 10 parts, where
-	// index 2 was shadowIntensity, 6 the hex, and 7-9 the font stacks.
-	const isLegacy = parts.length === 10
-	if (parts.length !== 9 && parts.length !== 8 && !isLegacy) return null
-	const numeric = isLegacy
-		? [parts[0], parts[1], '3', ...parts.slice(2, 6)]
-		: parts.slice(0, 7)
-	const hex = isLegacy ? parts[6] : parts[7]
-	const darkHex = parts.length === 9 ? parts[8] : hex
-	const nums = numeric.map((n) => parseFloat(n))
+	const format = splitFormats(encoded.split('|'))
+	if (!format) return null
+	const nums = format.numeric.map((n) => parseFloat(n))
 	if (nums.some((n) => !Number.isFinite(n) || n < 0)) return null
-	if (!/^[0-9a-fA-F]{6}$/.test(hex)) return null
-	if (!/^[0-9a-fA-F]{6}$/.test(darkHex)) return null
-	const [radiusBase, borderBase, borderSteps, shadowIntensity, fast, base, slow] =
-		nums
+	if (!HEX.test(format.hex) || !HEX.test(format.darkHex)) return null
+	const [radiusBase, borderBase, borderSteps, shadowIntensity] = nums
 	return {
 		radiusBase,
 		borderBase,
@@ -499,10 +396,7 @@ export const decodeFoundations = (
 			Math.max(1, Math.round(borderSteps))
 		),
 		shadowIntensity: Math.min(2, Math.max(0.5, shadowIntensity)),
-		durationFast: fast,
-		durationBase: base,
-		durationSlow: slow,
-		shadowColor: `#${hex.toUpperCase()}`,
-		shadowColorDark: `#${darkHex.toUpperCase()}`,
+		shadowColor: `#${format.hex.toUpperCase()}`,
+		shadowColorDark: `#${format.darkHex.toUpperCase()}`,
 	}
 }

@@ -141,14 +141,6 @@ export const toCss = (steps: TypeStep[], prefix = ''): string => {
 	return `:root {\n${lines.join('\n')}\n}`
 }
 
-// Tailwind 4 @theme block. --text-step-N makes each step a `text-step-N`
-// utility (the convention this repo's own global.css uses).
-export const toTailwind = (steps: TypeStep[], prefix = ''): string => {
-	const p = withPrefix(prefix)
-	const lines = steps.map((s) => `  --text-${p}step-${s.step}: ${s.clamp};`)
-	return `@theme {\n${lines.join('\n')}\n}`
-}
-
 // W3C Design Tokens (DTCG 2025.10). A dimension token holds a single number +
 // unit, so a fluid clamp() has no representation — and Figma variables have no
 // viewport concept either. The scale therefore flattens to its two anchors as
