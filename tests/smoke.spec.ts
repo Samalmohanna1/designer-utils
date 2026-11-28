@@ -156,7 +156,10 @@ test('foundations previews every layer and offers every palette shade for shadow
 	// Scoped to the section — the export code block repeats these strings.
 	const foundations = page.locator('#foundations')
 	await expect(foundations.getByText('9999px')).toBeVisible()
-	await expect(foundations.getByLabel('How many sizes')).toHaveValue('3')
+	// Three border widths by default, each its own editable row.
+	await expect(
+		foundations.getByRole('textbox', { name: /^Width \d+ name$/ })
+	).toHaveCount(3)
 	// Each mode is named twice: over its picker, and over its canvas panel.
 	for (const mode of ['Light', 'Dark']) {
 		await expect(
@@ -191,6 +194,80 @@ test('foundations previews every layer and offers every palette shade for shadow
 	].map((m) => m[1])
 	expect(tints).toHaveLength(2)
 	expect(tints[0]).not.toBe(tints[1])
+})
+
+test('space sizes rename, resize, grow, and shrink in place', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const space = page.locator('#space')
+	const preset = space.getByLabel('Space sizes Preset')
+	await expect(preset).toHaveValue('T-shirt (3xs–3xl)')
+
+	// The unit's own name heads the multiplier column and its field hint.
+	await space.getByRole('textbox', { name: 'Size 4 name' }).fill('base')
+	await expect(space.getByRole('columnheader', { name: '× base' })).toBeVisible()
+	await expect(page.locator('#space-min-base-hint')).toContainText('The base size')
+	await space.getByRole('spinbutton', { name: 'Size 9 multiplier' }).fill('8')
+	await space.getByRole('button', { name: 'Add larger size' }).click()
+	// ×2, the step between the last two, under the next T-shirt name.
+	await expect(space.getByRole('textbox', { name: 'Size 10 name' })).toHaveValue('4xl')
+	await space.getByRole('button', { name: 'Remove 3xs' }).click()
+	await expect(preset).toHaveValue('')
+
+	const code = await previewCode(page, 'CSS')
+	await expect(code).toContainText('--space-base: clamp(1rem,')
+	await expect(code).toContainText('--space-3xl: clamp(8rem,')
+	await expect(code).toContainText('--space-4xl: clamp(16rem,')
+	await expect(code).not.toContainText('--space-3xs:')
+	await expect(page).toHaveURL(/space-sizes=2xs:0\.5,/)
+
+	// A preset swaps the whole ladder.
+	await preset.selectOption('Numbered (1–24)')
+	await expect(space.getByRole('textbox', { name: 'Size 1 name' })).toHaveValue('1')
+	await expect(code).toContainText('--space-4: clamp(1rem,')
+})
+
+test('a size name already in use is refused, and the field says why', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const name = page.locator('#space').getByRole('textbox', { name: 'Size 4 name' })
+	await name.fill('m')
+	await expect(name).toHaveAttribute('aria-invalid', 'true')
+	await expect(page.getByText('m is already used')).toBeVisible()
+	// Nothing changed underneath, and leaving the field puts its name back.
+	await expect(page).toHaveURL(/\/$/)
+	await name.press('Tab')
+	await expect(name).toHaveValue('s')
+	await expect(page.getByText('m is already used')).toHaveCount(0)
+})
+
+test('radii and border widths are ladders too', async ({ page }) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const foundations = page.locator('#foundations')
+	await foundations.getByRole('button', { name: 'Add smaller radius' }).click()
+	await foundations.getByRole('button', { name: 'Add larger radius' }).click()
+	// none and full stay fixed at the ends, and their names stay theirs.
+	const first = foundations.getByRole('textbox', { name: 'Radius 1 name' })
+	await expect(first).toHaveValue('xs')
+	await first.fill('full')
+	await expect(page.getByText('full is always included')).toBeVisible()
+	await first.press('Tab')
+	await foundations.getByRole('button', { name: 'Add larger width' }).click()
+	await expect(
+		foundations.getByRole('textbox', { name: /^Width \d+ name$/ })
+	).toHaveCount(4)
+
+	const code = await previewCode(page, 'CSS')
+	await expect(code).toContainText('--radius-none: 0px;')
+	await expect(code).toContainText('--radius-xs: 2px;')
+	await expect(code).toContainText('--radius-2xl: 64px;')
+	await expect(code).toContainText('--radius-full: 9999px;')
+	await expect(code).toContainText('--border-xl: 8px;')
 })
 
 test('the shadow color shows its current value and takes a typed hex', async ({

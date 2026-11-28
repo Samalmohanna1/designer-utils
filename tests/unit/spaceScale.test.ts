@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
 	DEFAULT_GRID,
 	DEFAULT_SPACE,
+	SPACE_PRESETS,
 	computeGrid,
 	decodeSpaceGrid,
 	generateSpacePairs,
@@ -23,6 +24,41 @@ test('the default @min base lands on a clean 4/8pt ramp', () => {
 	assert.deepEqual(
 		sizes.map((s) => s.multiplier),
 		[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6]
+	)
+})
+
+test('the sizes are the ladder, in its order and under its names', () => {
+	const sizes = generateSpaceSizes({
+		...DEFAULT_SPACE,
+		sizes: [
+			{ name: 'tight', multiplier: 0.5 },
+			{ name: 'loose', multiplier: 2 },
+		],
+	})
+	assert.deepEqual(
+		sizes.map((s) => [s.label, s.minSize, s.maxSize]),
+		[
+			['tight', 8, 10],
+			['loose', 32, 40],
+		]
+	)
+	const pairs = generateSpacePairs({
+		...DEFAULT_SPACE,
+		sizes: [
+			{ name: 'tight', multiplier: 0.5 },
+			{ name: 'loose', multiplier: 2 },
+		],
+	})
+	assert.deepEqual(
+		pairs.map((p) => p.label),
+		['tight-loose']
+	)
+})
+
+test('the numbered preset is the T-shirt multipliers under other names', () => {
+	assert.deepEqual(
+		SPACE_PRESETS[0].stops.map((s) => s.multiplier),
+		SPACE_PRESETS[1].stops.map((s) => s.multiplier)
 	)
 })
 

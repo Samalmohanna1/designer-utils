@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-	BORDER_LADDER,
+	BORDER_PRESETS,
 	DEFAULT_FOUNDATIONS,
+	bordersFromCount,
 	decodeFoundations,
 	foundationsToSvg,
 	generateBorders,
@@ -16,15 +17,50 @@ test('radii scale off the base, with full as the pill case', () => {
 	assert.deepEqual(px, { none: 0, sm: 4, md: 8, lg: 16, xl: 32, full: 9999 })
 })
 
-test('borderSteps controls how many ladder sizes ship', () => {
-	assert.equal(generateBorders({ ...DEFAULT_FOUNDATIONS, borderSteps: 3 }).length, 3)
-	assert.equal(generateBorders({ ...DEFAULT_FOUNDATIONS, borderSteps: 7 }).length, 7)
-	// Out-of-range values clamp rather than producing an empty or over-long ladder.
-	assert.equal(generateBorders({ ...DEFAULT_FOUNDATIONS, borderSteps: 0 }).length, 1)
-	assert.equal(
-		generateBorders({ ...DEFAULT_FOUNDATIONS, borderSteps: 99 }).length,
-		BORDER_LADDER.length
+test('a custom radius ladder sits between the fixed none and full', () => {
+	const radii = generateRadii({
+		...DEFAULT_FOUNDATIONS,
+		radiusBase: 4,
+		radii: [
+			{ name: 'tight', multiplier: 1 },
+			{ name: 'soft', multiplier: 3 },
+		],
+	})
+	assert.deepEqual(
+		radii.map((r) => [r.label, r.px]),
+		[
+			['none', 0],
+			['tight', 4],
+			['soft', 12],
+			['full', 9999],
+		]
 	)
+})
+
+test('border widths are their ladder, each a multiple of the base', () => {
+	const borders = generateBorders({
+		...DEFAULT_FOUNDATIONS,
+		borderBase: 1.5,
+		borders: [
+			{ name: 'hairline', multiplier: 0.5 },
+			{ name: 'strong', multiplier: 2 },
+		],
+	})
+	assert.deepEqual(
+		borders.map((b) => [b.label, b.px]),
+		[
+			['hairline', 0.75],
+			['strong', 3],
+		]
+	)
+})
+
+test('an old border count becomes the first sizes of the seven', () => {
+	assert.deepEqual(bordersFromCount(3), BORDER_PRESETS[0].stops)
+	assert.deepEqual(bordersFromCount(7), BORDER_PRESETS[1].stops)
+	// Out of range clamps rather than shipping none or more than there are.
+	assert.equal(bordersFromCount(0).length, 1)
+	assert.equal(bordersFromCount(99).length, 7)
 })
 
 test('each elevation level is a key plus an ambient shadow', () => {
@@ -81,8 +117,9 @@ test('a 9-part segment from when motion was picked still decodes', () => {
 	const decoded = decodeFoundations('12|2|4|1.5|150|250|400|1E4D8C|A51D1D')
 	assert.deepEqual(decoded, {
 		radiusBase: 12,
+		radii: DEFAULT_FOUNDATIONS.radii,
 		borderBase: 2,
-		borderSteps: 4,
+		borders: bordersFromCount(4),
 		shadowIntensity: 1.5,
 		shadowColor: '#1E4D8C',
 		shadowColorDark: '#A51D1D',
@@ -103,7 +140,7 @@ test('the legacy 10-part segment with font stacks still decodes', () => {
 	assert.ok(decoded)
 	assert.equal(decoded.shadowColor, '#A51D1D')
 	assert.equal(decoded.shadowColorDark, '#A51D1D')
-	assert.equal(decoded.borderSteps, 3, 'borderSteps defaults')
+	assert.deepEqual(decoded.borders, DEFAULT_FOUNDATIONS.borders, 'three border sizes')
 })
 
 test('malformed foundations segments decode to null', () => {

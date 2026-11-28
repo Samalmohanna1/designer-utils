@@ -60,7 +60,7 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
 **Status:** phases 0 (#60), 1 (#62, #63), and 2 (#64, #65) shipped;
-phase 3 started on `feature/versioned-encodings` ·
+phase 3: versioned links (#66), ladders on `feature/ladder-editor` ·
 **Type:** `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -211,9 +211,14 @@ look is over the top, and the bottom bar could do more.
 
 #### Phase 3 — customizable ladders (`feature`)
 
-- [ ] One shared ladder editor (name + multiplier/value rows; add, remove,
+- [x] One shared ladder editor (name + multiplier/value rows; add, remove,
       rename; presets) used by space sizes, radii (more stops), and
       borders. Each ladder is a new format-2 field (absent → the preset).
+      (`LadderEditor`, as the canvas table itself; `utils/ladder`.
+      Fields `space-sizes`, `radii`, `borders`; the "How many sizes" count
+      is gone, and `border-sizes` reads only. Radii keep fixed `none` and
+      `full` ends. Stops are added at the ends, keeping the ladder's step
+      and naming; there's no insert in the middle yet.)
 - [ ] Space pairs: auto one-up pairs as a toggle, plus custom pairs
       (from → to).
 - [ ] Fluid on/off for type and space — off shows one value, and that layer

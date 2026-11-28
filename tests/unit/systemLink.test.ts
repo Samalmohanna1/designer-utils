@@ -28,7 +28,16 @@ const edited = (): SharedSystem => {
 			stepsUp: 6,
 			stepsDown: 3,
 		},
-		space: { ...screens, minBase: 18, maxBase: 24 },
+		space: {
+			...screens,
+			minBase: 18,
+			maxBase: 24,
+			sizes: [
+				{ name: 'tight', multiplier: 0.5 },
+				{ name: 'base', multiplier: 1 },
+				{ name: 'loose', multiplier: 2.5 },
+			],
+		},
 		grid: {
 			...screens,
 			containerMax: 1100,
@@ -40,8 +49,15 @@ const edited = (): SharedSystem => {
 		foundations: {
 			...d.foundations,
 			radiusBase: 6,
+			radii: [
+				{ name: 'sm', multiplier: 0.5 },
+				{ name: 'card', multiplier: 2 },
+			],
 			borderBase: 2,
-			borderSteps: 5,
+			borders: [
+				{ name: 'hairline', multiplier: 0.5 },
+				{ name: 'thick', multiplier: 3 },
+			],
 			shadowIntensity: 1.4,
 			shadowColor: '#1E4D8C',
 			shadowColorDark: '#0A0A0A',
@@ -111,13 +127,61 @@ test('a malformed field keeps its default and the rest still load', () => {
 
 test('a field out of range is cleaned up by its engine', () => {
 	const decoded = decodeSystem(
-		'v=2&columns=0&shadow-intensity=9&border-sizes=99&ratio=0.5,1.25'
+		'v=2&columns=0&shadow-intensity=9&ratio=0.5,1.25'
 	)
 	assert.ok(decoded)
 	assert.equal(decoded.grid.columns, 1)
 	assert.equal(decoded.foundations.shadowIntensity, 2)
-	assert.equal(decoded.foundations.borderSteps, 7)
 	assert.equal(decoded.type.minRatio, 1)
+})
+
+test('the ladders travel as name:multiplier lists', () => {
+	const s = defaultSharedSystem()
+	const encoded = encodeSystem({
+		...s,
+		space: {
+			...s.space,
+			sizes: [
+				{ name: 's', multiplier: 1 },
+				{ name: 'm', multiplier: 1.5 },
+			],
+		},
+	})
+	assert.equal(encoded, 'v=2&space-sizes=s:1,m:1.5')
+	assert.deepEqual(decodeSystem(encoded)?.space.sizes, [
+		{ name: 's', multiplier: 1 },
+		{ name: 'm', multiplier: 1.5 },
+	])
+})
+
+test('a ladder with a bad stop keeps its default, whole', () => {
+	const d = defaultSharedSystem()
+	for (const raw of [
+		's:1,s:2', // a name twice
+		's:1,m:', // no multiplier
+		's:-1', // negative
+		'none:0,sm:1', // none is always there already
+	]) {
+		const decoded = decodeSystem(`v=2&radii=${raw}&radius=6`)
+		assert.ok(decoded, raw)
+		assert.deepEqual(decoded.foundations.radii, d.foundations.radii, raw)
+	}
+})
+
+test('an early format-2 border count still reads, and a ladder wins over it', () => {
+	const counted = decodeSystem('v=2&border-sizes=5')
+	assert.ok(counted)
+	assert.deepEqual(
+		counted.foundations.borders.map((b) => b.name),
+		['s', 'm', 'l', 'xl', '2xl']
+	)
+	// And it is never written back: the ladder is.
+	assert.equal(encodeSystem(counted), 'v=2&borders=s:1,m:2,l:4,xl:6,2xl:8')
+	const both = decodeSystem('v=2&borders=s:1,m:3&border-sizes=5')
+	assert.deepEqual(
+		both?.foundations.borders.map((b) => b.name),
+		['s', 'm']
+	)
 })
 
 test('percent-encoded commas and colons still read', () => {

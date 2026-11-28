@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
 import HexInput from './HexInput'
+import LadderEditor from './LadderEditor'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
 import { buttonClass } from './buttonStyles'
 import { colorUtils } from '../utils/colorUtils'
 import {
-	BORDER_LADDER,
+	BORDER_PRESETS,
+	RADIUS_ENDS,
+	RADIUS_PRESETS,
 	elevationCss,
 	generateBorders,
 	generateElevation,
@@ -18,6 +21,9 @@ import {
 
 // Each sub-section after the first sits a rule's worth of space below.
 const PART_CLASS = 'mt-l'
+
+const CELL = 'py-3xs pr-2xs align-middle'
+const READOUT = 'text-step--2 text-black-400 font-mono tabular-nums'
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
@@ -126,36 +132,41 @@ const FoundationsSection: React.FC<{
 						</div>
 						<SubHeading>Corner radii</SubHeading>
 						<Field
-						id='radius-base'
-						label='Base radius (md)'
-						unit='px'
-						min={0}
-						value={config.radiusBase}
-						hint='sm is ½×, lg 2×, xl 4×; full makes a pill.'
-						onChange={(v) => set('radiusBase', v)}
-					/>
+							id='radius-base'
+							label='Base radius'
+							unit='px'
+							min={0}
+							value={config.radiusBase}
+							hint='Every radius is a multiple of it.'
+							onChange={(v) => set('radiusBase', v)}
+						/>
 					</>
 				}
 			>
-				<div className='flex flex-wrap gap-s items-end'>
-					{radii.map((r) => (
-						<div key={r.label} className='space-y-3xs text-center'>
-							<span
-								className='block w-20 h-20 border border-black-100'
-								style={{
-									borderRadius: `${r.px}px`,
-									backgroundColor: previewColor,
-								}}
-							/>
-							<span className='block text-step--2 font-roboto-condensed font-bold uppercase'>
-								{r.label}
-							</span>
-							<span className='block text-step--2 text-black-400 font-mono tabular-nums'>
-								{r.label === 'full' ? '9999px' : `${r.px}px`}
-							</span>
-						</div>
-					))}
-				</div>
+				<LadderEditor
+					id='radii'
+					label='Corner radii'
+					noun='radius'
+					stops={config.radii}
+					onChange={(next) => set('radii', next)}
+					presets={RADIUS_PRESETS}
+					reserved={RADIUS_ENDS}
+					multiplierHeader='× base'
+					valueHeaders={['Radius']}
+					renderValues={(_, i) => (
+						<RadiusCell px={radii[i + 1].px} color={previewColor} />
+					)}
+					fixedStart={{
+						name: 'none',
+						note: '0',
+						cells: <RadiusCell px={0} color={previewColor} />,
+					}}
+					fixedEnd={{
+						name: 'full',
+						note: 'pill',
+						cells: <RadiusCell px={9999} color={previewColor} />,
+					}}
+				/>
 			</SplitLayout>
 
 			<div className={PART_CLASS}>
@@ -166,57 +177,43 @@ const FoundationsSection: React.FC<{
 							<SubHeading>Border widths</SubHeading>
 							<Field
 								id='border-base'
-								label='Base width (s)'
+								label='Base width'
 								unit='px'
 								min={0.5}
 								step={0.5}
 								value={config.borderBase}
-								hint='m is 2×, l 4×, xl 6×, and so on.'
+								hint='Every width is a multiple of it.'
 								onChange={(v) => set('borderBase', v)}
 							/>
-							<div className='w-32'>
-								<Field
-									id='border-steps'
-									label='How many sizes'
-									min={1}
-									max={BORDER_LADDER.length}
-									step={1}
-									value={config.borderSteps}
-									onChange={(v) =>
-										set(
-											'borderSteps',
-											Math.min(
-												BORDER_LADDER.length,
-												Math.max(1, Math.round(v))
-											)
-										)
-									}
-								/>
-							</div>
 						</>
 					}
 				>
-					<ul className='space-y-s'>
-						{borders.map((b) => (
-							<li key={b.label} className='space-y-3xs'>
-								<div className='flex items-baseline justify-between text-step--2'>
-									<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
-										{b.label}
+					<LadderEditor
+						id='borders'
+						label='Border widths'
+						noun='width'
+						stops={config.borders}
+						onChange={(next) => set('borders', next)}
+						presets={BORDER_PRESETS}
+						multiplierHeader='× base'
+						valueHeaders={['Width']}
+						renderValues={(_, i) => (
+							<td className={CELL}>
+								<div className='flex items-center gap-s'>
+									<span className={`${READOUT} w-12 shrink-0`}>
+										{borders[i].px}px
 									</span>
-									<span className='text-black-400 font-mono tabular-nums'>
-										{b.px}px
-									</span>
+									<span
+										className='grow border-black-500'
+										style={{
+											borderTopWidth: `${borders[i].px}px`,
+											borderTopStyle: 'solid',
+										}}
+									/>
 								</div>
-								<div
-									className='w-full border-black-500'
-									style={{
-										borderTopWidth: `${b.px}px`,
-										borderTopStyle: 'solid',
-									}}
-								/>
-							</li>
-						))}
-					</ul>
+							</td>
+						)}
+					/>
 				</SplitLayout>
 			</div>
 
@@ -365,5 +362,19 @@ const FoundationsSection: React.FC<{
 		</>
 	)
 }
+
+// A radius cell: the shape, at a button-like proportion so the large radii
+// read as the pill they become, and its value.
+const RadiusCell: React.FC<{ px: number; color: string }> = ({ px, color }) => (
+	<td className={CELL}>
+		<div className='flex flex-wrap items-center gap-x-s gap-y-3xs'>
+			<span
+				className='block w-20 h-10 shrink-0 border border-black-100'
+				style={{ borderRadius: `${px}px`, backgroundColor: color }}
+			/>
+			<span className={READOUT}>{px}px</span>
+		</div>
+	</td>
+)
 
 export default FoundationsSection

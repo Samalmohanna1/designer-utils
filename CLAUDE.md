@@ -20,12 +20,13 @@ every section's state (see **Single-page architecture**):
 - **Type Scales** (`#type`) — a fluid type-scale calculator: body size and
   modular-scale ratio at each shared viewport anchor, preview every step.
   (Font picking was removed — see the **Type Scale** entry.)
-- **Space & Grid** (`#space`) — a fluid spacing scale (T-shirt sizes 3xs–3xl on
-  an 8pt grid by default, plus one-up pairs) and a matching column grid. See
-  the **Space & Grid** entry.
-- **Foundations** (`#foundations`) — the remaining token layers: corner radii,
-  T-shirt-sized border widths, elevation shadows (tint pickable from ANY shade
-  of the live palette). See the **Foundations** entry.
+- **Space & Grid** (`#space`) — a fluid spacing scale (an editable ladder of
+  sizes, T-shirt 3xs–3xl on an 8pt grid by default, plus one-up pairs) and a
+  matching column grid. See the **Space & Grid** entry.
+- **Foundations** (`#foundations`) — the remaining token layers: corner radii
+  and border widths (each an editable ladder), elevation shadows (tint
+  pickable from ANY shade of the live palette). See the **Foundations**
+  entry.
 - **Export** (`#export`) — THE export surface for the whole suite: every
   section's LIVE state as Figma variable files, one CSS file, and a
   Markdown style guide. See the **Unified system export** entry.
@@ -127,6 +128,7 @@ src/
     SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). The same static dark strip as the bottom bar; each item shows its step number (utils/sections).
     SectionHeading.tsx    A section's h2: its step number (aria-hidden) + its title, both from utils/sections, + an optional right-hand `actions` slot.
     SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
+    LadderEditor.tsx      A scale's named sizes as an editable table on its canvas: name + multiplier per row (with what it comes to, from the caller), remove, add smaller / larger at the ends, a preset menu, and optional fixed rows (a radius's none and full). Used by space sizes, radii, and border widths.
     SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
     buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height.
     SiteFooter.astro      Shared footer (the author credit link).
@@ -153,7 +155,8 @@ src/
   utils/
     colorUtils.ts         All color math + shared types, the SVG-export builders, and the color export formats (paletteShadeData/paletteCss/paletteMarkdown/paletteTokens). The one place color logic lives.
     typeScale.ts          Fluid type-scale math: step sizes + clamp() builder + named ratios + CSS/Tokens emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
-    spaceScale.ts         Fluid space + grid math: T-shirt sizes + one-up pairs + column/grid calc + CSS/Tokens emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
+    spaceScale.ts         Fluid space + grid math: the size ladder (SPACE_PRESETS) + one-up pairs + column/grid calc + CSS/Tokens emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
+    ladder.ts             Ladders: named stops, each a multiple of a base. The link codec (name:multiplier), name rules (nameProblem), presets matching, and adding a stop at either end (next T-shirt or numbered name, the ladder's own step).
     foundations.ts        Radii/borders/elevation math + CSS/Tokens emitters + the shadows SVG for Figma. The one place foundations logic lives.
     systemExport.ts       The whole-system merge (CSS/Markdown/DTCG): SystemState, systemCss / systemMarkdown / systemTokenFiles, and the Figma shaping.
     systemLink.ts         The share link and autosave: format 2's named fields (encodeSystem / decodeSystem), the reader for links and saves from before it, readSavedSystem for the restore banner, and the STORAGE_KEY.
@@ -168,7 +171,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -374,7 +377,9 @@ in the foreground and independent of any dev server the user is running.
   side, a change and its result are on screen together, and "what you set"
   and "what it makes" read as different things. New tools follow the
   pattern; fields in the controls column stay compact (a `w-32` wrapper for
-  a short number) rather than stretching. **The heading heads the rail**:
+  a short number) rather than stretching. A scale's named sizes are the
+  one thing edited on the canvas: the `LadderEditor` table is its preview,
+  so listing them in the rail too would only repeat them. **The heading heads the rail**:
   the section's h2 (or a part's h3) and its one-line intro are the first
   thing in the controls column, so the canvas's top edge lines up with
   the heading instead of hanging below a block of copy. An e2e test holds
@@ -649,8 +654,12 @@ the live page reflects the merged commit before calling anything fixed.
   matches the default: `colors` (`name:HEX,…`, via
   `colorUtils.encodePalette`), `screens`, `prefix`, `body`, `ratio`,
   `steps`, `space`, `container`, `gutter`, `columns`, `column-round`,
-  `radius`, `border`, `border-sizes`, `shadow-intensity`, `shadow-color`
-  (light,dark). Pairs are `mobile,desktop`. So an untouched system is the
+  `space-sizes`, `radius`, `radii`, `border`, `borders`,
+  `shadow-intensity`, `shadow-color` (light,dark); the ladders are
+  `name:multiplier,…` (`ladder.encodeLadder`), all or nothing. A field
+  can also be read-only, kept for links from before it was replaced:
+  `border-sizes` (a count of the seven border sizes, from the first
+  format-2 links) still reads, before `borders`, which wins. Pairs are `mobile,desktop`. So an untouched system is the
   empty string, a small edit is a short readable link, and a new field —
   phase 3's ladders — is one more name that older links simply lack (it
   keeps its default). `v` changes only when an existing field's meaning
@@ -727,12 +736,15 @@ the live page reflects the merged commit before calling anything fixed.
   ([SpaceSection](./src/components/SpaceSection.tsx) at `#space`). Math lives
   in [spaceScale.ts](./src/utils/spaceScale.ts), which
   **reuses `typeScale`'s `clampFor`/`pxToRem`/`round`** so all the fluid math is
-  in one place. **Sizes:** `SPACE_SIZES` is the T-shirt ladder (3xs–3xl) with
-  multipliers 0.25–6; `generateSpaceSizes` = `base × multiplier`, fluid between
-  the viewports. With the default `@min` base 16 the ramp is a clean 4/8pt grid
-  (4 8 12 16 24 32 48 64 96); `@max` base 20 makes it fluid. **Pairs:**
-  `generateSpacePairs` are one-up steps (3xs-2xs, …) that clamp from size N's
-  `@min` to size N+1's `@max`. **Grid:** `columnWidth = (container − (cols+1)
+  in one place. **Sizes:** `SpaceConfig.sizes` is a ladder (see
+  **Ladders**), the T-shirt 3xs–3xl preset by default (multipliers
+  0.25–6), or the same multipliers numbered 1–24 (4px steps, Tailwind's
+  way); `generateSpaceSizes` = `base × multiplier`, fluid between the
+  viewports, in ladder order and under the ladder's names. With the
+  default `@min` base 16 the ramp is a clean 4/8pt grid (4 8 12 16 24 32
+  48 64 96); `@max` base 20 makes it fluid. **Pairs:**
+  `generateSpacePairs` are one-up steps in ladder order (3xs-2xs, …) that
+  clamp from size N's `@min` to size N+1's `@max`. **Grid:** `columnWidth = (container − (cols+1)
   gutters) / cols` (one gutter of inline padding each side + between columns);
   `computeGrid` returns the `@min`/`@max` container/gutter/column, with optional
   `@min`-column rounding (up/down). `gutterClampFor` is the fluid gutter.
@@ -740,8 +752,9 @@ the live page reflects the merged commit before calling anything fixed.
   + the grid `:root` plus `.u-container`/`.u-grid` (all prefix-aware);
   `spaceTokensObject` → DTCG
   under `space`/`grid` groups, see **Fluid values as tokens**. The base is
-  labeled **Space unit · mobile / desktop** (the `s` size), and each size
-  reports its `multiplier` for the table's "× s" column. The grid's
+  labeled **Space unit · mobile / desktop**; its hint and the size table's
+  multiplier column name whichever size is 1× (`s`, or `4` when
+  numbered). The size table on the canvas is the `LadderEditor`. The grid's
   canvas draws both screens' grids to ONE scale (`ColumnDiagram`: the wider
   container is full width, so mobile shows as narrow as it really is), with
   solid columns as tall bars and hatched gutters at each edge and between
@@ -760,10 +773,14 @@ the live page reflects the merged commit before calling anything fixed.
   ([FoundationsSection](./src/components/FoundationsSection.tsx) at
   `#foundations`). Math lives in [foundations.ts](./src/utils/foundations.ts)
   (the engine, mirroring the others). Four sub-sections, each with controls +
-  live preview: **corner radii** (`none/sm/md/lg/xl/full` multipliers off a
-  base, `full` = 9999px), **border widths** (a T-shirt ladder off a base —
-  `BORDER_LADDER` `s/m/l/xl/2xl/3xl/4xl` — with a `borderSteps` control for
-  how many sizes the system ships), **elevation** (5 levels, each a key +
+  live preview: **corner radii** (`radii`, a ladder of multiples of the
+  base radius between two fixed ends every system has, `none` = 0 and
+  `full` = 9999px — `RADIUS_ENDS`, which a stop can't be named; presets
+  T-shirt sm–xl and Extended xs–3xl), **border widths** (`borders`, a
+  ladder of multiples of the base width; presets Three s–l, the default,
+  and Seven s–4xl — the old "How many sizes" count became the ladder's
+  length, and `bordersFromCount` turns an old link's count into the first
+  N of the seven), **elevation** (5 levels, each a key +
   ambient shadow pair; fixed geometry, opacity scaled by one shared intensity
   control, and **a shadow color per color mode** — `shadowColor` for light,
   `shadowColorDark` for dark — each pickable from **EVERY shade of every live
@@ -784,8 +801,9 @@ the live page reflects the merged commit before calling anything fixed.
   CSS, the tokens, and the Figma paste. Engine emitters (consumed by the
   Export section): `toCss` (`:root` plus a dark elevation override) and
   `foundationsTokensObject` (DTCG: px dimensions, `shadow` composites under
-  `light`/`dark`). In the link it's the `radius`, `border`,
-  `border-sizes`, `shadow-intensity`, and `shadow-color` fields.
+  `light`/`dark`). In the link it's the `radius`, `radii`, `border`,
+  `borders`, `shadow-intensity`, and `shadow-color` fields (plus the
+  read-only `border-sizes`).
   `decodeFoundations` still reads every pre-format-2 `f=` segment,
   ignoring what the system no longer has: 6 parts (four numbers, the light
   shadow hex, then the dark one — the last written), 9 parts (three
@@ -794,6 +812,30 @@ the live page reflects the merged commit before calling anything fixed.
   they used to), and the legacy 10-part one that carried font stacks. An
   untouched 9-part autosave decodes to the defaults, so it doesn't raise
   the restore banner.
+- **Ladders** — [ladder.ts](./src/utils/ladder.ts): a scale's named
+  sizes, each `{ name, multiplier }` × that scale's base, in order. Space
+  sizes, radii, and border widths each keep one in their config, edited in
+  place on the canvas by [LadderEditor](./src/components/LadderEditor.tsx)
+  (the table *is* the preview, so a row and its result are one line, not a
+  list in the rail and a copy beside it). **Names** go through
+  `typeScale.sanitizeName` (what a variable name can hold) and
+  `nameProblem` (empty, already used, or a fixed row's): the field shows
+  what's typed, commits only a name that passes, says why in a note when
+  it can't, and snaps back on blur. **Adding** happens at the ends only
+  (`addSmaller` / `addLarger`): the new stop keeps the ladder's own step
+  (×1.5 at the top of the space scale, ×2 on radii) and takes the next
+  T-shirt name (`3xl` → `4xl`, `sm` → `xs`), the next number on a
+  numbered ladder (`24` → `36`), or a free `size-N`; nothing goes below a
+  0× stop. There's no insert-in-the-middle; a multiplier that isn't larger
+  than the one above gets a "Not larger than …" note rather than being
+  reordered under the cursor. Rows are keyed by position, so each field
+  resyncs to its row when a stop is added above it. **Presets** are a
+  menu above the table, showing **Custom** once the ladder matches none.
+  At most `MAX_STOPS` (16). The notes' words are `black-400` (the
+  `notice` red only makes AA as text on the canvas); the state is the
+  notice-colored icon and field border, pinned at 3:1. The table is
+  `table-fixed`, so on a phone the value columns share what the fields
+  leave and the swatches shrink (rem readouts show from `sm:`).
 - **Unified system export** — THE export surface, the last section
   ([ExportSection.tsx](./src/components/ExportSection.tsx) over
   [systemExport.ts](./src/utils/systemExport.ts)); no other section has an
@@ -811,7 +853,7 @@ the live page reflects the merged commit before calling anything fixed.
   one file per Figma mode, because the importer takes one file at a time (see
   **Figma-ready token files**).
 - **Variable prefix** — one optional prefix, typed into the bar
-  (`typeScale.sanitizePrefix` makes it slug-safe; the field keeps the typed
+  (`typeScale.sanitizeName` makes it slug-safe; the field keeps the typed
   draft, so a trailing hyphen can be typed on the way to `brand-co`), held
   by `DesignSystemApp` as part of the snapshot, and shared by For Figma and
   For code. Since format 2 the link and the autosave carry it (`prefix=`),

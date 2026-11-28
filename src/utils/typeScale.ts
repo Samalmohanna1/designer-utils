@@ -132,9 +132,9 @@ export const generateTypeScale = (config: TypeScaleConfig): TypeStep[] => {
 export const withPrefix = (prefix: string): string =>
 	prefix ? `${prefix}-` : ''
 
-// Export-safe form of a typed (or linked) prefix: lowercase letters, digits,
-// and inner hyphens.
-export const sanitizePrefix = (raw: string): string =>
+// Export-safe form of a typed (or linked) name — the variable prefix, a
+// ladder stop: lowercase letters, digits, and inner hyphens.
+export const sanitizeName = (raw: string): string =>
 	raw
 		.toLowerCase()
 		.trim()
