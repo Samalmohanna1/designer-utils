@@ -13,6 +13,7 @@ import {
 	type DimensionToken,
 } from './typeScale.ts'
 import type { Ladder, LadderPreset } from './ladder.ts'
+import { blocks, code, table } from './markdown.ts'
 
 // A pair the user added, by the names of its two sizes.
 export interface PairSpec {
@@ -380,6 +381,83 @@ export const toTokens = (
 	grid: GridResult,
 	prefix = ''
 ): string => JSON.stringify(spaceTokensObject(sizes, pairs, grid, prefix), null, 2)
+
+// The style guide's space section: each size's variable, multiplier, and
+// value on each screen, then the pairs (when there are any).
+export const spaceMarkdown = (config: SpaceConfig, prefix = ''): string => {
+	const p = withPrefix(prefix)
+	const unit = config.sizes.find((s) => s.multiplier === 1)?.name
+	const pairs = generateSpacePairs(config)
+	return blocks(
+		'## Space',
+		`Every size is a multiple of the space unit${unit ? ` (${code(unit)})` : ''}: ` +
+			`${px(config.minBase)} on mobile, ${px(config.maxBase)} on desktop.`,
+		table(
+			['Size', 'Variable', `× ${unit ?? 'unit'}`, 'Mobile', 'Desktop'],
+			generateSpaceSizes(config).map((s) => [
+				s.label,
+				code(`--${p}space-${s.label}`),
+				String(s.multiplier),
+				px(s.minSize),
+				px(s.maxSize),
+			]),
+			[2, 3, 4]
+		),
+		pairs.length > 0
+			? blocks(
+					'### Pairs',
+					'Each pair grows from one size on mobile to a larger one on ' +
+						'desktop, for spacing that should open up more than the ' +
+						'scale alone, like section padding.',
+					table(
+						['Pair', 'Variable', 'Mobile', 'Desktop'],
+						pairs.map((pair) => [
+							`${pair.from} → ${pair.to}`,
+							code(`--${p}space-${pair.label}`),
+							px(pair.minSize),
+							px(pair.maxSize),
+						]),
+						[2, 3]
+					)
+				)
+			: ''
+	)
+}
+
+// The style guide's grid section: its measures on each screen, and the
+// variables and classes the CSS gives it.
+export const gridMarkdown = (config: GridConfig, prefix = ''): string => {
+	const p = withPrefix(prefix)
+	const grid = computeGrid(config)
+	const rounded = config.roundMinColumn !== 'none'
+	return blocks(
+		'## Layout grid',
+		`${grid.columns} columns, with a gutter between them and at each ` +
+			`edge. The container grows to ${px(grid.maxContainer)} at most.` +
+			(rounded
+				? ` The mobile column is rounded ${config.roundMinColumn} to whole pixels.`
+				: ''),
+		table(
+			['', 'Mobile', 'Desktop'],
+			[
+				['Container', px(grid.minContainer), px(grid.maxContainer)],
+				['Gutter', px(grid.minGutter), px(grid.maxGutter)],
+				[
+					'Column',
+					px(rounded ? grid.minColumnRounded : grid.minColumn),
+					px(grid.maxColumn),
+				],
+			],
+			[1, 2]
+		),
+		`In the CSS: ${code(`--${p}grid-max-width`)}, ` +
+			`${code(`--${p}grid-gutter`)} (growing from one gutter to the ` +
+			`other), and ${code(`--${p}grid-columns`)}. Two classes use them: ` +
+			`${code('.u-container')} (the max width, centered, with a gutter ` +
+			`of padding each side) and ${code('.u-grid')} (a grid with the ` +
+			`gutter as its gap).`
+	)
+}
 
 // The gutter is itself a fluid value (min gutter -> max gutter), reused by the
 // grid CSS and the preview.

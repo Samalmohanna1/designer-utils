@@ -535,6 +535,13 @@ test('the prefix reaches both the code and the Figma files', async ({
 	expect((await readDownload(download)).toString('utf8')).toContain(
 		'"brand-co": {'
 	)
+	// The style guide names the same variables the CSS defines, every layer
+	// of them.
+	const guide = await previewCode(page, 'Style guide')
+	await page.getByRole('button', { name: 'Show all' }).click()
+	await expect(guide).toContainText('`--brand-co-blue-500`')
+	await expect(guide).toContainText('`--brand-co-step-0`')
+	await expect(guide).toContainText('padding: var(--brand-co-space-m);')
 })
 
 test('each code file copies and downloads under its real name', async ({

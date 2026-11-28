@@ -8,6 +8,7 @@
 import { colorUtils } from './colorUtils.ts'
 import { withPrefix } from './typeScale.ts'
 import type { Ladder, LadderPreset } from './ladder.ts'
+import { blocks, code, table } from './markdown.ts'
 
 export interface FoundationsConfig {
 	radiusBase: number // px — the 1× radius; every radius is a multiple of it
@@ -275,6 +276,46 @@ export const foundationsTokensObject = (
 		dark: wrap({ elevation: elevation('dark') }),
 		...(prefix ? { [prefix]: staticGroups } : staticGroups),
 	}
+}
+
+// The style guide's radii, border, and elevation sections. Elevation lists
+// its variables rather than its values: a shadow's CSS doesn't say what it
+// looks like, and the values are in the CSS file.
+export const foundationsMarkdown = (
+	config: FoundationsConfig,
+	prefix = ''
+): string => {
+	const p = withPrefix(prefix)
+	const sizes = (layer: string, tokens: { label: string; px: number }[]) =>
+		table(
+			['Name', 'Variable', 'Value'],
+			tokens.map((t) => [t.label, code(`--${p}${layer}-${t.label}`), `${t.px}px`]),
+			[2]
+		)
+	const levels = generateElevation(config, 'light')
+	const { shadowColor: light, shadowColorDark: dark } = config
+	const tint =
+		light.toUpperCase() === dark.toUpperCase()
+			? `tinted ${code(light)}`
+			: `tinted ${code(light)} in light mode and ${code(dark)} in dark`
+	return blocks(
+		'## Corner radii',
+		`Multiples of ${config.radiusBase}px, between ${code('none')} and ` +
+			`${code('full')} (9999px, for pills and circles).`,
+		sizes('radius', generateRadii(config)),
+		'## Border widths',
+		`Multiples of ${config.borderBase}px.`,
+		sizes('border', generateBorders(config)),
+		'## Elevation',
+		`Each of the ${levels.length} levels is a close key shadow over a ` +
+			`softer ambient one, ${tint}. In dark mode they’re stronger, since ` +
+			`a shadow shows less on a dark surface.`,
+		table(
+			['Level', 'Variable'],
+			levels.map((e) => [e.label.replace('elevation-', ''), code(`--${p}${e.label}`)]),
+			[0]
+		)
+	)
 }
 
 export const toTokens = (config: FoundationsConfig, prefix = ''): string =>

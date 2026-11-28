@@ -11,7 +11,9 @@ import { colorUtils, type ColorValueFormat } from './colorUtils.ts'
 import {
 	generateTypeScale,
 	toCss as typeCss,
+	typeMarkdown,
 	typeTokensObject,
+	withPrefix,
 	type TypeScaleConfig,
 } from './typeScale.ts'
 import {
@@ -19,16 +21,20 @@ import {
 	generateSpacePairs,
 	computeGrid,
 	gutterClampFor,
+	gridMarkdown,
 	toCss as spaceCss,
+	spaceMarkdown,
 	spaceTokensObject,
 	type SpaceConfig,
 	type GridConfig,
 } from './spaceScale.ts'
 import {
 	toCss as foundationsCss,
+	foundationsMarkdown,
 	foundationsTokensObject,
 	type FoundationsConfig,
 } from './foundations.ts'
+import { blocks, code } from './markdown.ts'
 
 export interface SystemState {
 	palette: { name: string; color: string }[]
@@ -75,10 +81,72 @@ export const systemCss = (
 	].join('\n')
 }
 
-// The Markdown style guide documents the color palette (the other layers
-// have no Markdown representation).
-export const systemMarkdown = (state: SystemState): string =>
-	colorUtils.paletteMarkdown(colorUtils.paletteShadeData(state.palette))
+// The style guide's closing example: a card built from the system's own
+// variables. Every name comes from the live state (the unit size and the
+// one above it, the middle radius, the first border, the first scale's
+// light and dark ends), so each is one the CSS defines.
+const usageMarkdown = (state: SystemState, prefix: string): string => {
+	const v = (name: string) => `var(--${withPrefix(prefix)}${name})`
+	const [first] = colorUtils.paletteShadeData(state.palette)
+	// The nearest shade the dedupe kept to the one wanted.
+	const shade = (want: number) =>
+		first.shades.reduce((best, s) =>
+			Math.abs(s.shade - want) < Math.abs(best.shade - want) ? s : best
+		).shade
+	const color = (want: number) => v(`${first.slug}-${shade(want)}`)
+	const sizes = state.space.sizes
+	const unit = Math.max(0, sizes.findIndex((s) => s.multiplier === 1))
+	const gap = sizes[unit]?.name
+	const padding = sizes[Math.min(unit + 1, sizes.length - 1)]?.name
+	const { radii, borders } = state.foundations
+	const radius = radii[Math.floor((radii.length - 1) / 2)]?.name ?? 'none'
+	const border = borders[0]?.name
+	const rule = (selector: string, lines: (string | false)[]) =>
+		`${selector} {\n${lines.filter(Boolean).map((l) => `  ${l}`).join('\n')}\n}`
+	return blocks(
+		'## Using it',
+		'Reach for a variable rather than a raw value, so a change to the ' +
+			'system reaches every component that uses it. A card, for example:',
+		[
+			'```css',
+			rule('.card', [
+				!!padding && `padding: ${v(`space-${padding}`)};`,
+				!!border && `border: ${v(`border-${border}`)} solid ${color(200)};`,
+				`border-radius: ${v(`radius-${radius}`)};`,
+				`background: ${color(50)};`,
+				`color: ${color(900)};`,
+				`box-shadow: ${v('elevation-2')};`,
+			]),
+			'',
+			rule('.card h2', [
+				`font-size: ${v(`step-${Math.min(2, state.type.stepsUp)}`)};`,
+				!!gap && `margin-block-end: ${v(`space-${gap}`)};`,
+			]),
+			'',
+			rule('.card p', [`font-size: ${v('step-0')};`]),
+			'```',
+		].join('\n')
+	)
+}
+
+// The Markdown style guide: every layer's variables and values, in page
+// order, then an example of using them.
+export const systemMarkdown = (state: SystemState, prefix = ''): string =>
+	blocks(
+		'# Design system',
+		'Every variable in the CSS, what it’s set to, and how to use it. ' +
+			`Type and space grow between two screen widths, mobile ` +
+			`(${state.type.minViewport}px) and desktop ` +
+			`(${state.type.maxViewport}px): the CSS does it with ` +
+			`${code('clamp()')}, and in Figma they’re the Mobile and Desktop ` +
+			'modes.',
+		colorUtils.paletteMarkdown(colorUtils.paletteShadeData(state.palette), prefix),
+		typeMarkdown(state.type, prefix),
+		spaceMarkdown(state.space, prefix),
+		gridMarkdown(state.grid, prefix),
+		foundationsMarkdown(state.foundations, prefix),
+		usageMarkdown(state, prefix)
+	) + '\n'
 
 // Merge two token trees one group level deep, so e.g. color's `light` group
 // and elevation's `light` group land in the same top-level mode group (and,
