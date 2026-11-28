@@ -4,8 +4,7 @@ import CopyButton from './CopyButton'
 import ExportRow from './ExportRow'
 import MoreInfo from './MoreInfo'
 import SectionHeading from './SectionHeading'
-import { SETTINGS_PANEL_ID } from './GlobalBar'
-import { buttonClass } from './buttonStyles'
+import { buttonClass, inputClass } from './buttonStyles'
 import { type ColorValueFormat } from '../utils/colorUtils'
 import { foundationsToSvg } from '../utils/foundations'
 import { copySvg } from '../utils/clipboard'
@@ -49,11 +48,6 @@ const CODE_FILES: {
 
 const ZIP_NAME = 'design-system-figma.zip'
 
-const COLOR_FORMAT_LABELS: Record<ColorValueFormat, string> = {
-	hex: 'Hex',
-	hsl: 'HSL',
-	rgb: 'RGB',
-}
 
 const DownloadIcon = () => (
 	<svg
@@ -75,15 +69,15 @@ const GroupLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 )
 
 // The one export surface, as a list of what you can take away: the Figma
-// files, then the code files, each with its own actions. The prefix and
-// color values are set in the bar's Settings (they're global), and shown
-// here with a way to change them.
+// files, then the code files, each with its own actions. The variable
+// prefix is set in the bar (it's global); the CSS color values sit in the
+// CSS row, the one file they change.
 const ExportSection: React.FC<{
 	system: SystemState
 	prefix: string
-	colorFormat: ColorValueFormat
-}> = ({ system, prefix, colorFormat }) => {
+}> = ({ system, prefix }) => {
 	const [preview, setPreview] = useState<CodeFormat | null>(null)
+	const [colorFormat, setColorFormat] = useState<ColorValueFormat>('hex')
 
 	const tokenFiles = useMemo(
 		() => systemTokenFiles(system, prefix),
@@ -111,23 +105,8 @@ const ExportSection: React.FC<{
 	return (
 		<>
 			<SectionHeading section='export'>Export</SectionHeading>
-			<p className='text-step--1 mb-2xs max-w-prose'>
+			<p className='text-step--1 mb-l max-w-prose'>
 				Everything above, as files for Figma and your codebase.
-			</p>
-			<p className='flex flex-wrap items-center gap-x-2xs mb-l text-step--2'>
-				<span>
-					Prefix:{' '}
-					{prefix ? <code className='font-mono'>{prefix}</code> : 'none'}
-					{' · '}Colors as {COLOR_FORMAT_LABELS[colorFormat]}
-				</span>
-				<button
-					type='button'
-					popoverTarget={SETTINGS_PANEL_ID}
-					aria-label='Change export settings'
-					className={buttonClass('ghost')}
-				>
-					Change
-				</button>
 			</p>
 
 			<GroupLabel>For Figma</GroupLabel>
@@ -195,6 +174,23 @@ const ExportSection: React.FC<{
 								description={f.description}
 								actions={
 									<>
+										{f.value === 'css' && (
+											<select
+												value={colorFormat}
+												onChange={(e) =>
+													setColorFormat(
+														e.target.value as ColorValueFormat
+													)
+												}
+												aria-label='CSS color values'
+												title='How the CSS writes each color'
+												className={inputClass('sm')}
+											>
+												<option value='hex'>Hex</option>
+												<option value='hsl'>HSL</option>
+												<option value='rgb'>RGB</option>
+											</select>
+										)}
 										<button
 											type='button'
 											onClick={() => setPreview(open ? null : f.value)}

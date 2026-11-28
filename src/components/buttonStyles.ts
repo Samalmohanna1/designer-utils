@@ -61,9 +61,11 @@ const SIZES: Record<ButtonSize, string> = {
 // Inputs and selects match the md button height.
 export const CONTROL_HEIGHT = 'h-9'
 
-// A select or single-line text input: the same height, border, fill, and
-// focus ring as Field's number inputs.
-export const INPUT_CLASS = `${CONTROL_HEIGHT} px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600`
+// A select or single-line text input: the same border, fill, and focus ring
+// as Field's number inputs, at a button height — md (36px) for form fields,
+// sm (32px) when it sits in a row of sm buttons.
+export const inputClass = (size: 'sm' | 'md' = 'md'): string =>
+	`${size === 'sm' ? 'h-8' : CONTROL_HEIGHT} px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600`
 
 export const buttonClass = (
 	variant: ButtonVariant,

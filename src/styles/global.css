@@ -106,6 +106,9 @@
   --color-bar-muted: #CFC8BC;
   --color-bar-line: #3A3433;
   --color-bar-hover: #2A2524;
+  /* The bar's input borders: 3:1 against the bar, so a field reads as a
+     field (SC 1.4.11), where bar-line is only a divider. */
+  --color-bar-edge: #6E655B;
 
   /* The elevation preview panels: one always-light, one always-dark surface
      regardless of the site theme, so both shadow variants stay visible. */

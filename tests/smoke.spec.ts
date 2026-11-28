@@ -130,12 +130,12 @@ test('the shared viewport control drives type, space, and grid', async ({
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	// The widths are edited in the bar's Settings, opened from the page.
-	await page.getByRole('button', { name: 'Change screen widths' }).click()
-	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
-	await page.getByLabel('Desktop width').fill('1200')
-	await page.keyboard.press('Escape')
-	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden()
+	// The widths sit in the bar, labelled in place — no Settings menu.
+	const screens = page
+		.locator('#app-bar')
+		.getByRole('group', { name: 'Screen widths' })
+	await expect(screens.getByLabel('Mobile width')).toHaveValue('320')
+	await screens.getByLabel('Desktop width').fill('1200')
 	await expect(page.getByText('Desktop (1200px)')).toBeVisible()
 	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
 	// The export below re-renders live off the same state.
@@ -300,7 +300,9 @@ test('the export is a list of files, each with its own actions', async ({
 		).toBeVisible()
 	}
 	await expect(section.getByRole('radiogroup')).toHaveCount(0)
-	await expect(section.getByRole('combobox')).toHaveCount(0)
+	// One select only: the CSS row's color values.
+	await expect(section.getByRole('combobox')).toHaveCount(1)
+	await expect(section.getByLabel('CSS color values')).toHaveValue('hex')
 })
 
 test('the Figma variables download as one zip with a folder per collection', async ({
@@ -334,17 +336,12 @@ test('the prefix reaches both the code and the Figma files', async ({
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	await page.getByRole('button', { name: 'Change export settings' }).click()
-	const settings = page.getByRole('dialog', { name: 'Settings' })
-	await settings
-		.getByRole('textbox', { name: /Variable prefix/ })
+	// The prefix is in the bar; the color values sit in the CSS row.
+	await page
+		.locator('#app-bar')
+		.getByRole('textbox', { name: 'Variable prefix' })
 		.fill('Brand Co')
-	await settings.getByLabel('Color values').selectOption('hsl')
-	await page.keyboard.press('Escape')
-	await expect(
-		page.locator('#export').getByText('brand-co', { exact: true })
-	).toBeVisible()
-	await expect(page.locator('#export').getByText('Colors as HSL')).toBeVisible()
+	await page.getByLabel('CSS color values').selectOption('hsl')
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('--brand-co-blue-500: hsla(')
 	const [download] = await Promise.all([
@@ -493,13 +490,18 @@ test('the bar fits the space the page keeps clear for it', async ({ page }) => {
 	await awaitHydrated(page)
 	const bar = page.locator('#app-bar')
 	await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible()
-	const padding = await page.evaluate(() =>
-		parseFloat(getComputedStyle(document.body).paddingBottom)
-	)
-	for (const width of [390, 768, 1440]) {
+	// The fields wrap to rows of their own on narrow screens, and the padding
+	// grows to match; from lg the whole bar is one row.
+	for (const width of [390, 640, 768, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 900 })
+		const padding = await page.evaluate(() =>
+			parseFloat(getComputedStyle(document.body).paddingBottom)
+		)
 		const box = (await bar.boundingBox())!
 		expect(box.height, `bar height at ${width}px`).toBeLessThanOrEqual(padding)
+		if (width >= 1024) {
+			expect(box.height, `one row at ${width}px`).toBeLessThanOrEqual(64)
+		}
 	}
 })
 

@@ -31,10 +31,10 @@ every section's state (see **Single-page architecture**):
   Markdown style guide. See the **Unified system export** entry.
 
 A **global bar** along the bottom of the page carries what isn't any one
-section's: undo/redo, the saved state, the vision simulation, Settings, Share,
-and Export — see **Global bar**. Its Settings hold the one **viewport range**
-that drives every fluid scale (type, space, grid) — see **Shared viewport** —
-and the variable prefix. The old per-tool routes
+section's: undo/redo, the saved state, the two global inputs — the one
+**viewport range** that drives every fluid scale (type, space, grid; see
+**Shared viewport**) and the variable prefix — the vision simulation, and
+Share. See **Global bar**. The old per-tool routes
 (`/type`, `/space`, `/foundations`, `/export`) survive as redirect stubs that
 keep their OG cards and forward any legacy hash to `/?go=<section>#…`.
 
@@ -130,7 +130,7 @@ src/
     buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and INPUT_CLASS, so selects and text inputs match the md height.
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations, plus the export prefix), the undo history, the combined hash sync + per-key autosaves (and their saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
-    GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the vision-simulation chip, and the Vision + Settings popovers, Share, Export.
+    GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the screen widths and variable prefix as labelled fields, the vision-simulation chip + Vision popover, and Share.
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
     ColorInput.tsx        Name field + native color picker + HexInput for one scale.
     HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
@@ -139,7 +139,7 @@ src/
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
     FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation; shadow tint pickable from every shade of the live palette prop.
-    ExportSection.tsx     Export section (was SystemExport.tsx): a list of what you take away, grouped For Figma (variables .zip, shadows, the import how-to) and For code (CSS, style guide — each Preview / Copy / Download). Prefix and color values show at the top, set in Settings. All from the LIVE SystemState prop — no localStorage indirection.
+    ExportSection.tsx     Export section (was SystemExport.tsx): a list of what you take away, grouped For Figma (variables .zip, shadows, the import how-to) and For code (CSS, style guide — each Preview / Copy / Download; the CSS row also has its color-values select). All from the LIVE SystemState prop — no localStorage indirection.
     ExportRow.tsx         One row of that list: title, one-line description, actions, and (for code) its preview.
     CopyButton.tsx        A Copy button with its own brief Copied! state; `onCopy(done)` does the writing, so text and SVG copies share it.
     CodePreview.tsx       One code file, Prism-highlighted (scoped), folded past 14 lines with Show all. Opened from its row's Preview button.
@@ -365,7 +365,7 @@ in the foreground and independent of any dev server the user is running.
   or a tool in the nav — the two looked like one row of buttons twice.
 - **Accessibility beyond contrast:** semantic HTML first, ARIA only when needed.
   Every form control has a label (note `ColorInput` uses an `sr-only` label and
-  the Settings selects use `htmlFor`). Keyboard navigation and visible
+  the bar's fields use `htmlFor`). Keyboard navigation and visible
   focus on every interactive element; the contrast table is scrollable via
   `tabIndex`.
 - **Mobile-first / responsive.** Layout already switches at `sm:`/`md:`
@@ -484,7 +484,7 @@ the live page reflects the merged commit before calling anything fixed.
   unfiltered default.
 - **Global bar** — [GlobalBar](./src/components/GlobalBar.tsx), the strip
   along the bottom. It is part of the `DesignSystemApp` island (it needs the
-  history, the viewport, and the export settings) but renders through `createPortal`
+  history, the viewport, and the prefix) but renders through `createPortal`
   into `#app-bar` in [index.astro](./src/pages/index.astro), outside
   `<main>`: a fixed element inside a filtered one would be both tinted and
   positioned against `main`. The host is styled as the empty strip, so it
@@ -493,23 +493,27 @@ the live page reflects the merged commit before calling anything fixed.
   typing in a text field, where the browser's own text undo wins), the
   **status** line (`role='status'`: "Saved" once an autosave lands, "Not
   saved in this browser" if localStorage throws, or a 5s notice such as
-  "Removed blue" / "Undone"), then the vision chip, **Vision**, **Settings**,
-  and **Share** (copies the URL). No Export or other jump: navigating is
-  the top nav's job. Labels show from `sm:`; below that the buttons are
-  icons with the label as their accessible name. Vision and Settings are
-  native **popovers** (`popover='auto'` + `popoverTarget`): top layer, Esc
-  and click-outside to close, no positioning library. **Settings** holds
-  everything global: Screens (Mobile / Desktop width) and Export (variable
-  prefix, color values). It is also opened from the page — the
-  screen-widths line under the intro and the export settings line each
-  have a **Change** button pointing at `SETTINGS_PANEL_ID`. **Never put a
+  "Removed blue" / "Undone"), the two **global fields** — **Screen
+  widths** (Mobile / Desktop, accessible names "Mobile width" / "Desktop
+  width") and **Variable prefix** — then the vision chip, **Vision**, and
+  **Share** (copies the URL). No Export or other jump: navigating is the
+  top nav's job. The fields sit in the bar, labelled in place: they used
+  to live behind a **Settings** popover, and users couldn't tell what
+  "Settings" was for. From `lg:` the bar is one row; below that the fields
+  wrap to a row (or, on phones, two) of their own, and the body's bottom
+  padding (`pb-36 md:pb-28 lg:pb-16` in Layout) grows to match — an e2e
+  test holds the bar inside that padding at five widths. Button labels
+  show from `xl:`; below that the buttons are icons with the label as
+  their accessible name. Vision is a native **popover** (`popover='auto'`
+  + `popoverTarget`): top layer, Esc and click-outside to close, no
+  positioning library. **Never put a
   display utility (`flex`, `grid`, `block`) on a popover element itself**:
   it outranks the UA's `display: none` for a closed popover, so it would
   never close — lay it out on an inner wrapper. The bar is **static and
   dark in both schemes** (`bar` / `bar-ink` / `bar-muted` / `bar-line` /
-  `bar-hover`, pinned in theme.test.ts): it rode `black-500`, which turned
-  it into a cream strip in dark mode. The popovers use the page's own
-  surface tokens instead, since Settings carries the page's form fields.
+  `bar-hover`, plus `bar-edge` for its field borders at 3:1, all pinned in
+  theme.test.ts): it rode `black-500`, which turned it into a cream strip
+  in dark mode. The Vision popover uses the page's own surface tokens.
 - **Undo history** — [history.ts](./src/utils/history.ts) holds the rules
   as pure transitions and [useUndoHistory](./src/hooks/useUndoHistory.ts)
   wires them to `DesignSystemApp`'s snapshot. Every snapshot change is a
@@ -524,8 +528,8 @@ the live page reflects the merged commit before calling anything fixed.
 - **Format vs. color format** — *format* is which code file (`css`,
   `markdown` — one row each in the export list, with no picker between
   them); *color format* is the value encoding (`hex`, `hsl`, `rgb`,
-  **Color values** in the bar's Settings, held by `DesignSystemApp`), which
-  applies to the CSS only — the style guide is a fixed
+  the **CSS color values** select in the CSS row, local state in
+  `ExportSection`), which applies to the CSS only — the style guide is a fixed
   Hex + HSL table. The Figma tokens always use a fixed DTCG color object. Markdown and
   tokens build from raw-hex shade data, not the `convertColor` pipeline the
   code formats use. The tokens are W3C Design Tokens (**DTCG 2025.10**),
@@ -658,9 +662,8 @@ the live page reflects the merged commit before calling anything fixed.
   the numbers: `decodeConfig` ignores those parts, and `readSavedSystem`
   compares a decode/encode round trip (not the raw string) so an untouched
   old save doesn't raise the restore banner.
-- **Shared viewport** — ONE viewport range control (min/max, in the bar's
-  Settings; a "Screen widths" line under the page intro shows the values and
-  opens it) drives every fluid scale. The anchors still live inside
+- **Shared viewport** — ONE viewport range control (the **Screen widths**
+  fields in the bar) drives every fluid scale. The anchors still live inside
   `TypeScaleConfig`, `SpaceConfig`, and `GridConfig` (the engines and the
   serialized segments need them there) but are only ever written together by
   `DesignSystemApp.setViewport`, so they can't drift. On hash/autosave load,
@@ -750,10 +753,9 @@ the live page reflects the merged commit before calling anything fixed.
   sit alongside them — then `systemTokenFiles` splits that tree into
   one file per Figma mode, because the importer takes one file at a time (see
   **Figma-ready token files**).
-- **Variable prefix** — one optional prefix, set in the bar's Settings
+- **Variable prefix** — one optional prefix, typed into the bar
   (sanitized slug-safe in `GlobalBar`), held by `DesignSystemApp`, and
-  shared by For Figma and For code; the export section shows the current
-  value with a Change button. It isn't part of the hash — it shapes the
+  shared by For Figma and For code. It isn't part of the hash — it shapes the
   export, not the system. The CSS prepends it to every variable
   (`--brand-blue-500`, `--brand-step-0`, `--brand-space-s`,
   `--brand-radius-md`); the DTCG format nests a

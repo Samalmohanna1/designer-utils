@@ -35,9 +35,9 @@ Everything you set lives in the URL hash
 (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so a shared link reopens
 your exact system; old per-tool links (`/type#t=…`) still redirect and load.
 The nav along the top jumps between sections; a bar along the bottom holds
-the tools that aren't any one section's: undo/redo, the saved state, vision
-simulation, Settings (screen widths, variable prefix, color values), and
-Share. The site follows your OS light/dark preference.
+the tools that aren't any one section's: undo/redo, the saved state, the
+screen widths and variable prefix (labelled fields, right in the bar), vision
+simulation, and Share. The site follows your OS light/dark preference.
 
 ## ✨ Features
 
@@ -72,8 +72,7 @@ Share. The site follows your OS light/dark preference.
 
 One **Export** section for the whole suite, live from everything you set
 above it: a list of files, grouped by where they're going. The variable
-prefix (e.g. `--brand-blue-500`) and color values are set once in the
-bar's Settings.
+prefix (e.g. `--brand-blue-500`) is typed into the bar.
 
 **For Figma** — W3C Design Tokens (DTCG 2025.10) shaped for Figma's native
 variable importer. Figma reads one file per mode, so the system ships as
@@ -105,7 +104,7 @@ real extension:
 -   **Style guide** — Markdown: a Hex + HSL table per color with WCAG
     text-on-white/black notes and a Dark column.
 
-The CSS takes the **Color values** setting: **Hex**, **HSL**, or **RGB**.
+The CSS row also picks how colors are written: **Hex**, **HSL**, or **RGB**.
 
 ### 🔗 Share, save & undo
 

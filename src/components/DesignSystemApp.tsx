@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { colorUtils, type ColorValueFormat } from '../utils/colorUtils'
+import { colorUtils } from '../utils/colorUtils'
 import {
 	DEFAULT_TYPE_CONFIG,
 	encodeConfig,
@@ -29,7 +29,7 @@ import {
 import { useHashSync, useAutosave } from '../hooks/useHashSync'
 import { useUndoHistory } from '../hooks/useUndoHistory'
 import { buttonClass } from './buttonStyles'
-import GlobalBar, { SETTINGS_PANEL_ID, type SaveState } from './GlobalBar'
+import GlobalBar, { type SaveState } from './GlobalBar'
 import ColorSection, {
 	defaultScales,
 	scalesFromEntries,
@@ -101,10 +101,9 @@ const DesignSystemApp = () => {
 	const [foundations, setFoundations] =
 		useState<FoundationsConfig>(DEFAULT_FOUNDATIONS)
 
-	// Global, set in the bar's Settings, and not part of the shared state:
-	// they only shape the export.
+	// Global, set in the bar, and not part of the shared state: it only
+	// shapes the export.
 	const [prefix, setPrefix] = useState('')
-	const [colorFormat, setColorFormat] = useState<ColorValueFormat>('hex')
 
 	const applySnapshot = useCallback((s: Snapshot) => {
 		setScales(s.scales)
@@ -286,25 +285,6 @@ const DesignSystemApp = () => {
 				</div>
 			)}
 
-			{/* The one viewport range every fluid scale interpolates across is
-			    edited in the bar's Settings; this line keeps it in view. */}
-			<p className='flex flex-wrap items-center gap-x-2xs mb-xl text-step--2'>
-				<span>
-					Screen widths: Mobile{' '}
-					<span className='font-mono'>{typeConfig.minViewport}px</span>,
-					Desktop{' '}
-					<span className='font-mono'>{typeConfig.maxViewport}px</span>
-				</span>
-				<button
-					type='button'
-					popoverTarget={SETTINGS_PANEL_ID}
-					aria-label='Change screen widths'
-					className={buttonClass('ghost')}
-				>
-					Change
-				</button>
-			</p>
-
 			<div id='colors' className='scroll-mt-2xl'>
 				<ColorSection
 					scales={scales}
@@ -339,11 +319,7 @@ const DesignSystemApp = () => {
 			</div>
 
 			<div id='export' className={SECTION_CLASS}>
-				<ExportSection
-					system={system}
-					prefix={prefix}
-					colorFormat={colorFormat}
-				/>
+				<ExportSection system={system} prefix={prefix} />
 			</div>
 
 			{barHost &&
@@ -359,8 +335,6 @@ const DesignSystemApp = () => {
 						maxViewport={typeConfig.maxViewport}
 						onViewportChange={setViewport}
 						onPrefixChange={setPrefix}
-						colorFormat={colorFormat}
-						onColorFormatChange={setColorFormat}
 					/>,
 					barHost
 				)}

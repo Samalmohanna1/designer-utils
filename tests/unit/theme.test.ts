@@ -75,6 +75,8 @@ const TEXT_PAIRS: [string, string, string][] = [
 	['bar text', 'bar-ink', 'bar'],
 	['bar hover', 'bar-ink', 'bar-hover'],
 	['bar status text', 'bar-muted', 'bar'],
+	['bar field text', 'bar-ink', 'bar-hover'],
+	['bar field placeholder', 'bar-muted', 'bar-hover'],
 	// Semantic roles: each names a job, and each owes AAA in both schemes.
 	['success chip', 'success', 'success-soft'],
 	['destructive hover', 'danger-ink', 'danger'],
@@ -134,6 +136,15 @@ test('no width utility uses a name shared by the spacing and container scales', 
 	assert.deepEqual(hits, [])
 })
 
+test("the bar's input borders clear 3:1 against the bar", () => {
+	// Non-text: the fields in the bar (screen widths, prefix) must read as
+	// fields. Static tokens, so one scheme is enough — but check both anyway.
+	for (const theme of [LIGHT, DARK]) {
+		const r = ratio(theme, 'bar-edge', 'bar')
+		assert.ok(r >= 3, `bar-edge on bar is ${r.toFixed(2)}:1, want >= 3`)
+	}
+})
+
 test('the success chip border is visible against its own fill', () => {
 	// Non-text, so SC 1.4.11's 3:1 rather than AAA.
 	for (const [scheme, theme] of [
@@ -177,6 +188,7 @@ test('the accent pair and the bar are fixed, not theme-dependent', () => {
 		'bar-muted',
 		'bar-line',
 		'bar-hover',
+		'bar-edge',
 	]) {
 		assert.equal(
 			LIGHT[token],
