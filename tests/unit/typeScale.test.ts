@@ -4,11 +4,11 @@ import {
 	DEFAULT_TYPE_CONFIG,
 	clampFor,
 	decodeConfig,
-	encodeConfig,
 	generateTypeScale,
 	pxToRem,
 	ratioName,
 	remDimension,
+	sanitizePrefix,
 	sizeAtViewport,
 	withPrefix,
 } from '../../src/utils/typeScale.ts'
@@ -86,10 +86,25 @@ test('withPrefix builds the variable-namespace fragment', () => {
 	assert.equal(withPrefix('brand'), 'brand-')
 })
 
-test('the type config survives a round trip through its hash segment', () => {
-	const config = { ...DEFAULT_TYPE_CONFIG, minFontSize: 17, maxRatio: 1.333 }
-	assert.equal(encodeConfig(config), '320,1440,17,20,1.2,1.333,5,2')
-	assert.deepEqual(decodeConfig(encodeConfig(config)), config)
+test('sanitizePrefix keeps what an export name can hold', () => {
+	assert.equal(sanitizePrefix('Brand Co'), 'brand-co')
+	assert.equal(sanitizePrefix('  -ds_2- '), 'ds-2')
+	assert.equal(sanitizePrefix('!!!'), '')
+})
+
+test('a type segment from before format 2 still opens', () => {
+	assert.deepEqual(decodeConfig('320,1440,17,20,1.2,1.333,5,2'), {
+		...DEFAULT_TYPE_CONFIG,
+		minFontSize: 17,
+		maxRatio: 1.333,
+	})
+	// A ratio below 1 or a fractional or negative step count is cleaned up.
+	assert.deepEqual(decodeConfig('320,1440,18,20,0.5,1.25,4.6,-1'), {
+		...DEFAULT_TYPE_CONFIG,
+		minRatio: 1,
+		stepsUp: 5,
+		stepsDown: 0,
+	})
 })
 
 test('a link from when the tool picked fonts still opens its scale', () => {

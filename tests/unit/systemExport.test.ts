@@ -3,29 +3,14 @@ import assert from 'node:assert/strict'
 import {
 	FIGMA_COLLECTIONS,
 	FIGMA_UNSUPPORTED,
-	STORAGE_KEYS,
-	decodeSystemHash,
 	defaultPalette,
-	encodeSystemHash,
-	readSavedSystem,
 	systemCss,
 	systemTokenFiles,
 	type SystemState,
 } from '../../src/utils/systemExport.ts'
-import { colorUtils } from '../../src/utils/colorUtils.ts'
-import {
-	DEFAULT_TYPE_CONFIG,
-	encodeConfig,
-} from '../../src/utils/typeScale.ts'
-import {
-	DEFAULT_GRID,
-	DEFAULT_SPACE,
-	encodeSpaceGrid,
-} from '../../src/utils/spaceScale.ts'
-import {
-	DEFAULT_FOUNDATIONS,
-	encodeFoundations,
-} from '../../src/utils/foundations.ts'
+import { DEFAULT_TYPE_CONFIG } from '../../src/utils/typeScale.ts'
+import { DEFAULT_GRID, DEFAULT_SPACE } from '../../src/utils/spaceScale.ts'
+import { DEFAULT_FOUNDATIONS } from '../../src/utils/foundations.ts'
 
 const state = (): SystemState => ({
 	palette: defaultPalette(),
@@ -130,23 +115,6 @@ test('motion is gone from every export, and Base holds radii and borders only', 
 	assert.ok(!/--duration-|--ease-/.test(css), 'no duration or easing variables')
 })
 
-test('an autosave from when motion was picked is not mistaken for an edit', () => {
-	// The old 9-part foundations save carried three durations. Untouched, it
-	// must not raise the restore banner just because its string is longer.
-	const store: Record<string, string> = {
-		[STORAGE_KEYS.foundations]: '8|1|3|1|150|250|400|000000|000000',
-	}
-	const g = globalThis as unknown as { window?: unknown }
-	g.window = { localStorage: { getItem: (k: string) => store[k] ?? null } }
-	try {
-		assert.equal(readSavedSystem(), null)
-		store[STORAGE_KEYS.foundations] = '12|1|3|1|150|250|400|000000|000000'
-		assert.equal(readSavedSystem()?.foundations?.radiusBase, 12)
-	} finally {
-		delete g.window
-	}
-})
-
 test('no export carries font tokens now that fonts are not picked here', () => {
 	// Emitting default stacks nobody chose would put a `font/heading =
 	// system-ui` variable in Figma and --font-* lines in the CSS.
@@ -161,23 +129,6 @@ test('no export carries font tokens now that fonts are not picked here', () => {
 	const css = systemCss(state())
 	assert.ok(!/--font-/.test(css), 'no --font-* variables')
 	assert.ok(!css.includes('@import'), 'no font @imports')
-})
-
-test('an autosave from when fonts were picked is not mistaken for an edit', () => {
-	// The old type save carried |stacks after the numbers. Untouched, it must
-	// not raise the restore banner just because its string is longer.
-	const store: Record<string, string> = {
-		[STORAGE_KEYS.type]: `${encodeConfig(DEFAULT_TYPE_CONFIG)}|system-ui|system-ui|ui-monospace|`,
-	}
-	const g = globalThis as unknown as { window?: unknown }
-	g.window = { localStorage: { getItem: (k: string) => store[k] ?? null } }
-	try {
-		assert.equal(readSavedSystem(), null)
-		store[STORAGE_KEYS.type] = `${encodeConfig({ ...DEFAULT_TYPE_CONFIG, maxFontSize: 22 })}|system-ui|system-ui|ui-monospace|`
-		assert.equal(readSavedSystem()?.type?.maxFontSize, 22)
-	} finally {
-		delete g.window
-	}
 })
 
 test('token types Figma has no variable for are dropped entirely', () => {
@@ -220,45 +171,4 @@ test('a prefix nests inside every mode file rather than clobbering it', () => {
 			`${file.filename} should nest under the prefix`
 		)
 	}
-})
-
-test('the system hash omits segments that match the defaults', () => {
-	const defaults = {
-		p: colorUtils.encodePalette(defaultPalette()),
-		t: encodeConfig(DEFAULT_TYPE_CONFIG),
-		s: encodeSpaceGrid(DEFAULT_SPACE, DEFAULT_GRID),
-		f: encodeFoundations(DEFAULT_FOUNDATIONS),
-	}
-	// An untouched system keeps the URL clean.
-	assert.equal(encodeSystemHash(defaults), '')
-	// Edit one section and only that segment appears.
-	const edited = encodeSystemHash({ ...defaults, p: 'blue:1E4D8C' })
-	assert.equal(edited, 'p=blue:1E4D8C')
-})
-
-test('a full system hash round-trips through decode', () => {
-	const encoded = encodeSystemHash({
-		p: colorUtils.encodePalette([{ name: 'blue', color: '#1E4D8C' }]),
-		t: encodeConfig({ ...DEFAULT_TYPE_CONFIG, maxFontSize: 22 }),
-		s: encodeSpaceGrid(DEFAULT_SPACE, { ...DEFAULT_GRID, columns: 16 }),
-		f: encodeFoundations({ ...DEFAULT_FOUNDATIONS, radiusBase: 12 }),
-	})
-	const parts = decodeSystemHash(encoded)
-	assert.ok(parts)
-	assert.deepEqual(parts.palette, [{ name: 'blue', color: '#1E4D8C' }])
-	assert.equal(parts.type?.maxFontSize, 22)
-	assert.equal(parts.spaceGrid?.grid.columns, 16)
-	assert.equal(parts.foundations?.radiusBase, 12)
-})
-
-test('a legacy single-segment hash parses as one segment', () => {
-	const parts = decodeSystemHash('t=320,1200,18,20,1.2,1.25,5,2')
-	assert.ok(parts)
-	assert.ok(parts.type)
-	assert.equal(parts.type.maxViewport, 1200)
-})
-
-test('a hash with nothing valid decodes to null', () => {
-	assert.equal(decodeSystemHash(''), null)
-	assert.equal(decodeSystemHash('garbage'), null)
 })

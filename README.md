@@ -31,9 +31,10 @@ variables, a CSS file, and a Markdown style guide:
   mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style
   guide, each with Preview / Copy / Download.
 
-Everything you set lives in the URL hash
-(`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so a shared link reopens
-your exact system; old per-tool links (`/type#t=…`) still redirect and load.
+Everything you set, the variable prefix included, lives in the URL hash
+(`#v=2&colors=…&screens=…&prefix=…`: named fields, defaults left out), so a
+shared link reopens your exact system; older links (`#p=…&t=…`, and the
+per-tool `/type#t=…`) still open.
 The nav along the top jumps between sections; a bar along the bottom holds
 the tools that aren't any one section's: undo/redo, the saved state, the
 screen widths and variable prefix (labelled fields, right in the bar), vision
@@ -108,11 +109,13 @@ The CSS row also picks how colors are written: **Hex**, **HSL**, or **RGB**.
 
 ### 🔗 Share, save & undo
 
--   Your whole system lives in the URL hash
-    (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so editing updates
-    the link live and a shared link reopens the exact state. **Share** in the
-    bar copies it. Also autosaved to `localStorage` (the bar says **Saved**)
-    — come back later and the tool offers to restore your last session.
+-   Your whole system, and the variable prefix, lives in the URL hash
+    (`#v=2&colors=…&prefix=…&ratio=…`: one named field per setting you
+    changed), so editing updates the link live and a shared link reopens
+    the exact state, names included. **Share** in the bar copies it. The
+    same string is autosaved to `localStorage` (the bar says **Saved**) —
+    come back later and the tool offers to restore your last session.
+    Links and saves from before this format still open.
 -   **Undo / Redo** in the bar, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, step
     through every change on the page. Quick runs of edits (typing a value,
     dragging a color picker) undo as one step. Removing a color or resetting

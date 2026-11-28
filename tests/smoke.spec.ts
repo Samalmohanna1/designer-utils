@@ -448,13 +448,59 @@ test('legacy per-tool links redirect, keep their state, and unify the viewport',
 	page,
 }) => {
 	await page.goto(`${BASE}/type#t=320,1200,18,20,1.2,1.25,5,2`)
-	// The stub replaces to /?go=type + hash; the island then drops the query.
-	await page.waitForURL(/\/#t=320,1200/)
+	// The stub replaces to /?go=type + hash; the island drops the query, loads
+	// the old segment, and writes the link back out in format 2.
+	await page.waitForURL(/\/#v=2&screens=320,1200$/)
 	await expect(page.locator('#type')).toBeInViewport()
 	// The legacy segment's viewport anchors landed in the shared control…
 	await expect(page.getByLabel('Desktop width')).toHaveValue('1200')
 	// …and were stamped onto the space config too (one viewport everywhere).
 	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
+})
+
+test('the link carries the variable prefix, so a reload keeps it', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	const prefix = bar.getByRole('textbox', { name: 'Variable prefix' })
+	await prefix.fill('Brand Co')
+	await expect(page).toHaveURL(/#v=2&prefix=brand-co$/)
+
+	await page.reload()
+	await awaitHydrated(page)
+	await expect(prefix).toHaveValue('brand-co')
+	await expect(await previewCode(page, 'CSS')).toContainText('--brand-co-blue-500')
+
+	// It's part of the system now, so Undo takes it back too.
+	await prefix.fill('brand-new')
+	await bar.getByRole('button', { name: 'Undo' }).click()
+	await expect(prefix).toHaveValue('brand-co')
+})
+
+test('a saved system offers to restore, from either save format', async ({
+	context,
+}) => {
+	for (const [save, prefix] of [
+		[{ 'designer-utils:system': 'v=2&colors=red:E11D48&prefix=brand' }, 'brand'],
+		// One key per section, as the autosave wrote them before format 2.
+		[{ 'color-scale-generator:palette': 'red:E11D48' }, ''],
+	] as const) {
+		const page = await context.newPage()
+		await page.addInitScript((entries) => {
+			localStorage.clear()
+			for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v)
+		}, save)
+		await page.goto(BASE)
+		await awaitHydrated(page)
+		await page.getByRole('button', { name: 'Restore' }).click()
+		await expect(page.getByLabel('Color name').first()).toHaveValue('red')
+		await expect(
+			page.locator('#app-bar').getByRole('textbox', { name: 'Variable prefix' })
+		).toHaveValue(prefix)
+		await page.close()
+	}
 })
 
 test('the bar undoes and redoes edits, by button and by keyboard', async ({

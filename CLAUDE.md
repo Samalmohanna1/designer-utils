@@ -63,13 +63,13 @@ What the color section does, top to bottom:
    with WCAG text-on-white/black notes), with one-click copy or download.
    (A Tailwind 4 `@theme` format was dropped 2026-11-28.) One optional variable prefix
    covers both (see **Variable prefix**).
-4. **Share.** The whole system lives in the URL hash
-   (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`, default segments
-   omitted), so editing updates the link live and a shared link reopens the
-   exact state; the bar's **Share** copies it. Also autosaved to
-   `localStorage` (written, but not
-   auto-restored — the URL or the default wins on load). See the **State
-   sharing** glossary entry.
+4. **Share.** The whole system — and the variable prefix — lives in the
+   URL hash as named fields (`#v=2&colors=blue:5799DB&prefix=brand&…`,
+   defaults omitted), so editing updates the link live and a shared link
+   reopens the exact state; the bar's **Share** copies it. The same string
+   is autosaved to `localStorage` (written, but not auto-restored — the URL
+   or the default wins on load). See the **State sharing** glossary
+   entry.
 
 Deployed at <https://tools.myol-creative.com/>. There is no backend — it's a
 fully static Astro site with a client-rendered React island.
@@ -130,8 +130,8 @@ src/
     SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
     buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height.
     SiteFooter.astro      Shared footer (the author credit link).
-    DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations, plus the export prefix), the undo history, the combined hash sync + per-key autosaves (and their saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
-    GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the screen widths and variable prefix as labelled fields, the vision-simulation chip + Vision popover, and Share.
+    DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations and the variable prefix, as one Snapshot), the undo history, the hash sync + autosave of that snapshot as one string (and its saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
+    GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the screen widths and variable prefix as labelled fields (the prefix keeps a typed draft, committing the sanitized form), the vision-simulation chip + Vision popover, and Share.
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
     ColorInput.tsx        Name field + native color picker + HexInput for one scale.
     HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
@@ -155,7 +155,8 @@ src/
     typeScale.ts          Fluid type-scale math: step sizes + clamp() builder + named ratios + CSS/Tokens emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
     spaceScale.ts         Fluid space + grid math: T-shirt sizes + one-up pairs + column/grid calc + CSS/Tokens emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
     foundations.ts        Radii/borders/elevation math + CSS/Tokens emitters + the shadows SVG for Figma. The one place foundations logic lives.
-    systemExport.ts       The whole-system merge (CSS/Markdown/DTCG) + the combined hash codec (encodeSystemHash/decodeSystemHash) + readSavedSystem for the restore banner. Owns the STORAGE_KEYS.
+    systemExport.ts       The whole-system merge (CSS/Markdown/DTCG): SystemState, systemCss / systemMarkdown / systemTokenFiles, and the Figma shaping.
+    systemLink.ts         The share link and autosave: format 2's named fields (encodeSystem / decodeSystem), the reader for links and saves from before it, readSavedSystem for the restore banner, and the STORAGE_KEY.
     clipboard.ts          copySvg: writes an SVG to the clipboard as text/plain + image/svg+xml (Figma paste). Shared by ColorSection + ContrastChecker.
     download.ts           downloadFile: saves a string or bytes as a file via a Blob URL (MIME type from the extension). Used by the export section.
     zip.ts                zipFiles: a hand-rolled store-only .zip writer (CRC-32, UTF-8 names) for the Figma download — no dependency.
@@ -167,7 +168,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -389,6 +390,10 @@ in the foreground and independent of any dev server the user is running.
   filled). The bottom bar is tools (undo, status, the global fields,
   vision, share). Don't put a jump-to-section in the bar or a tool in the
   nav.
+- **Secondary text is `black-400`.** Units, px readouts, and step labels
+  included: `black-300` only reaches AA, and theme.test.ts fails on any
+  `text-black-50…300` in `src/`. The lighter ink steps are for lines and
+  fills.
 - **Accessibility beyond contrast:** semantic HTML first, ARIA only when needed.
   Every form control has a label (note `ColorInput` uses an `sr-only` label and
   the bar's fields use `htmlFor`). Keyboard navigation and visible
@@ -543,7 +548,8 @@ the live page reflects the merged commit before calling anything fixed.
   in dark mode. The Vision popover uses the page's own surface tokens.
 - **Undo history** — [history.ts](./src/utils/history.ts) holds the rules
   as pure transitions and [useUndoHistory](./src/hooks/useUndoHistory.ts)
-  wires them to `DesignSystemApp`'s snapshot. Every snapshot change is a
+  wires them to `DesignSystemApp`'s snapshot (every section, plus the
+  variable prefix). Every snapshot change is a
   step, except that edits within `COALESCE_MS` (600ms) of the last merge into
   one — typing "120" or dragging a picker is one undo. Undo/redo write the
   stored snapshot back through `applySnapshot`; the hook recognizes the
@@ -636,28 +642,44 @@ the live page reflects the merged commit before calling anything fixed.
   (`location.replace('/?go=<section>' + location.hash)`) that keep their OG
   cards for old social shares; the island scrolls to `?go=` on mount and
   strips the query.
-- **State sharing** — the whole system serializes into one URL hash of
-  &-joined segments, `#p=<palette>&t=<type>&s=<space>&f=<foundations>`
-  (`systemExport.encodeSystemHash`/`decodeSystemHash`; segment keys match the
-  old per-page prefixes so legacy single-tool links parse as one-segment
-  hashes; segments equal to the default encoding are omitted). Segment values
-  never contain a raw `&`: palette names are slugified, the rest are numbers
-  and hexes — and `useHashSync` passes the raw hash
-  to `decode` (URI-decoding is the decoder's job, per segment). The palette
-  segment is `name:hex,…` (`colorUtils.encodePalette`/`decodePalette`). The
-  `useHashSync` hook does mount read → `hydrated` ref gate → `replaceState`
-  live-sync, and **writes nothing until the value actually changes** (a
-  `lastSynced` baseline seeded on mount): a mount-time `replaceState` would
-  abort an in-flight nav click — so a fresh page keeps a clean URL until the
-  first edit. Each section also autosaves under its own localStorage key
-  (`useAutosave` + `systemExport.STORAGE_KEYS`, same write-on-change
-  semantics); the autosave is **not** auto-restored, but when a previous
-  session's save differs from the defaults and the URL carries no state, a
-  banner offers to restore the whole system (`readSavedSystem`, read in a
-  lazy initializer). Shared scales load with `nameEdited: false` (the shared
-  name is shown, but recoloring re-derives it from the hue until the
-  recipient types one). Malformed segments are dropped; if nothing valid
-  decodes, the defaults load.
+- **State sharing** — the whole system (plus the variable prefix) is one
+  string, [systemLink.ts](./src/utils/systemLink.ts)'s `encodeSystem` /
+  `decodeSystem`, held by both the URL hash and the autosave. **Format 2**
+  (since 2026-11-28) is `v=2` followed by named fields, each omitted while it
+  matches the default: `colors` (`name:HEX,…`, via
+  `colorUtils.encodePalette`), `screens`, `prefix`, `body`, `ratio`,
+  `steps`, `space`, `container`, `gutter`, `columns`, `column-round`,
+  `radius`, `border`, `border-sizes`, `shadow-intensity`, `shadow-color`
+  (light,dark). Pairs are `mobile,desktop`. So an untouched system is the
+  empty string, a small edit is a short readable link, and a new field —
+  phase 3's ladders — is one more name that older links simply lack (it
+  keeps its default). `v` changes only when an existing field's meaning
+  does; a version the page doesn't know decodes to null. Each field
+  validates on its own (finite, non-negative numbers, then the engine's
+  `saneTypeConfig` / `saneGrid` / `saneFoundations` clamps), so one bad
+  field keeps its default and the rest still load; values are URI-decoded
+  first, for links a chat app percent-encoded. A string with **no `v`** is
+  the format before it: one positional segment per section
+  (`#p=…&t=…&s=…&f=…`) read by the engines' legacy decoders
+  (`decodePalette`, `decodeConfig`, `decodeSpaceGrid`, `decodeFoundations`
+  — their encoders are gone), with each segment's own screen widths
+  unified (type's win, then space's). An old link loads, then the URL
+  moves to format 2 on the next render. `decodeSystem` returns null for a
+  string holding nothing valid *or only the defaults* — there's nothing to
+  load, and nothing to offer to restore. The `useHashSync` hook does mount
+  read → `hydrated` ref gate → `replaceState` live-sync, and **writes
+  nothing until the value actually changes** (a `lastSynced` baseline
+  seeded on mount): a mount-time `replaceState` would abort an in-flight
+  nav click — so a fresh page keeps a clean URL until the first edit. The
+  autosave is one localStorage key (`STORAGE_KEY`,
+  `designer-utils:system`, same write-on-change semantics via
+  `useAutosave`); it is **not** auto-restored, but when the URL carries no
+  state and `readSavedSystem` finds a non-default save, a banner offers to
+  restore it (read in a lazy initializer). Before format 2 each section
+  saved under its own key; `readSavedSystem` reads those only while the new
+  key has never been written. Shared scales load with `nameEdited: false`
+  (the shared name is shown, but recoloring re-derives it from the hue until
+  the recipient types one).
 - **Type Scale** — the type section
   ([TypeSection](./src/components/TypeSection.tsx) at `#type`). Math lives in
   [typeScale.ts](./src/utils/typeScale.ts) (the engine, mirroring
@@ -678,25 +700,26 @@ the live page reflects the merged commit before calling anything fixed.
   inputs. Engine emitters (consumed by the Export section): `toCss`
   (`--step-N` clamps), `typeTokensObject`
   (DTCG `font-size` dimensions under `min`/`max` — see **Fluid values as
-  tokens**). The config serializes to the `t=` segment (`encodeConfig` /
-  `decodeConfig`: eight comma-joined numbers).
+  tokens**). In the link it's the `body`, `ratio`, and `steps` fields;
+  `decodeConfig` still reads the pre-format-2 `t=` segment (eight
+  comma-joined numbers).
   **Font picking was removed (2026-11-28)** — heading/body/mono stacks,
   Google Fonts, a custom stylesheet URL, and weights — because it wasn't
   helping the main job (set up the system, import it into Figma, drop the
   CSS into a codebase), and exporting stacks nobody chose put
   `system-ui` variables in Figma. It lives in git history if it comes back.
   Links and autosaves from that era carried `|heading|body|mono|url` after
-  the numbers: `decodeConfig` ignores those parts, and `readSavedSystem`
-  compares a decode/encode round trip (not the raw string) so an untouched
-  old save doesn't raise the restore banner.
+  the numbers: `decodeConfig` ignores those parts, and since an untouched
+  one decodes to the defaults, it doesn't raise the restore banner.
 - **Shared viewport** — ONE viewport range control (the **Screen widths**
   fields in the bar) drives every fluid scale. The anchors still live inside
-  `TypeScaleConfig`, `SpaceConfig`, and `GridConfig` (the engines and the
-  serialized segments need them there) but are only ever written together by
-  `DesignSystemApp.setViewport`, so they can't drift. On hash/autosave load,
-  `snapshotFromParts` unifies them (a type segment's anchors win, then
-  space's) — a legacy single-tool link therefore sets the viewport for the
-  whole page. The type/space sections show the current anchors in their
+  `TypeScaleConfig`, `SpaceConfig`, and `GridConfig` (the engines need them
+  there) but are only ever written together by
+  `DesignSystemApp.setViewport`, so they can't drift. The link carries them
+  once (`screens`); an old link carried them in each segment, and the
+  legacy reader unifies them (a type segment's anchors win, then space's)
+  — a legacy single-tool link therefore sets the viewport for the whole
+  page. The type/space sections show the current anchors in their
   legends and hints (`Desktop (1440px)`, "Grows to this by 1440px") but have
   no viewport inputs of their own. The control itself is labeled **Mobile
   width** / **Desktop width**.
@@ -727,9 +750,11 @@ the live page reflects the merged commit before calling anything fixed.
   Preview swatches/bars draw in the user's first scale color (`previewColor` from
   `DesignSystemApp`, also used by the radii preview — so the
   previews show the user's system, not the site's blue); size rows show px
-  and rem. The config serializes to the `s=` segment
-  (`encodeSpaceGrid`/`decodeSpaceGrid`, ten numbers). Output matches
-  utopia.fyi for the same inputs.
+  and rem. In the link it's the `space`, `container`, `gutter`, `columns`,
+  and `column-round` fields; `decodeSpaceGrid` still reads the
+  pre-format-2 `s=` segment (ten numbers, one of them a column max width
+  the grid never used — gone from `GridConfig`). Output matches utopia.fyi
+  for the same inputs.
 
 - **Foundations** — the foundations section
   ([FoundationsSection](./src/components/FoundationsSection.tsx) at
@@ -759,15 +784,16 @@ the live page reflects the merged commit before calling anything fixed.
   CSS, the tokens, and the Figma paste. Engine emitters (consumed by the
   Export section): `toCss` (`:root` plus a dark elevation override) and
   `foundationsTokensObject` (DTCG: px dimensions, `shadow` composites under
-  `light`/`dark`). Config serializes to the `f=` segment
-  (`encodeFoundations`/`decodeFoundations`, six pipe-separated parts — four
-  numbers, the light shadow hex, then the dark one). Every older format
-  still decodes, ignoring what the system no longer has: 9 parts (three
+  `light`/`dark`). In the link it's the `radius`, `border`,
+  `border-sizes`, `shadow-intensity`, and `shadow-color` fields.
+  `decodeFoundations` still reads every pre-format-2 `f=` segment,
+  ignoring what the system no longer has: 6 parts (four numbers, the light
+  shadow hex, then the dark one — the last written), 9 parts (three
   durations between the numbers and hexes), 8 parts (the same, before a
   dark tint — dark falls back to the light hex, so those links render as
-  they used to), and the legacy 10-part one that carried font stacks.
-  `readSavedSystem` compares a decode/encode round trip, so an untouched
-  9-part autosave doesn't raise the restore banner.
+  they used to), and the legacy 10-part one that carried font stacks. An
+  untouched 9-part autosave decodes to the defaults, so it doesn't raise
+  the restore banner.
 - **Unified system export** — THE export surface, the last section
   ([ExportSection.tsx](./src/components/ExportSection.tsx) over
   [systemExport.ts](./src/utils/systemExport.ts)); no other section has an
@@ -785,9 +811,12 @@ the live page reflects the merged commit before calling anything fixed.
   one file per Figma mode, because the importer takes one file at a time (see
   **Figma-ready token files**).
 - **Variable prefix** — one optional prefix, typed into the bar
-  (sanitized slug-safe in `GlobalBar`), held by `DesignSystemApp`, and
-  shared by For Figma and For code. It isn't part of the hash — it shapes the
-  export, not the system. The CSS prepends it to every variable
+  (`typeScale.sanitizePrefix` makes it slug-safe; the field keeps the typed
+  draft, so a trailing hyphen can be typed on the way to `brand-co`), held
+  by `DesignSystemApp` as part of the snapshot, and shared by For Figma and
+  For code. Since format 2 the link and the autosave carry it (`prefix=`),
+  so a teammate who opens a link exports the same names, and undo covers
+  it like any other edit. The CSS prepends it to every variable
   (`--brand-blue-500`, `--brand-step-0`, `--brand-space-s`,
   `--brand-radius-md`); the DTCG format nests a
   `<prefix>` group inside each mode group (paths like

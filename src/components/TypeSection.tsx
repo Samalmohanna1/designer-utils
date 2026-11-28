@@ -307,7 +307,7 @@ const TypeSection: React.FC<{
 								className='flex items-baseline justify-between gap-s border-b border-black-100 pb-2xs'
 							>
 								<span className='flex items-baseline gap-2xs min-w-0'>
-									<span className='text-step--2 text-black-300 font-roboto-condensed uppercase tracking-tight shrink-0'>
+									<span className='text-step--2 text-black-400 font-roboto-condensed uppercase tracking-tight shrink-0'>
 										Step {s.step}
 									</span>
 									<span
@@ -320,7 +320,7 @@ const TypeSection: React.FC<{
 										</span>
 									</span>
 								</span>
-								<span className='text-step--2 text-black-300 font-mono tabular-nums shrink-0'>
+								<span className='text-step--2 text-black-400 font-mono tabular-nums shrink-0'>
 									{px.toFixed(2)}px · {pxToRem(px)}
 								</span>
 							</li>
