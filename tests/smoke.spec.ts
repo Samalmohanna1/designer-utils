@@ -1,6 +1,7 @@
 import { test, expect, type Download, type Page } from '@playwright/test'
 
-const BASE = 'http://localhost:4321'
+// Matches playwright.config.ts, which reads the same override.
+const BASE = `http://localhost:${process.env.E2E_PORT ?? 4321}`
 
 // Pick a Format in the export section ("Format", not "Color Format", which is
 // a separate selector). The block only reacts once the island has hydrated —
@@ -180,6 +181,49 @@ test('foundations previews every layer and offers every palette shade for shadow
 	expect(tints[0]).not.toBe(tints[1])
 })
 
+test('the shadow color shows its current value and takes a typed hex', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const foundations = page.locator('#foundations')
+	const picker = foundations.locator('#shadow-color-light')
+	const hex = foundations.getByLabel('Light shadow color hex')
+	await expect(hex).toHaveValue('#000000')
+	// Nothing beside the picker can be mistaken for a current-color readout.
+	await expect(
+		foundations.getByRole('button', { name: /shadow color black/ })
+	).toHaveCount(0)
+
+	// A typed custom color drives the picker and the export.
+	await hex.fill('3ADD8A')
+	// WebKit keeps the case it was given; Chromium/Firefox lowercase it.
+	await expect(picker).toHaveValue(/^#3add8a$/i)
+	await expect(page.locator('pre code')).toContainText(
+		'--elevation-1: 0px 1px 2px 0px rgba(58, 221, 138'
+	)
+
+	// A palette swatch shows up in the hex field too.
+	const swatch = foundations.getByLabel(/^Light shadow color blue-300,/)
+	const swatchHex = (await swatch.getAttribute('aria-label'))!.split(', ')[1]
+	await swatch.click()
+	await expect(hex).toHaveValue(swatchHex)
+	await expect(picker).toHaveValue(new RegExp(`^${swatchHex}$`, 'i'))
+})
+
+test('the Foundations link to Export keeps the state in the URL', async ({
+	page,
+}) => {
+	await page.goto(`${BASE}/#p=red:E11D48`)
+	await awaitHydrated(page)
+	await page
+		.locator('#foundations')
+		.getByRole('link', { name: 'Export' })
+		.click()
+	await expect(page.locator('#export')).toBeInViewport()
+	expect(new URL(page.url()).hash).toBe('#p=red:E11D48')
+})
+
 test('export section merges every layer into one CSS file', async ({
 	page,
 }) => {
@@ -251,14 +295,23 @@ test('export saves one json download per mode', async ({ page }) => {
 	expect(parsed.blue['500'].$type).toBe('color')
 })
 
-test('the other formats still download a single txt file', async ({ page }) => {
+test('the code formats download with their real extensions', async ({
+	page,
+}) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	const [download] = await Promise.all([
+	const [css] = await Promise.all([
 		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download .txt' }).click(),
+		page.getByRole('button', { name: 'Download .css' }).click(),
 	])
-	expect(download.suggestedFilename()).toBe('design-system-css.txt')
+	expect(css.suggestedFilename()).toBe('design-system.css')
+
+	await selectFormat(page, 'markdown')
+	const [markdown] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download .md' }).click(),
+	])
+	expect(markdown.suggestedFilename()).toBe('design-system.md')
 })
 
 test('legacy per-tool links redirect, keep their state, and unify the viewport', async ({

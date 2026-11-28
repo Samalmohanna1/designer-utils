@@ -121,7 +121,8 @@ src/
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations), the shared viewport control, the combined hash sync + per-key autosaves, the restore banner, and the /?go= scroll. Composes the five sections.
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
-    ColorInput.tsx        Hex text field + native color picker for one scale. Validates #RRGGBB.
+    ColorInput.tsx        Name field + native color picker + HexInput for one scale.
+    HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
     ShadeRamp.tsx         Renders the 10 swatches (50–900) for one base color (renamed from ColorScale.tsx — collided with the ColorScale type).
     ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards; the whole grid copies as one SVG.
     TypeSection.tsx       Type section (was TypeScale.tsx). Fonts FIRST (presets incl. Google Fonts + custom stylesheet URL, preview <link> management), then scale controls + preview (specimen renders in the chosen heading stack).
@@ -233,7 +234,7 @@ Current dependencies and why:
 | `npm run preview` | Serve the built output locally. |
 | `npm test` | Unit tests then e2e. |
 | `npm run test:unit` | Engine unit tests on Node's built-in runner (no browser, ~0.2s). |
-| `npm run test:e2e` | The Playwright suite (auto-starts `npm run dev -- --ignore-lock`, or reuses a server already on 4321). |
+| `npm run test:e2e` | The Playwright suite (auto-starts `npm run dev -- --ignore-lock`, or reuses a server already on 4321). If another project holds 4321 the suite would test *that* app — set `E2E_PORT=4399` (any free port) and it starts its own server there. |
 
 There is **no separate lint script.** Note `astro build` transpiles WITHOUT
 type-checking (esbuild strips types) — run `npm run typecheck` for the strict
@@ -477,8 +478,10 @@ the live page reflects the merged commit before calling anything fixed.
 - **Snippet download** — the export block pairs **Copy Code** with a
   **Download** button driven by a `files` prop (`download.ts`'s
   `DownloadFile[]`; a Blob URL + synthetic `<a download>`, no backend). The
-  CSS / Tailwind / Markdown formats pass one `design-system-<format>.txt`;
-  `tokens` passes the whole per-mode set and the button reads **Download N
+  code formats save under their real extensions so the file drops straight
+  into a codebase — `design-system.css`, `design-system-tailwind.css`,
+  `design-system.md` (`ExportSection`'s `CODE_FILENAMES`; `download.ts` maps
+  the extension to its MIME type); `tokens` passes the whole per-mode set and the button reads **Download N
   files** (`downloadAll` staggers them — browsers drop downloads fired in a
   tight loop, and Chrome asks once to allow multiple). Token files are
   `.json` with an `application/json` blob type, because Figma's importer
@@ -488,8 +491,11 @@ the live page reflects the merged commit before calling anything fixed.
   (`colorUtils.mirrorHexes` — 50↔900, 100↔800, …), so light tints become dark
   and vice versa, keeping hue/chroma. Where each format puts it: `cssDark` →
   `:root` plus a `@media (prefers-color-scheme: dark) { :root { … } }` override;
-  `tailwind4` → `@theme { … }` plus a `.dark { … }` override (class-based dark
-  variant); `markdown` → a **Dark** column in the per-color table; `tokens` →
+  `tailwind4` → `@theme { … }` plus a `.dark { … }` override, with
+  `systemTailwind` declaring `@custom-variant dark (&:where(.dark, .dark *))`
+  once at the top (after the font `@import`s) — Tailwind 4's `dark:` follows
+  `prefers-color-scheme` by default, so without it the token overrides and
+  the `dark:` utilities would answer to different switches; `markdown` → a **Dark** column in the per-color table; `tokens` →
   top-level `light` and `dark` groups, each `{ slug: { shade: { $type, $value } } }`.
 - **Single-page architecture** — the suite is ONE route (`/`) and ONE React
   island ([DesignSystemApp](./src/components/DesignSystemApp.tsx)) that owns
@@ -606,7 +612,11 @@ the live page reflects the merged commit before calling anything fixed.
   control, and **a shadow color per color mode** — `shadowColor` for light,
   `shadowColorDark` for dark — each pickable from **EVERY shade of every live
   scale** (the `palette` prop from `DesignSystemApp` — one swatch row per
-  scale, all 10 shades, plus black and a native picker). The two tints are
+  scale, all 10 shades, plus a native picker with a `HexInput` beside it —
+  both always show the current tint. There is deliberately no black swatch
+  or preset beside them: users read it as the current-color readout and
+  reported it "didn't update"; type `000000` to get back to the default).
+  The two tints are
   independent (both default to black, so a system that wants one tint just
   sets both the same); the section lays each mode's picker directly above the
   fixed `preview-*` panel it drives, two columns from `lg:` and stacked

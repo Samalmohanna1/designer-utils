@@ -73,11 +73,13 @@ The site follows your OS light/dark preference.
 ### 📋 Code export
 
 One **Export** section for the whole suite — live from everything you set
-above it — in four formats; copy with one click, or download:
+above it — in four formats; copy with one click, or download (`.css`, `.md`,
+or `.json`):
 
 -   **CSS + Dark Mode** — `:root` variables plus a `prefers-color-scheme: dark`
     block with the ramp mirrored.
--   **Tailwind 4** — `@theme` tokens, plus a `.dark` override.
+-   **Tailwind 4** — `@theme` tokens, plus a `.dark` override and the
+    `@custom-variant dark` line that puts Tailwind's `dark:` on the same class.
 -   **Markdown style guide** — a Hex + HSL table per color with WCAG
     text-on-white/black notes and a Dark column.
 -   **Design Tokens (DTCG 2025.10) JSON** — built for Figma's variable
@@ -130,7 +132,7 @@ npm run dev      # dev server at http://localhost:4321
 | `npm run typecheck` | Strict type check (the build alone doesn't type-check). |
 | `npm test` | Unit tests, then the end-to-end suite. |
 | `npm run test:unit` | Engine unit tests only (Node's built-in runner, no browser). |
-| `npm run test:e2e` | End-to-end suite only (Playwright). |
+| `npm run test:e2e` | End-to-end suite only (Playwright). Prefix `E2E_PORT=4399` if another app is already on port 4321. |
 
 ## 🛠 Built with
 

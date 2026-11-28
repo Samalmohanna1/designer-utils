@@ -51,7 +51,7 @@ const sanitizePrefix = (raw: string): string =>
 		.replace(/^-+|-+$/g, '')
 
 // The shared export panel: format selector(s), Prism-highlighted snippet, and
-// the Copy Code / Download .txt pair. Used by every tool so the export UX
+// the Copy Code / Download pair. Used by every tool so the export UX
 // stays identical across the suite.
 const ExportBlock: React.FC<ExportBlockProps> = ({
 	id,

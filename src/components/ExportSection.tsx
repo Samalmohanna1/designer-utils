@@ -23,6 +23,14 @@ const FORMATS = [
 	{ value: 'tokens', label: 'Design Tokens (JSON)' },
 ]
 
+// Real extensions, so a download drops straight into a codebase. (Tokens save
+// one .json per Figma mode instead — see systemTokenFiles.)
+const CODE_FILENAMES: Record<Exclude<ExportFormat, 'tokens'>, string> = {
+	css: 'design-system.css',
+	tailwind4: 'design-system-tailwind.css',
+	markdown: 'design-system.md',
+}
+
 // The one export surface for the whole suite. `system` is the live state of
 // every section above, so edits show up here instantly.
 const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
@@ -56,12 +64,12 @@ const ExportSection: React.FC<{ system: SystemState }> = ({ system }) => {
 
 	const files = useMemo(
 		() =>
-			isTokens
+			format === 'tokens'
 				? tokenFiles.map((f) => ({
 						filename: f.filename,
 						contents: f.json,
 				  }))
-				: [{ filename: `design-system-${format}.txt`, contents: code }],
+				: [{ filename: CODE_FILENAMES[format], contents: code }],
 		[isTokens, tokenFiles, format, code]
 	)
 

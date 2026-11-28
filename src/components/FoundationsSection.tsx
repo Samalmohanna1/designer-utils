@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
+import HexInput from './HexInput'
 import { colorUtils } from '../utils/colorUtils'
 import {
 	BORDER_LADDER,
@@ -115,7 +116,18 @@ const FoundationsSection: React.FC<{
 			<p className='text-step--1 mb-s max-w-prose'>
 				The token layers beyond color, type, and space: corner radii,
 				border widths, elevation, and motion. Grab everything from the{' '}
-				<a href='#export' className='underline font-bold'>
+				<a
+					href='#export'
+					onClick={(e) => {
+						// The URL hash carries the design-system state, so
+						// scroll rather than navigate (same as the site nav).
+						e.preventDefault()
+						document
+							.getElementById('export')
+							?.scrollIntoView({ behavior: 'smooth' })
+					}}
+					className='underline font-bold'
+				>
 					Export
 				</a>{' '}
 				section below.
@@ -245,7 +257,7 @@ const FoundationsSection: React.FC<{
 									>
 										Shadow color
 									</label>
-									<div className='flex items-center gap-2xs'>
+									<div className='flex flex-wrap items-center gap-2xs'>
 										<input
 											id={`shadow-color-${m.mode}`}
 											type='color'
@@ -258,10 +270,13 @@ const FoundationsSection: React.FC<{
 											}
 											className='h-9 w-16 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
 										/>
-										{swatchButton(m, {
-											label: 'black',
-											hex: '#000000',
-										})}
+										<HexInput
+											id={`shadow-hex-${m.mode}`}
+											label={`${m.label} shadow color hex`}
+											value={config[m.key]}
+											onChange={(hex) => set(m.key, hex)}
+											className='h-9 w-24'
+										/>
 									</div>
 								</div>
 								{shadowRows.map((row) => (
