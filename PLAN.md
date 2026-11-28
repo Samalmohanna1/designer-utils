@@ -59,7 +59,7 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phase 0 on branch `fix/foundations-export-bugs` · **Type:**
+**Status:** phase 0 shipped (#60); phase 1 next · **Type:**
 `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -86,7 +86,7 @@ look is over the top, and the bottom bar could do more.
   (one mode per file) — adopt `<Collection>-<Mode>.json` naming, and confirm
   the resulting mode name with one real import before building on it.
 
-#### Phase 0 — bugs (branch `fix/foundations-export-bugs`)
+#### Phase 0 — bugs (shipped in #60, `fix/foundations-export-bugs`)
 
 - [x] Shadow picker: the black square beside it read as a current-color
       readout that never changed. Replaced by a hex field (shared
