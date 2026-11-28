@@ -31,15 +31,18 @@ const ColorInput: React.FC<ColorInputProps> = ({
 
 	const inputId = `color-${autoName}`
 
+	// One width for the block: the name field fills it, and the hex field
+	// takes what the swatch leaves, so both rows end on the same edge
+	// whatever the (fluid) gap between swatch and hex comes to.
 	return (
-		<div className='space-y-3xs'>
+		<div className='w-36 space-y-3xs'>
 			<label htmlFor={`name-${inputId}`} className='sr-only'>
 				Color name
 			</label>
 			<input
 				type='text'
 				id={`name-${inputId}`}
-				className='h-8 w-36 px-2xs rounded-sm border border-black-100 bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600'
+				className='h-8 w-full px-2xs rounded-sm border border-black-100 bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600'
 				placeholder={autoName}
 				value={showExportSlug ? exportSlug : name}
 				onFocus={(e) => {
@@ -74,7 +77,7 @@ const ColorInput: React.FC<ColorInputProps> = ({
 					label='Hex code'
 					value={color}
 					onChange={onColorChange}
-					className='h-8 w-24'
+					className='h-8 min-w-0 flex-1'
 				/>
 			</div>
 		</div>

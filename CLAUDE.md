@@ -172,7 +172,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 

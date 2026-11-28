@@ -88,6 +88,20 @@ test('a shade copies its hex without the leading hash', async ({ page }) => {
 
 // The shade ramp has a ~649px floor (10 swatches at min-w-16), so it and the
 // scale row only go single-line at lg; at sm they overflowed the page.
+test("a scale's name and hex fields end on the same edge", async ({ page }) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const colors = page.locator('#colors')
+	// The hex field was a fixed width beside the swatch and a fluid gap, so
+	// it stopped 10px short of the name field above it.
+	for (const width of [390, 1280]) {
+		await page.setViewportSize({ width, height: 900 })
+		const name = (await colors.getByLabel('Color name').first().boundingBox())!
+		const hex = (await colors.getByLabel('Hex code').first().boundingBox())!
+		expect(Math.abs(name.x + name.width - (hex.x + hex.width))).toBeLessThan(0.5)
+	}
+})
+
 test('no horizontal scroll at any breakpoint', async ({ page }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
