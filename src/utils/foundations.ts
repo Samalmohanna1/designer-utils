@@ -7,61 +7,103 @@
 
 import { colorUtils } from './colorUtils.ts'
 import { withPrefix } from './typeScale.ts'
+import type { Ladder, LadderPreset } from './ladder.ts'
 
 export interface FoundationsConfig {
-	radiusBase: number // px — the `md` radius; the ladder scales off it
-	borderBase: number // px — the `s` width; the T-shirt ladder scales off it
-	borderSteps: number // how many T-shirt sizes to emit (1..BORDER_LADDER)
+	radiusBase: number // px — the 1× radius; every radius is a multiple of it
+	radii: Ladder // the radii between none and full
+	borderBase: number // px — the 1× width; every width is a multiple of it
+	borders: Ladder
 	shadowColor: string // hex — tint for every elevation shadow in light mode
 	shadowColorDark: string // hex — the dark-mode tint, picked independently
 	shadowIntensity: number // 0.5–2 multiplier on shadow opacity
 }
 
+// --- Corner radii ---
+// The ladder is everything between the two fixed ends: `none` (0) and
+// `full` (9999px, the pill/circle case), which every system has and which
+// aren't multiples of anything.
+export const RADIUS_ENDS = ['none', 'full'] as const
+
+export const RADIUS_PRESETS: readonly LadderPreset[] = [
+	{
+		name: 'T-shirt (sm–xl)',
+		stops: [
+			{ name: 'sm', multiplier: 0.5 },
+			{ name: 'md', multiplier: 1 },
+			{ name: 'lg', multiplier: 2 },
+			{ name: 'xl', multiplier: 4 },
+		],
+	},
+	{
+		name: 'Extended (xs–3xl)',
+		stops: [
+			{ name: 'xs', multiplier: 0.25 },
+			{ name: 'sm', multiplier: 0.5 },
+			{ name: 'md', multiplier: 1 },
+			{ name: 'lg', multiplier: 2 },
+			{ name: 'xl', multiplier: 4 },
+			{ name: '2xl', multiplier: 6 },
+			{ name: '3xl', multiplier: 8 },
+		],
+	},
+]
+
+// --- Border widths ---
+export const BORDER_PRESETS: readonly LadderPreset[] = [
+	{
+		name: 'Three (s–l)',
+		stops: [
+			{ name: 's', multiplier: 1 },
+			{ name: 'm', multiplier: 2 },
+			{ name: 'l', multiplier: 4 },
+		],
+	},
+	{
+		name: 'Seven (s–4xl)',
+		stops: [
+			{ name: 's', multiplier: 1 },
+			{ name: 'm', multiplier: 2 },
+			{ name: 'l', multiplier: 4 },
+			{ name: 'xl', multiplier: 6 },
+			{ name: '2xl', multiplier: 8 },
+			{ name: '3xl', multiplier: 12 },
+			{ name: '4xl', multiplier: 16 },
+		],
+	},
+]
+
+// Before the ladders, links said how many of the seven border sizes to ship.
+export const bordersFromCount = (count: number): Ladder => {
+	const seven = BORDER_PRESETS[1].stops
+	return seven.slice(0, Math.min(seven.length, Math.max(1, Math.round(count))))
+}
+
 export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
 	radiusBase: 8,
+	radii: RADIUS_PRESETS[0].stops,
 	borderBase: 1,
-	borderSteps: 3,
+	borders: BORDER_PRESETS[0].stops,
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
 }
-
-// --- Corner radii ---
-// Multipliers on the base (md). `full` is the pill/circle special case.
-export const RADIUS_SIZES: { label: string; multiplier: number | 'full' }[] = [
-	{ label: 'none', multiplier: 0 },
-	{ label: 'sm', multiplier: 0.5 },
-	{ label: 'md', multiplier: 1 },
-	{ label: 'lg', multiplier: 2 },
-	{ label: 'xl', multiplier: 4 },
-	{ label: 'full', multiplier: 'full' },
-]
 
 export interface RadiusToken {
 	label: string
 	px: number // 9999 for `full`
 }
 
-export const generateRadii = (config: FoundationsConfig): RadiusToken[] =>
-	RADIUS_SIZES.map(({ label, multiplier }) => ({
-		label,
-		px:
-			multiplier === 'full'
-				? 9999
-				: Math.round(config.radiusBase * multiplier * 100) / 100,
-	}))
+const times = (base: number, multiplier: number): number =>
+	Math.round(base * multiplier * 100) / 100
 
-// --- Border widths ---
-// T-shirt ladder off the base (`s`). borderSteps controls how many sizes are
-// emitted, so a system can grow past the default s/m/l.
-export const BORDER_LADDER: { label: string; multiplier: number }[] = [
-	{ label: 's', multiplier: 1 },
-	{ label: 'm', multiplier: 2 },
-	{ label: 'l', multiplier: 4 },
-	{ label: 'xl', multiplier: 6 },
-	{ label: '2xl', multiplier: 8 },
-	{ label: '3xl', multiplier: 12 },
-	{ label: '4xl', multiplier: 16 },
+export const generateRadii = (config: FoundationsConfig): RadiusToken[] => [
+	{ label: 'none', px: 0 },
+	...config.radii.map(({ name, multiplier }) => ({
+		label: name,
+		px: times(config.radiusBase, multiplier),
+	})),
+	{ label: 'full', px: 9999 },
 ]
 
 export interface BorderToken {
@@ -70,12 +112,9 @@ export interface BorderToken {
 }
 
 export const generateBorders = (config: FoundationsConfig): BorderToken[] =>
-	BORDER_LADDER.slice(
-		0,
-		Math.min(BORDER_LADDER.length, Math.max(1, Math.round(config.borderSteps)))
-	).map(({ label, multiplier }) => ({
-		label,
-		px: Math.round(config.borderBase * multiplier * 100) / 100,
+	config.borders.map(({ name, multiplier }) => ({
+		label: name,
+		px: times(config.borderBase, multiplier),
 	}))
 
 // --- Elevation ---
@@ -319,10 +358,7 @@ const elevationRowSvg = (
 
 // Both modes' elevation cards as one pasteable SVG.
 export const foundationsToSvg = (config: FoundationsConfig): string => {
-	const radius = Math.min(
-		CARD / 2,
-		generateRadii(config).find((r) => r.label === 'md')?.px ?? 8
-	)
+	const radius = Math.min(CARD / 2, config.radiusBase)
 	const light = elevationRowSvg(config, 'light', 0, radius)
 	const dark = elevationRowSvg(config, 'dark', light.height, radius)
 	return colorUtils.wrapSvg(
@@ -332,14 +368,9 @@ export const foundationsToSvg = (config: FoundationsConfig): string => {
 	)
 }
 
-// What a link can't be trusted with: the border ladder has only so many
-// sizes, and the intensity control runs 0.5–2.
+// What a link can't be trusted with: the intensity control runs 0.5–2.
 export const saneFoundations = (config: FoundationsConfig): FoundationsConfig => ({
 	...config,
-	borderSteps: Math.min(
-		BORDER_LADDER.length,
-		Math.max(1, Math.round(config.borderSteps))
-	),
 	shadowIntensity: Math.min(2, Math.max(0.5, config.shadowIntensity)),
 })
 
@@ -347,8 +378,10 @@ export const saneFoundations = (config: FoundationsConfig): FoundationsConfig =>
 // Share links and autosaves are written by utils/systemLink now. Before
 // that, foundations were pipe-separated: four numbers (radius base, border
 // base, border steps, shadow intensity), the light shadow hex, then the
-// dark one (no '#'). Every one of those formats still decodes, ignoring
-// what the system no longer has:
+// dark one (no '#'). The border steps say how many of the seven border
+// sizes to ship (bordersFromCount), and the radii are the default ladder.
+// Every one of those formats still decodes, ignoring what the system no
+// longer has:
 //   6 parts — the last one written;
 //   9 parts — the three motion durations sat between the numbers and hexes;
 //   8 parts — the same, before a separate dark tint (dark falls back to the
@@ -394,8 +427,9 @@ export const decodeFoundations = (
 	const [radiusBase, borderBase, borderSteps, shadowIntensity] = nums
 	return saneFoundations({
 		radiusBase,
+		radii: DEFAULT_FOUNDATIONS.radii,
 		borderBase,
-		borderSteps,
+		borders: bordersFromCount(borderSteps),
 		shadowIntensity,
 		shadowColor: `#${format.hex.toUpperCase()}`,
 		shadowColorDark: `#${format.darkHex.toUpperCase()}`,

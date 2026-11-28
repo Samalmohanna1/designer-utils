@@ -8,7 +8,7 @@ import {
 	pxToRem,
 	ratioName,
 	remDimension,
-	sanitizePrefix,
+	sanitizeName,
 	sizeAtViewport,
 	withPrefix,
 } from '../../src/utils/typeScale.ts'
@@ -86,10 +86,10 @@ test('withPrefix builds the variable-namespace fragment', () => {
 	assert.equal(withPrefix('brand'), 'brand-')
 })
 
-test('sanitizePrefix keeps what an export name can hold', () => {
-	assert.equal(sanitizePrefix('Brand Co'), 'brand-co')
-	assert.equal(sanitizePrefix('  -ds_2- '), 'ds-2')
-	assert.equal(sanitizePrefix('!!!'), '')
+test('sanitizeName keeps what a variable name can hold', () => {
+	assert.equal(sanitizeName('Brand Co'), 'brand-co')
+	assert.equal(sanitizeName('  -ds_2- '), 'ds-2')
+	assert.equal(sanitizeName('!!!'), '')
 })
 
 test('a type segment from before format 2 still opens', () => {

@@ -11,26 +11,48 @@ import {
 	withPrefix,
 	type DimensionToken,
 } from './typeScale.ts'
+import type { Ladder, LadderPreset } from './ladder.ts'
 
 export interface SpaceConfig {
 	minViewport: number // px
 	maxViewport: number // px
 	minBase: number // base space at the min viewport (px)
 	maxBase: number // base space at the max viewport (px)
+	sizes: Ladder // each size is base × its multiplier
 }
 
-// The T-shirt size ladder: label + multiplier applied to the base. With an 8pt
-// base (16) these land on a 4/8pt grid: 4 8 12 16 24 32 48 64 96.
-export const SPACE_SIZES: { label: string; multiplier: number }[] = [
-	{ label: '3xs', multiplier: 0.25 },
-	{ label: '2xs', multiplier: 0.5 },
-	{ label: 'xs', multiplier: 0.75 },
-	{ label: 's', multiplier: 1 },
-	{ label: 'm', multiplier: 1.5 },
-	{ label: 'l', multiplier: 2 },
-	{ label: 'xl', multiplier: 3 },
-	{ label: '2xl', multiplier: 4 },
-	{ label: '3xl', multiplier: 6 },
+// Two namings of the same multipliers. With an 8pt base (16) they land on a
+// 4/8pt grid: 4 8 12 16 24 32 48 64 96 — and the numbered names count those
+// 4px steps, the way Tailwind's spacing does.
+export const SPACE_PRESETS: readonly LadderPreset[] = [
+	{
+		name: 'T-shirt (3xs–3xl)',
+		stops: [
+			{ name: '3xs', multiplier: 0.25 },
+			{ name: '2xs', multiplier: 0.5 },
+			{ name: 'xs', multiplier: 0.75 },
+			{ name: 's', multiplier: 1 },
+			{ name: 'm', multiplier: 1.5 },
+			{ name: 'l', multiplier: 2 },
+			{ name: 'xl', multiplier: 3 },
+			{ name: '2xl', multiplier: 4 },
+			{ name: '3xl', multiplier: 6 },
+		],
+	},
+	{
+		name: 'Numbered (1–24)',
+		stops: [
+			{ name: '1', multiplier: 0.25 },
+			{ name: '2', multiplier: 0.5 },
+			{ name: '3', multiplier: 0.75 },
+			{ name: '4', multiplier: 1 },
+			{ name: '6', multiplier: 1.5 },
+			{ name: '8', multiplier: 2 },
+			{ name: '12', multiplier: 3 },
+			{ name: '16', multiplier: 4 },
+			{ name: '24', multiplier: 6 },
+		],
+	},
 ]
 
 // 8pt-grid defaults (viewport 320–1440 per the project default) — also the
@@ -40,6 +62,7 @@ export const DEFAULT_SPACE: SpaceConfig = {
 	maxViewport: 1440,
 	minBase: 16,
 	maxBase: 20,
+	sizes: SPACE_PRESETS[0].stops,
 }
 
 export interface SpaceSize {
@@ -62,11 +85,11 @@ export interface SpacePair {
 // Every size as { label, multiplier, min px, max px, clamp() }.
 export const generateSpaceSizes = (config: SpaceConfig): SpaceSize[] => {
 	const { minViewport, maxViewport, minBase, maxBase } = config
-	return SPACE_SIZES.map(({ label, multiplier }) => {
+	return config.sizes.map(({ name, multiplier }) => {
 		const minSize = minBase * multiplier
 		const maxSize = maxBase * multiplier
 		return {
-			label,
+			label: name,
 			multiplier,
 			minSize,
 			maxSize,
@@ -75,8 +98,9 @@ export const generateSpaceSizes = (config: SpaceConfig): SpaceSize[] => {
 	})
 }
 
-// One-up pairs (3xs-2xs, 2xs-xs, …): fluid from the smaller size's @min to the
-// larger size's @max, so spacing grows a notch as the viewport widens.
+// One-up pairs (3xs-2xs, 2xs-xs, …), in ladder order: fluid from the smaller
+// size's @min to the larger size's @max, so spacing grows a notch as the
+// viewport widens.
 export const generateSpacePairs = (config: SpaceConfig): SpacePair[] => {
 	const sizes = generateSpaceSizes(config)
 	const pairs: SpacePair[] = []
@@ -311,6 +335,7 @@ export const decodeSpaceGrid = (
 		maxViewport: maxV,
 		minBase: minB,
 		maxBase: maxB,
+		sizes: DEFAULT_SPACE.sizes,
 	}
 	const grid = saneGrid({
 		minViewport: minV,

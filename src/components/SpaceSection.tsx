@@ -1,21 +1,21 @@
 import { useMemo } from 'react'
 import Field from './Field'
+import LadderEditor from './LadderEditor'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
 import { buttonClass } from './buttonStyles'
 import { pxToRem } from '../utils/typeScale'
 import {
+	SPACE_PRESETS,
 	generateSpaceSizes,
 	generateSpacePairs,
 	computeGrid,
 	px,
 	type SpaceConfig,
 	type GridConfig,
+	type SpaceSize,
 } from '../utils/spaceScale'
-
-const TABLE_HEAD =
-	'text-step--2 font-roboto-condensed uppercase tracking-tight text-black-400'
 
 // A small label over each part of a canvas ("Sizes", "Pairs").
 const CANVAS_LABEL =
@@ -31,8 +31,10 @@ const SpaceSection: React.FC<{
 	onSpaceChange: (next: SpaceConfig) => void
 	onGridChange: (next: GridConfig) => void
 }> = ({ space, grid, previewColor, onSpaceChange, onGridChange }) => {
-	const setSpaceField = (key: keyof SpaceConfig, value: number) =>
-		onSpaceChange({ ...space, [key]: value })
+	const setSpaceField = <K extends keyof SpaceConfig>(
+		key: K,
+		value: SpaceConfig[K]
+	) => onSpaceChange({ ...space, [key]: value })
 	const setGridField = <K extends keyof GridConfig>(
 		key: K,
 		value: GridConfig[K]
@@ -43,7 +45,9 @@ const SpaceSection: React.FC<{
 	const gridResult = useMemo(() => computeGrid(grid), [grid])
 
 	// Largest size's max, to scale the preview swatches proportionally.
-	const maxPreview = sizes[sizes.length - 1].maxSize
+	const maxPreview = Math.max(1, ...sizes.map((s) => s.maxSize))
+	// The size the unit is: `s` in the T-shirt ladder, `4` when numbered.
+	const unitName = space.sizes.find((s) => s.multiplier === 1)?.name
 	// The pair bar's tapered middle.
 	const faded = `color-mix(in srgb, ${previewColor} 40%, transparent)`
 	// Both grid diagrams share one scale: the wider container is the full
@@ -74,10 +78,14 @@ const SpaceSection: React.FC<{
 							min={1}
 							value={space.minBase}
 							hint={
-								<>
-									The <code>s</code> size at {space.minViewport}px. Every
-									other size is a multiple of it.
-								</>
+								unitName ? (
+									<>
+										The <code>{unitName}</code> size at {space.minViewport}px.
+										Every other size is a multiple of it.
+									</>
+								) : (
+									`The 1× size at ${space.minViewport}px. Every size is a multiple of it.`
+								)
 							}
 							onChange={(v) => setSpaceField('minBase', v)}
 						/>
@@ -94,19 +102,24 @@ const SpaceSection: React.FC<{
 				}
 			>
 				<h3 className={CANVAS_LABEL}>Sizes</h3>
-				<div className='grid grid-cols-[auto_auto_1fr_1fr] gap-x-s gap-y-2xs items-center mb-m'>
-					<span className={TABLE_HEAD}>Size</span>
-					<span className={TABLE_HEAD}>× s</span>
-					<span className={TABLE_HEAD}>Mobile</span>
-					<span className={TABLE_HEAD}>Desktop</span>
-					{sizes.map((s) => (
-						<SizeRow
-							key={s.label}
-							size={s}
-							maxPreview={maxPreview}
-							color={previewColor}
-						/>
-					))}
+				<div className='mb-m'>
+					<LadderEditor
+						id='space-sizes'
+						label='Space sizes'
+						noun='size'
+						stops={space.sizes}
+						onChange={(next) => setSpaceField('sizes', next)}
+						presets={SPACE_PRESETS}
+						multiplierHeader={`× ${unitName ?? 'unit'}`}
+						valueHeaders={['Mobile', 'Desktop']}
+						renderValues={(_, i) => (
+							<SizeCells
+								size={sizes[i]}
+								maxPreview={maxPreview}
+								color={previewColor}
+							/>
+						)}
+					/>
 				</div>
 
 				<h3 className={CANVAS_LABEL}>Pairs</h3>
@@ -346,10 +359,11 @@ const DiagramKey: React.FC<{ color: string }> = ({ color }) => (
 	</p>
 )
 
-// One size row: label, multiplier, then mobile / desktop each with a
-// proportional swatch (capped so the biggest size doesn't overflow).
-const SizeRow: React.FC<{
-	size: ReturnType<typeof generateSpaceSizes>[number]
+// A size's mobile and desktop cells: the value, and a proportional swatch
+// (capped so the biggest size doesn't overflow, and shrinking with its
+// column on a phone).
+const SizeCells: React.FC<{
+	size: SpaceSize
 	maxPreview: number
 	color: string
 }> = ({ size, maxPreview, color }) => {
@@ -357,26 +371,19 @@ const SizeRow: React.FC<{
 	const scale = (n: number) => Math.min(n, (n / maxPreview) * cap)
 	return (
 		<>
-			<span className='font-roboto-condensed font-bold uppercase text-step--1'>
-				{size.label}
-			</span>
-			<span className='text-step--2 font-mono tabular-nums'>
-				{size.multiplier}×
-			</span>
 			{[size.minSize, size.maxSize].map((n, i) => (
-				<div key={i} className='space-y-3xs'>
-					<span className='block text-step--2 text-black-400 font-mono tabular-nums'>
-						{px(n)} · {pxToRem(n)}
-					</span>
-					<span
-						className='block rounded-xs'
-						style={{
-							width: `${scale(n)}px`,
-							height: `${scale(n)}px`,
-							backgroundColor: color,
-						}}
-					/>
-				</div>
+				<td key={i} className='py-3xs pr-2xs align-middle'>
+					<div className='space-y-3xs'>
+						<span className='block text-step--2 text-black-400 font-mono tabular-nums'>
+							{px(n)}
+							<span className='hidden sm:inline'> · {pxToRem(n)}</span>
+						</span>
+						<span
+							className='block max-w-full aspect-square rounded-xs'
+							style={{ width: `${scale(n)}px`, backgroundColor: color }}
+						/>
+					</div>
+				</td>
 			))}
 		</>
 	)

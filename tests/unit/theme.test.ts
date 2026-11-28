@@ -171,6 +171,24 @@ test("the bar's input borders clear 3:1 against the bar", () => {
 	}
 })
 
+test("the ladder editor's warning marks clear 3:1 on the preview canvas", () => {
+	// Non-text: a field note's icon and its field's border are the notice
+	// role, while the note itself is black-400. As text, notice only made
+	// 6.95:1 on cream-300 in light mode.
+	for (const [scheme, theme] of [
+		['light', LIGHT],
+		['dark', DARK],
+	] as const) {
+		for (const surface of ['cream-300', 'cream-50']) {
+			const r = ratio(theme, 'notice', surface)
+			assert.ok(
+				r >= 3,
+				`${scheme}: notice on ${surface} is ${r.toFixed(2)}:1, want >= 3`
+			)
+		}
+	}
+})
+
 test('the success chip border is visible against its own fill', () => {
 	// Non-text, so SC 1.4.11's 3:1 rather than AAA.
 	for (const [scheme, theme] of [

@@ -16,7 +16,7 @@ import { colorUtils } from './colorUtils.ts'
 import {
 	DEFAULT_TYPE_CONFIG,
 	decodeConfig,
-	sanitizePrefix,
+	sanitizeName,
 	saneTypeConfig,
 } from './typeScale.ts'
 import {
@@ -28,9 +28,12 @@ import {
 } from './spaceScale.ts'
 import {
 	DEFAULT_FOUNDATIONS,
+	RADIUS_ENDS,
+	bordersFromCount,
 	decodeFoundations,
 	saneFoundations,
 } from './foundations.ts'
+import { decodeLadder, encodeLadder } from './ladder.ts'
 import { defaultPalette, type SystemState } from './systemExport.ts'
 
 export const FORMAT_VERSION = 2
@@ -57,7 +60,9 @@ export const STORAGE_KEY = 'designer-utils:system'
 
 interface Field {
 	key: string
-	write: (s: SharedSystem) => string
+	// Absent on a field that's only read, for links from before it was
+	// replaced.
+	write?: (s: SharedSystem) => string
 	// The state with this field applied, or null when the value is malformed
 	// (the field is then skipped and keeps its default).
 	read: (raw: string, s: SharedSystem) => SharedSystem | null
@@ -107,7 +112,7 @@ const FIELDS: Field[] = [
 		key: 'prefix',
 		write: (s) => s.prefix,
 		read: (raw, s) => {
-			const prefix = sanitizePrefix(raw)
+			const prefix = sanitizeName(raw)
 			return prefix ? { ...s, prefix } : null
 		},
 	},
@@ -147,6 +152,14 @@ const FIELDS: Field[] = [
 				...s,
 				space: { ...s.space, minBase, maxBase },
 			})),
+	},
+	{
+		key: 'space-sizes',
+		write: (s) => encodeLadder(s.space.sizes),
+		read: (raw, s) => {
+			const sizes = decodeLadder(raw)
+			return sizes && { ...s, space: { ...s.space, sizes } }
+		},
 	},
 	{
 		key: 'container',
@@ -193,6 +206,15 @@ const FIELDS: Field[] = [
 			})),
 	},
 	{
+		// Between the fixed none and full, which can't be names here.
+		key: 'radii',
+		write: (s) => encodeLadder(s.foundations.radii),
+		read: (raw, s) => {
+			const radii = decodeLadder(raw, RADIUS_ENDS)
+			return radii && { ...s, foundations: { ...s.foundations, radii } }
+		},
+	},
+	{
 		key: 'border',
 		write: (s) => list(s.foundations.borderBase),
 		read: (raw, s) =>
@@ -202,13 +224,23 @@ const FIELDS: Field[] = [
 			})),
 	},
 	{
+		// The first format-2 links counted border sizes instead of naming
+		// them; read only, and before `borders`, which wins when both are
+		// there.
 		key: 'border-sizes',
-		write: (s) => list(s.foundations.borderSteps),
 		read: (raw, s) =>
-			withNumbers(raw, 1, ([borderSteps]) => ({
+			withNumbers(raw, 1, ([count]) => ({
 				...s,
-				foundations: saneFoundations({ ...s.foundations, borderSteps }),
+				foundations: { ...s.foundations, borders: bordersFromCount(count) },
 			})),
+	},
+	{
+		key: 'borders',
+		write: (s) => encodeLadder(s.foundations.borders),
+		read: (raw, s) => {
+			const borders = decodeLadder(raw)
+			return borders && { ...s, foundations: { ...s.foundations, borders } }
+		},
 	},
 	{
 		key: 'shadow-intensity',
@@ -243,13 +275,15 @@ const FIELDS: Field[] = [
 ]
 
 const DEFAULT_VALUES = new Map(
-	FIELDS.map((f) => [f.key, f.write(defaultSharedSystem())])
+	FIELDS.map((f) => [f.key, f.write?.(defaultSharedSystem())])
 )
 
 export const encodeSystem = (state: SharedSystem): string => {
 	const fields = FIELDS.flatMap((f) => {
-		const value = f.write(state)
-		return value === DEFAULT_VALUES.get(f.key) ? [] : [`${f.key}=${value}`]
+		const value = f.write?.(state)
+		return value === undefined || value === DEFAULT_VALUES.get(f.key)
+			? []
+			: [`${f.key}=${value}`]
 	})
 	return fields.length > 0
 		? [`v=${FORMAT_VERSION}`, ...fields].join('&')

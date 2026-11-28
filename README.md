@@ -19,13 +19,14 @@ variables, a CSS file, and a Markdown style guide:
 - **Color Scales** — everything below.
 - **Type Scales** — set a body size and modular-scale ratio for mobile and
   desktop, and preview every step at any screen width in between.
-- **Space & Grid** — a fluid spacing scale (T-shirt sizes 3xs–3xl on an 8pt
-  grid by default, plus one-up pairs) and a matching column grid, with px and
-  rem readouts.
-- **Foundations** — the rest of the token layers: corner radii, T-shirt-sized
-  border widths (grow the ladder as needed), a 5-level elevation ramp where
-  light and dark each take their own shadow color, from any shade of your
-  palette.
+- **Space & Grid** — a fluid spacing scale and a matching column grid, with
+  px and rem readouts. The sizes are yours to name and size: T-shirt 3xs–3xl
+  on an 8pt grid by default (or numbered 1–24), with sizes added at either
+  end, renamed, re-sized, or removed right in the table, plus one-up pairs.
+- **Foundations** — the rest of the token layers: corner radii and border
+  widths, each an editable ladder like the spacing (radii always keep
+  `none` and `full`), and a 5-level elevation ramp where light and dark
+  each take their own shadow color, from any shade of your palette.
 - **Export** — your whole system, live as you edit, as a list of files.
   **For Figma:** variable files for Figma's native importer, one `.json` per
   mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style

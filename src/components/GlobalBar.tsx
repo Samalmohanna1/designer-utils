@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { buttonClass } from './buttonStyles'
 import { useCopied } from '../hooks/useCopied'
-import { sanitizePrefix } from '../utils/typeScale'
+import { sanitizeName } from '../utils/typeScale'
 
 export type SaveState = 'idle' | 'saved' | 'failed'
 
@@ -106,7 +106,7 @@ const PrefixInput: React.FC<{
 }> = ({ value, onChange }) => {
 	const [draft, setDraft] = useState(value)
 	useEffect(() => {
-		setDraft((d) => (sanitizePrefix(d) === value ? d : value))
+		setDraft((d) => (sanitizeName(d) === value ? d : value))
 	}, [value])
 	return (
 		<input
@@ -117,7 +117,7 @@ const PrefixInput: React.FC<{
 			aria-describedby={PREFIX_HINT_ID}
 			onChange={(e) => {
 				setDraft(e.target.value)
-				onChange(sanitizePrefix(e.target.value))
+				onChange(sanitizeName(e.target.value))
 			}}
 			className={`${BAR_INPUT} w-24`}
 		/>
