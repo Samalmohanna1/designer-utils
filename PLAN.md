@@ -59,8 +59,8 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phases 0 (#60) and 1 visual (#62) shipped; phase 1 copy on
-`feature/clarity-copy`; phase 2 next · **Type:**
+**Status:** phases 0 (#60) and 1 (#62, #63) shipped; phase 2 export on
+`feature/export-by-destination`, the global bar next · **Type:**
 `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -138,13 +138,21 @@ look is over the top, and the bottom bar could do more.
 
 #### Phase 2 — export + global bar (`feature`)
 
-- [ ] Export by destination: **For Figma** (one card per collection with its
+- [x] Export by destination: **For Figma** (one card per collection with its
       modes, Download all, Copy shadows & easings, collapsed 3-step how-to;
       no JSON preview) and **For code** (CSS / Tailwind / Markdown segmented,
-      color format under Options, short preview with Show all).
-- [ ] One `.zip` with a folder per collection (hand-rolled store-only zip,
+      color format under Options, short preview with Show all). (Color
+      values sits beside the format radios rather than under an Options
+      fold, since the prefix moved up and it's the only option left; the
+      prefix is shared by both halves until the Settings popover takes it.)
+- [x] One `.zip` with a folder per collection (hand-rolled store-only zip,
       no dependency); mode names Light/Dark and Mobile/Desktop (or the
-      viewport widths) instead of `min`/`max`.
+      viewport widths) instead of `min`/`max`. (Collections Color /
+      Responsive / Base; files `<Collection>-<Mode>.json`; Base's one mode
+      is Default.)
+- [ ] Confirm with one real Figma import that a dropped
+      `Color-Light.json` becomes a mode named Light (not `Color-Light`);
+      if not, rename the files to match.
 - [ ] Bottom bar becomes the global strip: undo/redo, saved indicator,
       Settings popover (prefix + viewport range — both global, both
       currently misplaced), Share link (moves out of the Color header),

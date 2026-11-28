@@ -279,8 +279,8 @@ const systemTokenTree = (
 // two token types it has no variable for at all. Those are dropped here and carried into Figma as
 // pasteable layers instead (foundations.foundationsToSvg).
 export const FIGMA_UNSUPPORTED = [
-	{ type: 'shadow', label: 'Elevation shadows', carrier: 'effect styles' },
-	{ type: 'cubicBezier', label: 'Easing curves', carrier: 'documentation' },
+	{ type: 'shadow', label: 'Elevation shadows' },
+	{ type: 'cubicBezier', label: 'Easing curves' },
 ] as const
 
 const UNSUPPORTED_TYPES: readonly string[] = FIGMA_UNSUPPORTED.map(
@@ -339,28 +339,50 @@ const figmaReady = (node: Record<string, unknown>): Record<string, unknown> => {
 	return out
 }
 
-// Figma imports one JSON file per mode ("Import mode" on a mode column), so a
-// single merged file can only ever land as nested groups inside one mode.
-// These are the mode groups the engines emit at the top level; whatever else
-// is up there (radius/border/motion, or the prefix group wrapping them)
-// has no modes and ships as one static file.
-const MODE_GROUPS = ['light', 'dark', 'min', 'max'] as const
+// Figma imports one JSON file per mode (drop them into a new collection, or
+// "Import mode" on an existing mode), so a single merged file can only ever
+// land as nested groups inside one mode. The engines emit `light`/`dark` and
+// `min`/`max` groups at the top level; each becomes a mode of the collection
+// below, under the name the page uses. Whatever else is up there (radius,
+// border, duration, or the prefix group wrapping them) has no modes and is
+// the Base collection's one mode (`group: null`).
+export const FIGMA_COLLECTIONS = [
+	{
+		name: 'Color',
+		holds: 'Every shade of every scale',
+		modes: [
+			{ group: 'light', name: 'Light' },
+			{ group: 'dark', name: 'Dark' },
+		],
+	},
+	{
+		name: 'Responsive',
+		holds: 'Type sizes, space, and the grid',
+		modes: [
+			{ group: 'min', name: 'Mobile' },
+			{ group: 'max', name: 'Desktop' },
+		],
+	},
+	{
+		name: 'Base',
+		holds: 'Radii, border widths, and durations',
+		modes: [{ group: null, name: 'Default' }],
+	},
+] as const
+
+const MODE_GROUPS: readonly string[] = FIGMA_COLLECTIONS.flatMap((c) =>
+	c.modes.flatMap((m) => (m.group ? [m.group] : []))
+)
 
 export interface TokenFile {
-	// `light`, `max`, `static` — also the Figma mode name to import into.
-	mode: string
-	filename: string
-	// Which collection the mode belongs to, for the on-screen guidance.
 	collection: string
+	// The Figma mode this file becomes: Light, Mobile, Default…
+	mode: string
+	// `<Collection>-<Mode>.json`, the naming Figma's import prompt shows.
+	filename: string
+	// Where it sits in the .zip: one folder per collection.
+	path: string
 	json: string
-}
-
-const COLLECTIONS: Record<string, string> = {
-	light: 'Color',
-	dark: 'Color',
-	min: 'Scale (type, space, grid)',
-	max: 'Scale (type, space, grid)',
-	static: 'Base (radius, border, duration)',
 }
 
 export const systemTokenFiles = (
@@ -368,39 +390,23 @@ export const systemTokenFiles = (
 	prefix = ''
 ): TokenFile[] => {
 	const tree = figmaReady(systemTokenTree(state, prefix))
-	const files: TokenFile[] = []
-	for (const mode of MODE_GROUPS) {
-		const group = tree[mode]
-		if (!group || Object.keys(group as object).length === 0) continue
-		files.push({
-			mode,
-			filename: `design-system-${mode}.json`,
-			collection: COLLECTIONS[mode] ?? mode,
-			json: JSON.stringify(group, null, 2),
-		})
-	}
-	const staticGroups = Object.fromEntries(
-		Object.entries(tree).filter(
-			([key]) => !MODE_GROUPS.includes(key as (typeof MODE_GROUPS)[number])
-		)
+	const unmoded = Object.fromEntries(
+		Object.entries(tree).filter(([key]) => !MODE_GROUPS.includes(key))
 	)
-	if (Object.keys(staticGroups).length > 0) {
-		files.push({
-			mode: 'static',
-			filename: 'design-system-static.json',
-			collection: COLLECTIONS.static,
-			json: JSON.stringify(staticGroups, null, 2),
+	return FIGMA_COLLECTIONS.flatMap((collection) =>
+		collection.modes.flatMap((mode) => {
+			const group = mode.group ? tree[mode.group] : unmoded
+			if (!group || Object.keys(group).length === 0) return []
+			const filename = `${collection.name}-${mode.name}.json`
+			return [
+				{
+					collection: collection.name,
+					mode: mode.name,
+					filename,
+					path: `${collection.name}/${filename}`,
+					json: JSON.stringify(group, null, 2),
+				},
+			]
 		})
-	}
-	return files
+	)
 }
-
-// The on-screen preview of the file set. Not itself valid JSON — each file is
-// downloaded separately — so the separators are comments naming the file.
-export const systemTokensBundle = (
-	state: SystemState,
-	prefix = ''
-): string =>
-	systemTokenFiles(state, prefix)
-		.map((f) => `// ===== ${f.filename} → ${f.collection} =====\n${f.json}`)
-		.join('\n\n')

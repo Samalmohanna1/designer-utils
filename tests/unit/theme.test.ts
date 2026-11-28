@@ -63,6 +63,7 @@ const ratio = (
 // text. Non-text UI (the focus ring) only owes WCAG 2.1 SC 1.4.11's 3:1.
 const TEXT_PAIRS: [string, string, string][] = [
 	['body text', 'black-400', 'cream-100'],
+	['muted text on the page card', 'black-400', 'cream-50'],
 	['heading', 'black-500', 'cream-100'],
 	['nav current', 'cream-100', 'black-500'],
 	['accent hover', 'accent-ink', 'accent'],

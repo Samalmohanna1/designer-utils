@@ -26,12 +26,11 @@ Tailwind 4 / W3C Design Tokens file:
   border widths (grow the ladder as needed), a 5-level elevation ramp where
   light and dark each take their own shadow color, from any shade of your
   palette, and motion (durations + replayable easings).
-- **Export** — your whole system in one file, live as you edit: CSS + dark
-  mode, Tailwind 4 `@theme`, a
-  Markdown style guide, or W3C Design Tokens (DTCG 2025.10) shaped for
-  Figma's variable importer — one `.json` per mode. One-click copy or
-  download, hex/HSL/RGB color encoding, and an optional variable prefix
-  (e.g. `--brand-blue-500`).
+- **Export** — your whole system, live as you edit, by destination. **For
+  Figma:** variable files for Figma's native importer, one `.json` per mode,
+  in one `.zip`. **For code:** CSS + dark mode, Tailwind 4 `@theme`, or a
+  Markdown style guide, with hex/HSL/RGB values. One optional variable
+  prefix covers both (e.g. `--brand-blue-500`).
 
 Everything you set lives in the URL hash
 (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so a shared link reopens
@@ -67,34 +66,45 @@ The site follows your OS light/dark preference.
     vector, so pasting into Figma (or any vector tool) gives `id`-named layers
     (`blue-500`, `blue-50-on-blue-900`, …) — no rebuilding swatches by hand.
 
-### 📋 Code export
+### 📋 Export
 
-One **Export** section for the whole suite — live from everything you set
-above it — in four formats; copy with one click, or download (`.css`, `.md`,
-or `.json`):
+One **Export** section for the whole suite, live from everything you set
+above it, split by where the system is going. One optional variable prefix
+covers both halves.
 
--   **CSS + Dark Mode** — `:root` variables plus a `prefers-color-scheme: dark`
-    block with the ramp mirrored.
+**For Figma** — W3C Design Tokens (DTCG 2025.10) shaped for Figma's native
+variable importer. Figma reads one file per mode, so the system ships as
+three collections:
+
+| Collection | Modes | Holds |
+| --- | --- | --- |
+| Color | Light, Dark | every shade of every scale |
+| Responsive | Mobile, Desktop | type sizes, space, the grid |
+| Base | Default | radii, border widths, durations |
+
+**Download all (.zip)** saves one archive with a folder per collection
+(`Color/Color-Light.json`, …); each mode also downloads on its own. In
+Figma, create a collection with the folder's name and drag its files in —
+each file becomes a mode — or right-click an existing mode and choose
+*Import mode*. Values are shaped for the importer (px dimensions, durations
+in seconds); the code formats keep rem and ms.
+
+Figma has no variable type for **shadows or easing curves**, so those are
+left out of the files. **Copy shadows & easings** puts them on your
+clipboard as named layers instead: paste, select an elevation card, and
+*Create style from selection* gives you a matching effect style.
+
+**For code** — copy with one click, or download under the real extension:
+
+-   **CSS** — `:root` variables plus a `prefers-color-scheme: dark` block
+    with the ramp mirrored.
 -   **Tailwind 4** — `@theme` tokens, plus a `.dark` override and the
     `@custom-variant dark` line that puts Tailwind's `dark:` on the same class.
--   **Markdown style guide** — a Hex + HSL table per color with WCAG
+-   **Markdown guide** — a Hex + HSL table per color with WCAG
     text-on-white/black notes and a Dark column.
--   **Design Tokens (DTCG 2025.10) JSON** — built for Figma's variable
-    importer. Figma reads one file per variable mode, so this saves five:
-    `light` and `dark` (Color), `min` and `max` (Scale), and `static`
-    (radius, border, duration). Right-click a mode column in Figma's
-    Variables panel and choose *Import mode*. Values are shaped to match —
-    px dimensions, durations in seconds — while the CSS and Tailwind formats
-    keep rem and ms.
 
-    Figma has no variable type for **shadows or easing curves**, so those are
-    left out of the files and the export flags it. **Copy for Figma** puts
-    them on your clipboard as named layers instead: paste, select an
-    elevation card, and *Create style from selection* gives you a matching
-    effect style.
-
-Code formats (CSS / Tailwind) also let you pick the value encoding: **HEX**,
-**HSL**, or **RGB** — and every format takes an optional variable prefix.
+CSS and Tailwind also let you pick the color values: **Hex**, **HSL**, or
+**RGB**.
 
 ### 🔗 Share & persist
 

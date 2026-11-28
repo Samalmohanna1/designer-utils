@@ -3,69 +3,31 @@ import Prism from 'prismjs'
 import 'prismjs/themes/prism-tomorrow.css'
 import 'prismjs/components/prism-css'
 import 'prismjs/components/prism-markdown'
-import 'prismjs/components/prism-json'
-import { downloadAll, type DownloadFile } from '../utils/download'
+import { downloadFile } from '../utils/download'
 import { useCopied } from '../hooks/useCopied'
 import { buttonClass } from './buttonStyles'
 
-export interface FormatOption {
-	value: string
-	label: string
-}
-
 interface ExportBlockProps {
-	// Unique per page — the format select's id (label htmlFor points at it).
-	id: string
-	formats: FormatOption[]
-	format: string
-	onFormatChange: (value: string) => void
 	code: string
-	language: 'css' | 'markdown' | 'json'
-	// What the Download button saves. Usually one file; the Figma token
-	// export saves one per variable mode.
-	files: DownloadFile[]
-	// When set, shows the optional variable-prefix field; called with the
-	// sanitized (slug-safe) prefix on every change.
-	onPrefixChange?: (sanitized: string) => void
-	// Extra selectors rendered beside Format (e.g. the color tool's
-	// color-format select).
-	children?: React.ReactNode
-	// Guidance shown under the controls, for a format that needs it.
-	notice?: React.ReactNode
-	// Extra buttons beside Copy Code / Download.
-	actions?: React.ReactNode
+	language: 'css' | 'markdown'
+	// What Download saves the code as; its extension labels the button.
+	filename: string
 }
 
-// Matches the prefix input's height so the controls line up on one row.
-const CONTROL_CLASS =
-	'h-9 px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600'
+// Past this many lines the preview starts folded. A taste is enough to see
+// the shape of the file; the full thing is one click away, and Copy and
+// Download always take all of it.
+const PREVIEW_LINES = 14
 
-const extensionOf = (filename = ''): string =>
-	filename.slice(filename.lastIndexOf('.')) || '.txt'
+const extensionOf = (filename: string): string =>
+	filename.slice(filename.lastIndexOf('.'))
 
-// Export-safe form of whatever the user types into the prefix field.
-const sanitizePrefix = (raw: string): string =>
-	raw
-		.toLowerCase()
-		.trim()
-		.replace(/[^a-z0-9-]+/g, '-')
-		.replace(/^-+|-+$/g, '')
-
-// The shared export panel: format selector(s), Prism-highlighted snippet, and
-// the Copy Code / Download pair. Used by every tool so the export UX
-// stays identical across the suite.
+// The export terminal: a Prism-highlighted preview of one code file, with
+// Copy and Download.
 const ExportBlock: React.FC<ExportBlockProps> = ({
-	id,
-	formats,
-	format,
-	onFormatChange,
 	code,
 	language,
-	files,
-	onPrefixChange,
-	children,
-	notice,
-	actions,
+	filename,
 }) => {
 	// Server HTML has no Prism markup; gate the language class until the
 	// island hydrates so the first client render matches the server.
@@ -81,81 +43,43 @@ const ExportBlock: React.FC<ExportBlockProps> = ({
 	const { copied, trigger, reset } = useCopied()
 	useEffect(() => reset(), [code, reset])
 
+	const [expanded, setExpanded] = useState(false)
+	const lineCount = code.split('\n').length
+	const folded = lineCount > PREVIEW_LINES && !expanded
+
 	const copy = () => {
 		navigator.clipboard.writeText(code)
 		trigger()
 	}
 
 	return (
-		<div className='border border-black-100 bg-cream-50 rounded-lg overflow-hidden'>
-			<div className='p-xs space-y-s'>
-				<div className='flex gap-s flex-wrap'>
-					<div className='space-y-3xs'>
-						<label
-							htmlFor={id}
-							className='block text-step--2 font-roboto-condensed'
-						>
-							Format
-						</label>
-						<select
-							id={id}
-							value={format}
-							onChange={(e) => onFormatChange(e.target.value)}
-							className={CONTROL_CLASS}
-						>
-							{formats.map((f) => (
-								<option key={f.value} value={f.value}>
-									{f.label}
-								</option>
-							))}
-						</select>
-					</div>
-
-					{children}
-
-					{onPrefixChange && (
-						<div className='space-y-3xs'>
-							<label
-								htmlFor={`${id}-prefix`}
-								className='block text-step--2 font-roboto-condensed'
-							>
-								Variable prefix{' '}
-								<span className='text-black-300'>(optional)</span>
-							</label>
-							<input
-								id={`${id}-prefix`}
-								type='text'
-								placeholder='e.g. brand'
-								onChange={(e) =>
-									onPrefixChange(sanitizePrefix(e.target.value))
-								}
-								className={CONTROL_CLASS}
-							/>
-						</div>
-					)}
-				</div>
-				{notice}
-			</div>
-			<div className='relative bg-code-bg text-code-fg'>
+		<div className='rounded-lg overflow-hidden bg-code-bg text-code-fg'>
+			<div className='relative'>
 				<div className='absolute top-6 right-6 z-10 flex flex-wrap justify-end gap-2xs'>
 					<button
+						type='button'
 						onClick={copy}
 						aria-live='polite'
 						className={buttonClass(copied ? 'success' : 'terminal', 'md')}
 					>
-						{copied ? 'Code Copied!' : 'Copy Code'}
+						{copied ? 'Code copied!' : 'Copy code'}
 					</button>
-					{actions}
 					<button
-						onClick={() => downloadAll(files)}
+						type='button'
+						onClick={() => downloadFile(filename, code)}
 						className={buttonClass('terminal', 'md')}
 					>
-						{files.length > 1
-							? `Download ${files.length} files`
-							: `Download ${extensionOf(files[0]?.filename)}`}
+						Download {extensionOf(filename)}
 					</button>
 				</div>
-				<pre className='p-s max-h-128 overflow-auto'>
+				{/* `!`: Prism tags the <pre> too, and its unlayered theme's
+				    `overflow: auto` outranks a layered utility. */}
+				<pre
+					id='code-preview'
+					className={`p-s overflow-x-auto ${
+						folded ? 'max-h-80 overflow-y-hidden!' : ''
+					}`}
+				>
 					<code
 						ref={codeRef}
 						className={`text-sm sm:text-lg ${
@@ -165,7 +89,26 @@ const ExportBlock: React.FC<ExportBlockProps> = ({
 						{code}
 					</code>
 				</pre>
+				{folded && (
+					<div
+						aria-hidden='true'
+						className='pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-code-bg'
+					/>
+				)}
 			</div>
+			{lineCount > PREVIEW_LINES && (
+				<div className='flex justify-center border-t border-code-fg/20 p-2xs'>
+					<button
+						type='button'
+						onClick={() => setExpanded((e) => !e)}
+						aria-expanded={expanded}
+						aria-controls='code-preview'
+						className={buttonClass('terminal')}
+					>
+						{expanded ? 'Show less' : `Show all ${lineCount} lines`}
+					</button>
+				</div>
+			)}
 		</div>
 	)
 }
