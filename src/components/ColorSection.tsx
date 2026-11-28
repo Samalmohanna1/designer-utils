@@ -44,11 +44,14 @@ const nextIdFor = (scales: ScaleState[]): number =>
 	scales.reduce((max, s) => Math.max(max, s.id), 0) + 1
 
 // The color section: state lives in DesignSystemApp; the handlers here work
-// against the passed-down setter.
+// against the passed-down setter. Remove and Reset don't ask first — they
+// say what happened in the bar (`onNotice`), and the bar's Undo brings it
+// back.
 const ColorSection: React.FC<{
 	scales: ScaleState[]
 	setScales: React.Dispatch<React.SetStateAction<ScaleState[]>>
-}> = ({ scales, setScales }) => {
+	onNotice: (message: string) => void
+}> = ({ scales, setScales, onNotice }) => {
 	const addColorScale = useCallback(() => {
 		setScales((prev) => [...prev, makeScale(nextIdFor(prev), prev.length)])
 	}, [setScales])
@@ -120,14 +123,8 @@ const ColorSection: React.FC<{
 
 	const resetScales = useCallback(() => {
 		setScales(defaultScales())
-	}, [setScales])
-
-	const [linkCopied, setLinkCopied] = useState(false)
-	const copyShareLink = useCallback(() => {
-		navigator.clipboard.writeText(window.location.href)
-		setLinkCopied(true)
-		setTimeout(() => setLinkCopied(false), 2000)
-	}, [])
+		onNotice('Palette reset')
+	}, [setScales, onNotice])
 
 	const [paletteCopied, setPaletteCopied] = useState(false)
 
@@ -181,15 +178,6 @@ const ColorSection: React.FC<{
 						>
 							{paletteCopied ? 'Palette copied!' : 'Copy palette SVG'}
 						</button>
-						<button
-							onClick={copyShareLink}
-							aria-live='polite'
-							className={buttonClass(
-								linkCopied ? 'success' : 'secondary'
-							)}
-						>
-							{linkCopied ? 'Link copied!' : 'Copy share link'}
-						</button>
 						{(scales.length > 1 ||
 							scales[0]?.nameEdited ||
 							scales[0]?.color !==
@@ -203,14 +191,12 @@ const ColorSection: React.FC<{
 						)}
 					</div>
 				}
-			>
-				Color Scales
-			</SectionHeading>
+			/>
 			<p className='text-step--1 mb-s max-w-prose'>
 				Each color you enter becomes the 500 of a ten-step scale.
 			</p>
 
-			<section className='mb-xl divide-y divide-black-50'>
+			<section className='mb-l divide-y divide-black-50'>
 				{scales.map((scale, index) => (
 					<div
 						key={scale.id}
@@ -288,7 +274,10 @@ const ColorSection: React.FC<{
 											</svg>
 										</button>
 										<button
-											onClick={() => removeColorScale(scale.id)}
+											onClick={() => {
+												removeColorScale(scale.id)
+												onNotice(`Removed ${slugs[index]}`)
+											}}
 											aria-label='Remove color'
 											title='Remove color'
 											className={buttonClass('danger', 'icon')}

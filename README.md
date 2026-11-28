@@ -13,8 +13,8 @@ Astro site; all math runs in the browser.
 
 The suite is a **one-stop shop for design-system foundations**, all on **one
 page**: a sticky nav jumps between the sections, one viewport range drives
-every fluid scale, and the Export section turns the live state into one CSS /
-Tailwind 4 / W3C Design Tokens file:
+every fluid scale, and the Export section turns the live state into Figma
+variables, a CSS file, and a Markdown style guide:
 
 - **Color Scales** — everything below.
 - **Type Scales** — set a body size and modular-scale ratio for mobile and
@@ -25,17 +25,19 @@ Tailwind 4 / W3C Design Tokens file:
 - **Foundations** — the rest of the token layers: corner radii, T-shirt-sized
   border widths (grow the ladder as needed), a 5-level elevation ramp where
   light and dark each take their own shadow color, from any shade of your
-  palette, and motion (durations + replayable easings).
-- **Export** — your whole system, live as you edit, by destination. **For
-  Figma:** variable files for Figma's native importer, one `.json` per mode,
-  in one `.zip`. **For code:** CSS + dark mode, Tailwind 4 `@theme`, or a
-  Markdown style guide, with hex/HSL/RGB values. One optional variable
-  prefix covers both (e.g. `--brand-blue-500`).
+  palette.
+- **Export** — your whole system, live as you edit, as a list of files.
+  **For Figma:** variable files for Figma's native importer, one `.json` per
+  mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style
+  guide, each with Preview / Copy / Download.
 
 Everything you set lives in the URL hash
 (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so a shared link reopens
 your exact system; old per-tool links (`/type#t=…`) still redirect and load.
-The site follows your OS light/dark preference.
+The nav along the top jumps between sections; a bar along the bottom holds
+the tools that aren't any one section's: undo/redo, the saved state, the
+screen widths and variable prefix (labelled fields, right in the bar), vision
+simulation, and Share. The site follows your OS light/dark preference.
 
 ## ✨ Features
 
@@ -69,8 +71,8 @@ The site follows your OS light/dark preference.
 ### 📋 Export
 
 One **Export** section for the whole suite, live from everything you set
-above it, split by where the system is going. One optional variable prefix
-covers both halves.
+above it: a list of files, grouped by where they're going. The variable
+prefix (e.g. `--brand-blue-500`) is typed into the bar.
 
 **For Figma** — W3C Design Tokens (DTCG 2025.10) shaped for Figma's native
 variable importer. Figma reads one file per mode, so the system ships as
@@ -80,45 +82,49 @@ three collections:
 | --- | --- | --- |
 | Color | Light, Dark | every shade of every scale |
 | Responsive | Mobile, Desktop | type sizes, space, the grid |
-| Base | Default | radii, border widths, durations |
+| Base | Default | radii, border widths |
 
-**Download all (.zip)** saves one archive with a folder per collection
-(`Color/Color-Light.json`, …); each mode also downloads on its own. In
+**Download .zip** saves one archive with a folder per collection
+(`Color/Color-Light.json`, …). In
 Figma, create a collection with the folder's name and drag its files in —
 each file becomes a mode — or right-click an existing mode and choose
-*Import mode*. Values are shaped for the importer (px dimensions, durations
-in seconds); the code formats keep rem and ms.
+*Import mode*. Sizes are converted to px for the importer; the CSS keeps
+rem.
 
-Figma has no variable type for **shadows or easing curves**, so those are
-left out of the files. **Copy shadows & easings** puts them on your
-clipboard as named layers instead: paste, select an elevation card, and
-*Create style from selection* gives you a matching effect style.
+Figma has no variable type for **shadows**, so those are left out of the
+files. **Copy shadows** puts them on your clipboard as named layers
+instead: paste, select an elevation card, and *Create style from
+selection* gives you a matching effect style.
 
-**For code** — copy with one click, or download under the real extension:
+**For code** — each file can be previewed, copied, or downloaded under its
+real extension:
 
 -   **CSS** — `:root` variables plus a `prefers-color-scheme: dark` block
     with the ramp mirrored.
--   **Tailwind 4** — `@theme` tokens, plus a `.dark` override and the
-    `@custom-variant dark` line that puts Tailwind's `dark:` on the same class.
--   **Markdown guide** — a Hex + HSL table per color with WCAG
+-   **Style guide** — Markdown: a Hex + HSL table per color with WCAG
     text-on-white/black notes and a Dark column.
 
-CSS and Tailwind also let you pick the color values: **Hex**, **HSL**, or
-**RGB**.
+The CSS row also picks how colors are written: **Hex**, **HSL**, or **RGB**.
 
-### 🔗 Share & persist
+### 🔗 Share, save & undo
 
 -   Your whole system lives in the URL hash
     (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so editing updates
-    the link live and a shared link reopens the exact state. Also autosaved
-    to `localStorage` — come back later and the tool offers to restore your
-    last session.
+    the link live and a shared link reopens the exact state. **Share** in the
+    bar copies it. Also autosaved to `localStorage` (the bar says **Saved**)
+    — come back later and the tool offers to restore your last session.
+-   **Undo / Redo** in the bar, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, step
+    through every change on the page. Quick runs of edits (typing a value,
+    dragging a color picker) undo as one step. Removing a color or resetting
+    the palette doesn't ask first: the bar says what happened, and Undo
+    brings it back.
 
 ### 👁 Vision simulation
 
--   A fixed bottom bar simulates color blindness **page-wide** — protanopia,
-    deuteranopia, tritanopia, achromatopsia — so you can sanity-check the whole
-    palette as different viewers see it.
+-   **Vision** in the bar simulates color blindness **page-wide** —
+    protanopia, deuteranopia, tritanopia, achromatopsia — so you can
+    sanity-check the whole palette as different viewers see it. While one is
+    on, the bar shows it as a chip you can dismiss.
 
 ## 🚀 Getting started
 

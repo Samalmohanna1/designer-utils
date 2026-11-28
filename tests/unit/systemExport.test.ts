@@ -9,7 +9,6 @@ import {
 	encodeSystemHash,
 	readSavedSystem,
 	systemCss,
-	systemTailwind,
 	systemTokenFiles,
 	type SystemState,
 } from '../../src/utils/systemExport.ts'
@@ -99,7 +98,7 @@ test('each file is valid JSON with no mode wrapper left inside', () => {
 	}
 })
 
-test('dimensions are px and durations seconds, as the importer requires', () => {
+test('dimensions are px, as the importer requires', () => {
 	for (const file of systemTokenFiles(state())) {
 		for (const [path, token] of tokens(JSON.parse(file.json))) {
 			if (token.$type === 'dimension') {
@@ -109,30 +108,43 @@ test('dimensions are px and durations seconds, as the importer requires', () => 
 					`${path} must be px`
 				)
 			}
-			if (token.$type === 'duration') {
-				assert.equal(
-					(token.$value as { unit: string }).unit,
-					's',
-					`${path} must be seconds`
-				)
-			}
 		}
 	}
 })
 
-test('rem and ms values are converted, not just relabelled', () => {
+test('rem values are converted, not just relabelled', () => {
 	const files = systemTokenFiles(state())
 	const max = JSON.parse(files.find((f) => f.mode === 'Desktop')!.json)
 	// Step 0 is 20px at the max viewport: 1.25rem -> 20px, not 1.25px.
 	const step0 = tokens(max).find(([p]) => p.endsWith('font-size.step-0'))
 	assert.ok(step0)
 	assert.deepEqual(step0[1].$value, { value: 20, unit: 'px' })
+})
 
-	const statics = JSON.parse(files.find((f) => f.collection === 'Base')!.json)
-	// 150ms -> 0.15s.
-	const fast = tokens(statics).find(([p]) => p.endsWith('duration.fast'))
-	assert.ok(fast)
-	assert.deepEqual(fast[1].$value, { value: 0.15, unit: 's' })
+test('motion is gone from every export, and Base holds radii and borders only', () => {
+	const statics = JSON.parse(
+		systemTokenFiles(state()).find((f) => f.collection === 'Base')!.json
+	)
+	assert.deepEqual(Object.keys(statics), ['radius', 'border'])
+	const css = systemCss(state())
+	assert.ok(!/--duration-|--ease-/.test(css), 'no duration or easing variables')
+})
+
+test('an autosave from when motion was picked is not mistaken for an edit', () => {
+	// The old 9-part foundations save carried three durations. Untouched, it
+	// must not raise the restore banner just because its string is longer.
+	const store: Record<string, string> = {
+		[STORAGE_KEYS.foundations]: '8|1|3|1|150|250|400|000000|000000',
+	}
+	const g = globalThis as unknown as { window?: unknown }
+	g.window = { localStorage: { getItem: (k: string) => store[k] ?? null } }
+	try {
+		assert.equal(readSavedSystem(), null)
+		store[STORAGE_KEYS.foundations] = '12|1|3|1|150|250|400|000000|000000'
+		assert.equal(readSavedSystem()?.foundations?.radiusBase, 12)
+	} finally {
+		delete g.window
+	}
 })
 
 test('no export carries font tokens now that fonts are not picked here', () => {
@@ -146,10 +158,9 @@ test('no export carries font tokens now that fonts are not picked here', () => {
 			)
 		}
 	}
-	for (const css of [systemCss(state()), systemTailwind(state())]) {
-		assert.ok(!/--font-/.test(css), 'no --font-* variables')
-		assert.ok(!css.includes('@import'), 'no font @imports')
-	}
+	const css = systemCss(state())
+	assert.ok(!/--font-/.test(css), 'no --font-* variables')
+	assert.ok(!css.includes('@import'), 'no font @imports')
 })
 
 test('an autosave from when fonts were picked is not mistaken for an edit', () => {
@@ -171,7 +182,7 @@ test('an autosave from when fonts were picked is not mistaken for an edit', () =
 
 test('token types Figma has no variable for are dropped entirely', () => {
 	const unsupported: string[] = FIGMA_UNSUPPORTED.map((u) => u.type)
-	assert.deepEqual(unsupported, ['shadow', 'cubicBezier'])
+	assert.deepEqual(unsupported, ['shadow'])
 	for (const file of systemTokenFiles(state())) {
 		for (const [path, token] of tokens(JSON.parse(file.json))) {
 			assert.ok(
@@ -209,15 +220,6 @@ test('a prefix nests inside every mode file rather than clobbering it', () => {
 			`${file.filename} should nest under the prefix`
 		)
 	}
-})
-
-test('the Tailwind export switches dark mode on the same .dark class it overrides', () => {
-	const css = systemTailwind(state())
-	const variant = css.indexOf('@custom-variant dark (&:where(.dark, .dark *));')
-	assert.ok(variant > -1, 'declares the class-based dark variant')
-	// Declared once, before the first .dark override.
-	assert.equal(css.indexOf('@custom-variant'), css.lastIndexOf('@custom-variant'))
-	assert.ok(variant < css.indexOf('.dark {'))
 })
 
 test('the system hash omits segments that match the defaults', () => {

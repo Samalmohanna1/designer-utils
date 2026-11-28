@@ -64,13 +64,22 @@ const ratio = (
 const TEXT_PAIRS: [string, string, string][] = [
 	['body text', 'black-400', 'cream-100'],
 	['muted text on the page card', 'black-400', 'cream-50'],
+	// SplitLayout's preview canvas.
+	['text on the preview canvas', 'black-400', 'cream-300'],
+	['heading on the preview canvas', 'black-500', 'cream-300'],
 	['heading', 'black-500', 'cream-100'],
-	['nav current', 'cream-100', 'black-500'],
+	['selected toggle', 'cream-100', 'black-500'],
 	['accent hover', 'accent-ink', 'accent'],
 	// buttonStyles: the quiet secondary/ghost hover tint under body text, and
 	// the terminal buttons, which sit on the always-dark export block.
 	['button hover tint', 'black-400', 'black-50'],
 	['terminal button', 'code-bg', 'code-fg'],
+	// The global bar: static and dark, so these hold identically in both.
+	['bar text', 'bar-ink', 'bar'],
+	['bar hover', 'bar-ink', 'bar-hover'],
+	['bar status text', 'bar-muted', 'bar'],
+	['bar field text', 'bar-ink', 'bar-hover'],
+	['bar field placeholder', 'bar-muted', 'bar-hover'],
 	// Semantic roles: each names a job, and each owes AAA in both schemes.
 	['success chip', 'success', 'success-soft'],
 	['destructive hover', 'danger-ink', 'danger'],
@@ -97,7 +106,13 @@ test('the focus ring clears 3:1 against every surface it lands on', () => {
 		['light', LIGHT],
 		['dark', DARK],
 	] as const) {
-		for (const surface of ['cream-50', 'cream-100', 'cream-200']) {
+		for (const surface of [
+			'cream-50',
+			'cream-100',
+			'cream-200',
+			'bar',
+			'bar-hover',
+		]) {
 			const r = ratio(theme, 'blue-600', surface)
 			assert.ok(
 				r >= 3,
@@ -122,6 +137,24 @@ test('no width utility uses a name shared by the spacing and container scales', 
 		for (const m of text.matchAll(colliding)) hits.push(`${file}: ${m[0]}`)
 	}
 	assert.deepEqual(hits, [])
+})
+
+test("the nav's current-section accent clears 3:1 on the strip", () => {
+	// The top nav wears the bar's static strip; its underline and filled
+	// step number are the accent, so they must read as a state on it.
+	for (const theme of [LIGHT, DARK]) {
+		const r = ratio(theme, 'accent', 'bar')
+		assert.ok(r >= 3, `accent on bar is ${r.toFixed(2)}:1, want >= 3`)
+	}
+})
+
+test("the bar's input borders clear 3:1 against the bar", () => {
+	// Non-text: the fields in the bar (screen widths, prefix) must read as
+	// fields. Static tokens, so one scheme is enough — but check both anyway.
+	for (const theme of [LIGHT, DARK]) {
+		const r = ratio(theme, 'bar-edge', 'bar')
+		assert.ok(r >= 3, `bar-edge on bar is ${r.toFixed(2)}:1, want >= 3`)
+	}
 })
 
 test('the success chip border is visible against its own fill', () => {
@@ -155,10 +188,20 @@ test('feedback roles own palette colours, not a framework default', () => {
 	}
 })
 
-test('the accent pair is fixed, not theme-dependent', () => {
+test('the accent pair and the bar are fixed, not theme-dependent', () => {
 	// The highlight reads as a highlight in both schemes only because neither
-	// half flips; riding yellow-500/black-500 collapsed it to 3:1 in dark.
-	for (const token of ['accent', 'accent-ink']) {
+	// half flips; riding yellow-500/black-500 collapsed it to 3:1 in dark. The
+	// bar rode black-500 too, and turned into a cream strip in dark mode.
+	for (const token of [
+		'accent',
+		'accent-ink',
+		'bar',
+		'bar-ink',
+		'bar-muted',
+		'bar-line',
+		'bar-hover',
+		'bar-edge',
+	]) {
 		assert.equal(
 			LIGHT[token],
 			DARK[token],

@@ -11,6 +11,9 @@
 //   danger     destructive (outlined; the danger fill on hover)
 //   terminal   on the always-dark export terminal. Static code-fg / code-bg,
 //              because the flipping cream fill vanished into it in dark mode.
+//              Also the bar's one filled button (Export).
+//   bar        borderless, on the always-dark global bar (static bar-* tokens).
+//   active     a pressed toggle on the bar: the accent.
 
 export type ButtonVariant =
 	| 'primary'
@@ -20,6 +23,8 @@ export type ButtonVariant =
 	| 'success'
 	| 'danger'
 	| 'terminal'
+	| 'bar'
+	| 'active'
 
 export type ButtonSize = 'sm' | 'md' | 'icon'
 
@@ -38,13 +43,29 @@ const VARIANTS: Record<ButtonVariant, string> = {
 		'border border-black-100 hover:bg-danger hover:text-danger-ink hover:border-danger',
 	terminal:
 		'font-bold bg-code-fg text-code-bg hover:bg-accent hover:text-accent-ink',
+	bar: 'text-bar-ink hover:bg-bar-hover disabled:hover:bg-transparent',
+	active: 'bg-accent text-accent-ink',
 }
 
+// Two control heights for the whole page, shared with the inputs and
+// selects (CONTROL_HEIGHT): 32px for inline and row actions, 36px for a
+// section's main action and for form fields. One label size at both, so a
+// bigger button never reads as louder type. Mixed heights and sizes side by
+// side were most of what made the export look uneven.
 const SIZES: Record<ButtonSize, string> = {
-	sm: 'px-xs py-3xs text-step--2',
-	md: 'px-xs py-2xs text-step--1',
-	icon: 'p-3xs',
+	sm: 'h-8 px-xs text-step--2',
+	md: 'h-9 px-s text-step--2',
+	icon: 'h-8 w-8',
 }
+
+// Inputs and selects match the md button height.
+export const CONTROL_HEIGHT = 'h-9'
+
+// A select or single-line text input: the same border, fill, and focus ring
+// as Field's number inputs, at a button height — md (36px) for form fields,
+// sm (32px) when it sits in a row of sm buttons.
+export const inputClass = (size: 'sm' | 'md' = 'md'): string =>
+	`${size === 'sm' ? 'h-8' : CONTROL_HEIGHT} px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600`
 
 export const buttonClass = (
 	variant: ButtonVariant,

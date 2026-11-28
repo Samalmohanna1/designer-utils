@@ -25,13 +25,16 @@ every section's state (see **Single-page architecture**):
   the **Space & Grid** entry.
 - **Foundations** (`#foundations`) — the remaining token layers: corner radii,
   T-shirt-sized border widths, elevation shadows (tint pickable from ANY shade
-  of the live palette), and motion. See the **Foundations** entry.
+  of the live palette). See the **Foundations** entry.
 - **Export** (`#export`) — THE export surface for the whole suite: every
-  section's LIVE state merged into one CSS / Tailwind 4 / Markdown / DTCG
-  file. See the **Unified system export** entry.
+  section's LIVE state as Figma variable files, one CSS file, and a
+  Markdown style guide. See the **Unified system export** entry.
 
-A single **viewport range control** at the top of the page drives every fluid
-scale (type, space, grid) — see **Shared viewport**. The old per-tool routes
+A **global bar** along the bottom of the page carries what isn't any one
+section's: undo/redo, the saved state, the two global inputs — the one
+**viewport range** that drives every fluid scale (type, space, grid; see
+**Shared viewport**) and the variable prefix — the vision simulation, and
+Share. See **Global bar**. The old per-tool routes
 (`/type`, `/space`, `/foundations`, `/export`) survive as redirect stubs that
 keep their OG cards and forward any legacy hash to `/?go=<section>#…`.
 
@@ -44,8 +47,9 @@ mode (see **Site dark mode**).
 What the color section does, top to bottom:
 
 1. **Generate scales.** Enter one or more base hex colors; each expands into a
-   10-step shade ramp (50–900). A fixed bottom bar can simulate color blindness
-   (protanopia / deuteranopia / tritanopia / achromatopsia) across the whole page.
+   10-step shade ramp (50–900). The bar's Vision panel can simulate color
+   blindness (protanopia / deuteranopia / tritanopia / achromatopsia) across
+   the whole page.
 2. **Check contrast.** Every unique shade across every scale is paired against
    every other, and combinations meeting at least 3:1 are listed with their
    WCAG level (AAA / AA / AA Large), minimum text size, and a live preview.
@@ -54,15 +58,16 @@ What the color section does, top to bottom:
    2025.10) shaped for Figma's variable importer — one `.json` per mode,
    downloadable singly or as one `.zip` with a folder per collection (see
    **Figma-ready token files**). **For code:** **CSS** (`:root` plus a
-   `prefers-color-scheme: dark` block with the ramp inverted), **Tailwind
-   4** `@theme` tokens (both in **hex / HSL / RGB**), or a **Markdown style
-   guide** (a Hex + HSL table per color with WCAG text-on-white/black
-   notes), with one-click copy or download. One optional variable prefix
+   `prefers-color-scheme: dark` block with the ramp inverted, in **hex /
+   HSL / RGB**) and a **Markdown style guide** (a Hex + HSL table per color
+   with WCAG text-on-white/black notes), with one-click copy or download.
+   (A Tailwind 4 `@theme` format was dropped 2026-11-28.) One optional variable prefix
    covers both (see **Variable prefix**).
 4. **Share.** The whole system lives in the URL hash
    (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`, default segments
    omitted), so editing updates the link live and a shared link reopens the
-   exact state. Also autosaved to `localStorage` (written, but not
+   exact state; the bar's **Share** copies it. Also autosaved to
+   `localStorage` (written, but not
    auto-restored — the URL or the default wins on load). See the **State
    sharing** glossary entry.
 
@@ -90,8 +95,9 @@ command — the doc update is **part of that change, not a follow-up**.
   explicit space (see the redirect stubs); React components are unaffected.
 - **React 19** for interactivity, via `@astrojs/react`. The whole suite is ONE
   React island mounted with `client:load` from
-  [index.astro](./src/pages/index.astro) → `DesignSystemApp` (plus the small
-  `CvdBar` island in the layout).
+  [index.astro](./src/pages/index.astro) → `DesignSystemApp`. The global bar
+  is part of that island too, rendered through a portal into a host outside
+  `<main>` (see **Global bar**).
 - **Tailwind CSS 4** via the `@tailwindcss/vite` plugin (no `tailwind.config`
   file — theme is defined in CSS with `@theme`, see
   [src/styles/global.css](./src/styles/global.css)).
@@ -111,53 +117,57 @@ No database, no auth, no API. All color math runs in the browser.
 ```
 src/
   pages/
-    index.astro           THE page: SiteNav + <DesignSystemApp> + SiteFooter.
+    index.astro           THE page: SiteNav + <DesignSystemApp> + SiteFooter + the #app-bar host the global bar portals into.
     type.astro            Redirect stub (kept for old links + its OG card) → /?go=type + legacy hash.
     space.astro           Redirect stub → /?go=space.
     foundations.astro     Redirect stub → /?go=foundations.
     export.astro          Redirect stub → /?go=export.
-  layouts/Layout.astro    HTML shell: meta/OG tags (per-page title/description/path/image), PostHog, bg pattern, CVD SVG filters + CvdBar.
+  layouts/Layout.astro    HTML shell: meta/OG tags (per-page title/description/path/image), PostHog, bg pattern, CVD SVG filters (+ the global CSS that applies them to main/footer).
   components/
-    SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). Icons from utils/sectionIcons.
-    SectionHeading.tsx    A section's h2: the nav's icon for that section + title + optional right-hand `actions` slot.
-    SubHeading.tsx        A sub-section's h3 (sentence case, a step below the h2).
-    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal × sm / md / icon.
+    SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). The same static dark strip as the bottom bar; each item shows its step number (utils/sections).
+    SectionHeading.tsx    A section's h2: its step number (aria-hidden) + its title, both from utils/sections, + an optional right-hand `actions` slot.
+    SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
+    SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
+    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height.
     SiteFooter.astro      Shared footer (the author credit link).
-    DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations), the shared viewport control, the combined hash sync + per-key autosaves, the restore banner, and the /?go= scroll. Composes the five sections.
+    DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations, plus the export prefix), the undo history, the combined hash sync + per-key autosaves (and their saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
+    GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the screen widths and variable prefix as labelled fields, the vision-simulation chip + Vision popover, and Share.
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
     ColorInput.tsx        Name field + native color picker + HexInput for one scale.
     HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
     ShadeRamp.tsx         Renders the 10 swatches (50–900) for one base color (renamed from ColorScale.tsx — collided with the ColorScale type).
-    ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards; the whole grid copies as one SVG.
+    ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards, laid out on the page (no card, no inner scroll); the whole grid copies as one SVG.
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
-    FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation/motion; shadow tint pickable from every shade of the live palette prop.
-    ExportSection.tsx     Export section (was SystemExport.tsx), split by destination: the shared variable prefix, then For Figma (FigmaExport) and For code (format radio group + color values + ExportBlock). All from the LIVE SystemState prop — no localStorage indirection.
-    FigmaExport.tsx       For Figma: one card per variable collection (FIGMA_COLLECTIONS) with a download per mode, Download all (.zip), Copy shadows & easings, and the import how-to. No JSON preview.
-    ExportBlock.tsx       The code terminal: a scoped Prism preview of one file, folded past 14 lines (Show all), with Copy code + Download.
+    FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation; shadow tint pickable from every shade of the live palette prop.
+    ExportSection.tsx     Export section (was SystemExport.tsx): a list of what you take away, grouped For Figma (variables .zip, shadows, the import how-to) and For code (CSS, style guide — each Preview / Copy / Download; the CSS row also has its color-values select). All from the LIVE SystemState prop — no localStorage indirection.
+    ExportRow.tsx         One row of that list: title, one-line description, actions, and (for code) its preview.
+    CopyButton.tsx        A Copy button with its own brief Copied! state; `onCopy(done)` does the writing, so text and SVG copies share it.
+    CodePreview.tsx       One code file, Prism-highlighted (scoped), folded past 14 lines with Show all. Opened from its row's Preview button.
     Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
-    MoreInfo.tsx          The "How … works" disclosure (native <details>) for anything longer than a one-line intro or hint.
-    CvdBar.tsx            Fixed bottom bar; toggles a page-wide color-blindness SVG filter.
+    MoreInfo.tsx          A closed-by-default disclosure (native <details>), now only for the export's Figma import steps.
   hooks/
-    useHashSync.ts        URL-hash persistence (mount read → hydrated gate → replaceState live-sync; decode owns URI-decoding) + useAutosave (write-on-change localStorage). Used by DesignSystemApp.
+    useHashSync.ts        URL-hash persistence (mount read → hydrated gate → replaceState live-sync; decode owns URI-decoding) + useAutosave (write-on-change localStorage, reporting each write). Used by DesignSystemApp.
+    useUndoHistory.ts     Undo/redo over DesignSystemApp's snapshot (rules in utils/history); records every change it didn't write back itself.
     useCopied.ts          Shared copied!-feedback state with the reset timer.
   utils/
-    colorUtils.ts         All color math + shared types, the SVG-export builders, and the four color export formats (paletteShadeData/paletteCss/paletteTailwind/paletteMarkdown/paletteTokens). The one place color logic lives.
-    typeScale.ts          Fluid type-scale math: step sizes + clamp() builder + named ratios + CSS/Tailwind/Tokens emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
-    spaceScale.ts         Fluid space + grid math: T-shirt sizes + one-up pairs + column/grid calc + CSS/Tailwind/Tokens emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
-    foundations.ts        Radii/borders/elevation/motion math + CSS/Tailwind/Tokens emitters. The one place foundations logic lives.
-    systemExport.ts       The whole-system merge (CSS/Tailwind/Markdown/DTCG) + the combined hash codec (encodeSystemHash/decodeSystemHash) + readSavedSystem for the restore banner. Owns the STORAGE_KEYS.
+    colorUtils.ts         All color math + shared types, the SVG-export builders, and the color export formats (paletteShadeData/paletteCss/paletteMarkdown/paletteTokens). The one place color logic lives.
+    typeScale.ts          Fluid type-scale math: step sizes + clamp() builder + named ratios + CSS/Tokens emitters. Exports clampFor/pxToRem/round/withPrefix/remDimension (shared with the other engines).
+    spaceScale.ts         Fluid space + grid math: T-shirt sizes + one-up pairs + column/grid calc + CSS/Tokens emitters. Reuses typeScale's clampFor. The one place space/grid logic lives.
+    foundations.ts        Radii/borders/elevation math + CSS/Tokens emitters + the shadows SVG for Figma. The one place foundations logic lives.
+    systemExport.ts       The whole-system merge (CSS/Markdown/DTCG) + the combined hash codec (encodeSystemHash/decodeSystemHash) + readSavedSystem for the restore banner. Owns the STORAGE_KEYS.
     clipboard.ts          copySvg: writes an SVG to the clipboard as text/plain + image/svg+xml (Figma paste). Shared by ColorSection + ContrastChecker.
     download.ts           downloadFile: saves a string or bytes as a file via a Blob URL (MIME type from the extension). Used by the export section.
     zip.ts                zipFiles: a hand-rolled store-only .zip writer (CRC-32, UTF-8 names) for the Figma download — no dependency.
-    sectionIcons.ts       SECTION_ICONS: one FontAwesome path per section, shared by SiteNav and SectionHeading.
+    history.ts            Undo/redo as pure transitions (record / undo / redo, coalescing edits within 600ms into one step, capped at 100).
+    sections.ts           SECTIONS: the five sections in workflow order (id + label); the order is each one's step number, shared by SiteNav, SectionHeading, and the ?go= scroll.
   styles/
     global.css            Tailwind import + @theme tokens (color ramps, the semantic role layer, fonts, fluid type, spacing) + the dark-mode remap (roles only) + the @font-face block.
     reset.css             CSS reset (imported into the base layer).
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -220,8 +230,10 @@ Thresholds: **AAA ≥ 7**, **AA ≥ 4.5**, **AA Large ≥ 3.1**.
 - **No dead code.** No commented-out blocks or scaffolding for unagreed
   features. Prefer deletion over deprecation.
 - **No emojis in code or commit messages** unless explicitly asked. Section
-  headings carry the nav's monochrome icon via `SectionHeading`, not emoji
-  (the emoji headings were removed as part of the 2026-11 visual cleanup).
+  headings carry their step number via `SectionHeading`, not emoji (the
+  emoji headings went in the 2026-11 visual cleanup; the monochrome icons
+  that replaced them gave way to numbers, which say where you are in the
+  workflow).
 
 ## Dependency policy
 
@@ -260,7 +272,7 @@ check; both must pass before a change is complete.
 `astro sync` first, which writes the gitignored `.astro/types.d.ts`. That file
 is the only thing referencing `astro/client`, and `astro/client` is what
 declares side-effect `*.css` imports — so without it `tsc` fails on
-`ExportBlock`'s Prism theme import with TS2882. A bare `tsc` only passes on a
+`CodePreview`'s Prism theme import with TS2882. A bare `tsc` only passes on a
 machine that has already built or run the dev server, which is exactly why CI
 went red on a clean checkout while every local run looked fine.
 
@@ -305,8 +317,11 @@ in the foreground and independent of any dev server the user is running.
 - **Copy: short, at the point of use, in the user's words.** Users said the
   long descriptions went unread and still left them confused about what a
   control was *for*. So: a section intro is one sentence; what a value *is*
-  goes in that field's `hint` (one line); anything longer goes in a
-  `MoreInfo` disclosure, closed by default. Say **Mobile / Desktop** — never
+  goes in that field's `hint` (one line); and clear sub-headings do the
+  rest. The "How the type/space scale works" disclosures were dropped as
+  long and rambling — if a fact matters, it's the intro sentence or a
+  hint. (`MoreInfo` remains only for the Figma import steps.) Say
+  **Mobile / Desktop** — never
   `min`/`max`, `@min`/`@max`, or "viewport anchor" — for the two screen
   widths, because that's also what the Figma modes are called. Name what a
   base value is the base *of* (`Space unit`, the `s` size; `Body size`, step
@@ -341,13 +356,45 @@ in the foreground and independent of any dev server the user is running.
   accent (primary/terminal); the old invert-to-black made every hover a
   flash. Containers: the page card is the only box — sections are separated
   by a rule and space, sub-sections by space alone. A surface that *is*
-  content (the contrast grid, the export terminal, the elevation preview
+  content (the contrast grid, the code preview, the elevation preview
   panels) keeps its own fill.
+- **Two control heights, one label size.** Every button, input, and select
+  is 32px (`sm`, `icon`; inline and row actions, the scale row's fields) or
+  36px (`md`, `CONTROL_HEIGHT`/`inputClass()`; a section's main action and
+  form fields), and every button label is `text-step--2`. Don't set a
+  height on a control by hand: a 48px segmented control beside a 36px
+  select, and big-type buttons beside small ones, were what made the export
+  look uneven.
+- **Controls beside their preview.** Type, Space & Grid, and each
+  Foundations part lay out through `SplitLayout`: the controls in a narrow
+  column that stays in view (sticky from `lg:`), and what they make on a
+  tinted canvas beside it. Stacked full width, every section looked alike
+  and the type scale's fields sat a scroll away from their preview; side by
+  side, a change and its result are on screen together, and "what you set"
+  and "what it makes" read as different things. New tools follow the
+  pattern; fields in the controls column stay compact (a `w-32` wrapper for
+  a short number) rather than stretching. **The heading heads the rail**:
+  the section's h2 (or a part's h3) and its one-line intro are the first
+  thing in the controls column, so the canvas's top edge lines up with
+  the heading instead of hanging below a block of copy. An e2e test holds
+  the side-by-side layout and that alignment at 1280px, and the stack at
+  390px.
+- **Tight vertical rhythm.** Sections are a rule with one `l` step either
+  side (`mt-l pt-l`); a part within a section is `mt-l`; the page intro is
+  `mb-m`. No `xl`+ margins — 72px blocks under an intro only pushed the
+  content down the page.
+- **The nav navigates, the bar acts — and they look like one frame.** The
+  top nav wears the bottom bar's static dark strip and button treatment;
+  the current section is the accent (an underline, and its step number
+  filled). The bottom bar is tools (undo, status, the global fields,
+  vision, share). Don't put a jump-to-section in the bar or a tool in the
+  nav.
 - **Accessibility beyond contrast:** semantic HTML first, ARIA only when needed.
   Every form control has a label (note `ColorInput` uses an `sr-only` label and
-  the selects in `ExportBlock` use `htmlFor`). Keyboard navigation and visible
-  focus on every interactive element; the contrast table is scrollable via
-  `tabIndex`.
+  the bar's fields use `htmlFor`). Keyboard navigation and visible
+  focus on every interactive element. Content takes the room it needs on
+  the page rather than scrolling inside a box (the contrast results used to
+  scroll in a card).
 - **Mobile-first / responsive.** Layout already switches at `sm:`/`md:`
   breakpoints and type is fluid (`clamp`-based `text-step-*`). Test at
   representative widths before calling a change done.
@@ -413,7 +460,7 @@ the live page reflects the merged commit before calling anything fixed.
   named, editable rectangles — each group carries `id="<slug>-<shade>"`
   (e.g. `blue-500`), which Figma reads as the layer name on import. The whole
   palette can also be copied at once (`colorUtils.paletteToSvg`, the **Copy
-  palette SVG** button by the share link) — one row per scale, stacked in array
+  palette SVG** button in the section header) — one row per scale, stacked in array
   order. Both share `colorUtils.swatchRowSvg`. The whole contrast-checker grid
   copies too (`colorUtils.contrastGridToSvg` → `pairCardSvg` cells — every
   passing pairing in the same 3-column grid, grouped under a tier header and
@@ -425,8 +472,8 @@ the live page reflects the merged commit before calling anything fixed.
   unavailable.
 - **Slug** — the export-safe form of a scale's `name`
   (`colorUtils.slugify`), de-duped across scales by `colorUtils.uniqueSlugs`
-  (collisions get `-2`, `-3`…). Exported variables are `--<slug>-<shade>`
-  (CSS / Tailwind 4). The export builders and
+  (collisions get `-2`, `-3`…). Exported CSS variables are
+  `--<slug>-<shade>`. The export builders and
   [ContrastChecker](./src/components/ContrastChecker.tsx) labels both go
   through `uniqueSlugs` so naming stays consistent. (This replaced the old positional
   `color1`/`color2` naming.) The Markdown export uses the human `name`
@@ -450,21 +497,67 @@ the live page reflects the merged commit before calling anything fixed.
   larger/bold sample to match the on-screen preview).
 - **Contrast levels** — `AAA` (≥7:1), `AA` (≥4.5:1), `AA Large` (≥3.1:1). The
   table only lists pairs ≥3:1; anything lower is dropped, not shown as "Fail".
-- **Vision simulation (CVD)** — the fixed bottom bar
-  ([CvdBar](./src/components/CvdBar.tsx), a `client:load` island in
-  [Layout](./src/layouts/Layout.astro)) simulates color blindness **page-wide**.
-  It toggles a `cvd-<mode>` class on `<body>`; a global (`is:global`) CSS rule
-  then applies the matching SVG `feColorMatrix` filter (defined in the Layout) to
-  `main` + `footer`. The bar is a sibling of those, so it stays unfiltered.
-  Modes: `protanopia`, `deuteranopia`, `tritanopia`, `achromatopsia` — one active
-  at a time; re-clicking the active one (or "Reset to full color") clears it.
-  There's no "normal" option — that's just the unfiltered default.
-- **Format vs. color format** — *format* is the For code output syntax
-  (`css`, `tailwind4`, `markdown`; `css` is the default — a radio group in
-  `ExportSection`); *color format* is the value encoding (`hex`, `hsl`,
-  `rgb`, labeled **Color values**), hidden for `markdown`, which is a fixed
-  Hex + HSL table. The Figma tokens are not a format any more but the For
-  Figma half, and they always use a fixed DTCG color object. Markdown and
+- **Vision simulation (CVD)** — the global bar's **Vision** panel
+  ([GlobalBar](./src/components/GlobalBar.tsx)) simulates color blindness
+  **page-wide**. It toggles a `cvd-<mode>` class on `<body>`; a global
+  (`is:global`) CSS rule in [Layout](./src/layouts/Layout.astro) then applies
+  the matching SVG `feColorMatrix` filter (defined there too) to `main` +
+  `footer`. The bar's host is a sibling of those, so the bar and its panels
+  stay unfiltered. Modes: `protanopia`, `deuteranopia`, `tritanopia`,
+  `achromatopsia` — one active at a time; re-clicking the active one, "Back to
+  full color", or the × on the bar's chip clears it. While one is on, the
+  bar shows it as an accent chip, so a closed panel can't leave the page
+  tinted without saying so. There's no "normal" option — that's just the
+  unfiltered default.
+- **Global bar** — [GlobalBar](./src/components/GlobalBar.tsx), the strip
+  along the bottom. It is part of the `DesignSystemApp` island (it needs the
+  history, the viewport, and the prefix) but renders through `createPortal`
+  into `#app-bar` in [index.astro](./src/pages/index.astro), outside
+  `<main>`: a fixed element inside a filtered one would be both tinted and
+  positioned against `main`. The host is styled as the empty strip, so it
+  shows from first paint and hydration fills it. Left to right: **Undo /
+  Redo** (also Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl+Y, except while
+  typing in a text field, where the browser's own text undo wins), the
+  **status** line (`role='status'`: "Saved" once an autosave lands, "Not
+  saved in this browser" if localStorage throws, or a 5s notice such as
+  "Removed blue" / "Undone"), the two **global fields** — **Screen
+  widths** (Mobile / Desktop, accessible names "Mobile width" / "Desktop
+  width") and **Variable prefix** — then the vision chip, **Vision**, and
+  **Share** (copies the URL). No Export or other jump: navigating is the
+  top nav's job. The fields sit in the bar, labelled in place: they used
+  to live behind a **Settings** popover, and users couldn't tell what
+  "Settings" was for. From `lg:` the bar is one row; below that the fields
+  wrap to a row (or, on phones, two) of their own, and the body's bottom
+  padding (`pb-36 md:pb-28 lg:pb-16` in Layout) grows to match — an e2e
+  test holds the bar inside that padding at five widths. Button labels
+  show from `xl:`; below that the buttons are icons with the label as
+  their accessible name. Vision is a native **popover** (`popover='auto'`
+  + `popoverTarget`): top layer, Esc and click-outside to close, no
+  positioning library. **Never put a
+  display utility (`flex`, `grid`, `block`) on a popover element itself**:
+  it outranks the UA's `display: none` for a closed popover, so it would
+  never close — lay it out on an inner wrapper. The bar is **static and
+  dark in both schemes** (`bar` / `bar-ink` / `bar-muted` / `bar-line` /
+  `bar-hover`, plus `bar-edge` for its field borders at 3:1, all pinned in
+  theme.test.ts): it rode `black-500`, which turned it into a cream strip
+  in dark mode. The Vision popover uses the page's own surface tokens.
+- **Undo history** — [history.ts](./src/utils/history.ts) holds the rules
+  as pure transitions and [useUndoHistory](./src/hooks/useUndoHistory.ts)
+  wires them to `DesignSystemApp`'s snapshot. Every snapshot change is a
+  step, except that edits within `COALESCE_MS` (600ms) of the last merge into
+  one — typing "120" or dragging a picker is one undo. Undo/redo write the
+  stored snapshot back through `applySnapshot`; the hook recognizes the
+  value coming back (same slices by reference) and doesn't record it. A
+  shared link loads through `resetTo`, so it's the starting point rather
+  than something to undo back past; the restore banner's Restore is a normal,
+  undoable edit. **Remove** and **Reset palette** don't ask first — they post
+  a bar notice (`ColorSection`'s `onNotice`) and Undo brings it back.
+- **Format vs. color format** — *format* is which code file (`css`,
+  `markdown` — one row each in the export list, with no picker between
+  them); *color format* is the value encoding (`hex`, `hsl`, `rgb`,
+  the **CSS color values** select in the CSS row, local state in
+  `ExportSection`), which applies to the CSS only — the style guide is a fixed
+  Hex + HSL table. The Figma tokens always use a fixed DTCG color object. Markdown and
   tokens build from raw-hex shade data, not the `convertColor` pipeline the
   code formats use. The tokens are W3C Design Tokens (**DTCG 2025.10**),
   keyed by the de-duped slug: each `$value` is a color *object*
@@ -484,8 +577,8 @@ the live page reflects the merged commit before calling anything fixed.
   `min`/`max`; only what Figma and the page show is Mobile/Desktop.
   `typeScale.remDimension(px)` (+ the `DimensionToken` type) builds the
   object and is shared by both engines; `grid.columns` stays `$type: 'number'`,
-  which is already spec-valid. The `clamp()` strings live only in the CSS and
-  Tailwind formats, which is where they're actually consumable.
+  which is already spec-valid. The `clamp()` strings live only in the CSS,
+  which is where they're actually consumable.
 - **Figma-ready token files** — Figma imports **one JSON file per variable
   mode** (drop the files into a new collection and each becomes a mode, or
   "Import mode" on an existing one), so a single merged file can only ever
@@ -493,37 +586,35 @@ the live page reflects the merged commit before calling anything fixed.
   therefore splits the merged tree by top-level group, as
   `FIGMA_COLLECTIONS` maps it: **Color** (`light` → Light, `dark` → Dark),
   **Responsive** (`min` → Mobile, `max` → Desktop), and **Base** — everything
-  left over (radius, border, duration, or the prefix group wrapping them) as
+  left over (radius, border, or the prefix group wrapping them) as
   its one mode, Default. Files are named `<Collection>-<Mode>.json` (the
   naming Figma's own import prompt shows) and sit in a folder per collection
   inside the `.zip`. Figma's docs don't say how a mode gets its name on
   import; check one real import before building on the names. There is no
   JSON preview on the page — the files are for the importer.
   The importer also takes only part of DTCG, so `figmaReady` reshapes the
-  tree before splitting: `dimension` rem → **px** (×16), `duration` ms →
-  **s**. Figma has no
-  variable type for `shadow` or `cubicBezier` (`FIGMA_UNSUPPORTED`), so those
-  are dropped, along with any group left empty by the pruning. The CSS and
-  Tailwind formats keep the rem/ms values — this shaping is for
-  the token format alone, which is documented as the Figma-targeted one.
-  What's dropped is carried into Figma by **Copy shadows & easings** instead
+  tree before splitting: `dimension` rem → **px** (×16). Figma has no
+  variable type for `shadow` (`FIGMA_UNSUPPORTED`), so those are dropped,
+  along with any group left empty by the pruning. The CSS keeps the rem
+  values — this shaping is for the token files alone.
+  What's dropped is carried into Figma by **Copy shadows** instead
   (`foundations.foundationsToSvg` → `clipboard.copySvg`): the five elevation
   levels per mode drawn on their own surface with the shadows as stacked
   `<feDropShadow>` primitives (Figma imports those as drop-shadow effects, so
-  "Create style from selection" makes a matching effect style), plus the
-  three easing curves plotted with their `cubic-bezier()` values. Layers are
-  `id`-named to match the tokens (`elevation-3-dark`, `ease-standard`).
+  "Create style from selection" makes a matching effect style). Layers are
+  `id`-named to match the tokens (`elevation-3-dark`).
 - **Snippet download** — everything downloads through
   `download.downloadFile` (a Blob URL + synthetic `<a download>`, no
-  backend; the MIME type comes from the extension). The code terminal pairs
-  **Copy code** with **Download .css / .md**, and each code format saves
-  under its real extension so the file drops straight into a codebase —
-  `design-system.css`, `design-system-tailwind.css`, `design-system.md`
-  (`ExportSection`'s `CODE_FORMATS`). For Figma, each mode has its own
-  download button (for "Import mode" on one mode), and **Download all
-  (.zip)** saves `design-system-figma.zip`: `zip.zipFiles`, a hand-rolled
-  store-only writer, because firing five downloads from one click made
-  Chrome ask to allow multiple files and left five loose files to sort.
+  backend; the MIME type comes from the extension). Each code row has
+  **Preview / Copy / Download**, and each file saves under its real
+  extension so it drops straight into a codebase — `design-system.css`
+  and `design-system.md` (`ExportSection`'s
+  `CODE_FILES`). The Figma variables are one **Download .zip**,
+  `design-system-figma.zip`: `zip.zipFiles`, a hand-rolled store-only
+  writer, because firing five downloads from one click made Chrome ask to
+  allow multiple files and left five loose files to sort. (Per-mode buttons
+  came and went: five extra buttons for the rare "update one mode" case,
+  which the zip's files cover.)
   Token files are `.json` because Figma's importer filters its file picker
   to `.json` (this reverses the earlier `.txt`-only decision from issue
   #46, which predated the Figma-targeted shaping).
@@ -531,16 +622,12 @@ the live page reflects the merged commit before calling anything fixed.
   (`colorUtils.mirrorHexes` — 50↔900, 100↔800, …), so light tints become dark
   and vice versa, keeping hue/chroma. Where each format puts it: `cssDark` →
   `:root` plus a `@media (prefers-color-scheme: dark) { :root { … } }` override;
-  `tailwind4` → `@theme { … }` plus a `.dark { … }` override, with
-  `systemTailwind` declaring `@custom-variant dark (&:where(.dark, .dark *))`
-  once at the top — Tailwind 4's `dark:` follows
-  `prefers-color-scheme` by default, so without it the token overrides and
-  the `dark:` utilities would answer to different switches; `markdown` → a **Dark** column in the per-color table; `tokens` →
+  `markdown` → a **Dark** column in the per-color table; `tokens` →
   top-level `light` and `dark` groups, each `{ slug: { shade: { $type, $value } } }`.
 - **Single-page architecture** — the suite is ONE route (`/`) and ONE React
   island ([DesignSystemApp](./src/components/DesignSystemApp.tsx)) that owns
   every section's state and composes the five sections (`#colors`, `#type`,
-  `#space`, `#foundations`, `#export` — each a `scroll-mt-2xl` wrapper div).
+  `#space`, `#foundations`, `#export` — each a `scroll-mt-xl` wrapper div).
   The sticky [SiteNav](./src/components/SiteNav.astro) scrolls to sections
   with JS (`scrollIntoView`) — NEVER by setting `location.hash`, which
   carries the design-system state — and highlights the current section via
@@ -589,7 +676,7 @@ the live page reflects the merged commit before calling anything fixed.
   with the icon overlaid at the value position (so it stays
   accessible/keyboard-operable). Output matches utopia.fyi for the same
   inputs. Engine emitters (consumed by the Export section): `toCss`
-  (`--step-N` clamps), `toTailwind` (`--text-step-N`), `typeTokensObject`
+  (`--step-N` clamps), `typeTokensObject`
   (DTCG `font-size` dimensions under `min`/`max` — see **Fluid values as
   tokens**). The config serializes to the `t=` segment (`encodeConfig` /
   `decodeConfig`: eight comma-joined numbers).
@@ -602,8 +689,8 @@ the live page reflects the merged commit before calling anything fixed.
   the numbers: `decodeConfig` ignores those parts, and `readSavedSystem`
   compares a decode/encode round trip (not the raw string) so an untouched
   old save doesn't raise the restore banner.
-- **Shared viewport** — ONE viewport range control (min/max, at the top of
-  the page) drives every fluid scale. The anchors still live inside
+- **Shared viewport** — ONE viewport range control (the **Screen widths**
+  fields in the bar) drives every fluid scale. The anchors still live inside
   `TypeScaleConfig`, `SpaceConfig`, and `GridConfig` (the engines and the
   serialized segments need them there) but are only ever written together by
   `DesignSystemApp.setViewport`, so they can't drift. On hash/autosave load,
@@ -628,12 +715,17 @@ the live page reflects the merged commit before calling anything fixed.
   `@min`-column rounding (up/down). `gutterClampFor` is the fluid gutter.
   **Engine emitters** (consumed by the Export section): `toCss` → `--space-*`
   + the grid `:root` plus `.u-container`/`.u-grid` (all prefix-aware);
-  `toTailwind` → `@theme` with `--spacing-*`; `spaceTokensObject` → DTCG
+  `spaceTokensObject` → DTCG
   under `space`/`grid` groups, see **Fluid values as tokens**. The base is
   labeled **Space unit · mobile / desktop** (the `s` size), and each size
-  reports its `multiplier` for the table's "× s" column. Preview
-  swatches/bars draw in the user's first scale color (`previewColor` from
-  `DesignSystemApp`, also used by the radii and motion previews — so the
+  reports its `multiplier` for the table's "× s" column. The grid's
+  canvas draws both screens' grids to ONE scale (`ColumnDiagram`: the wider
+  container is full width, so mobile shows as narrow as it really is), with
+  solid columns as tall bars and hatched gutters at each edge and between
+  columns, a key, and the numbers in each caption (`12 × 68.67px · gutter
+  32px`) — which replaced the separate container/gutter/column table.
+  Preview swatches/bars draw in the user's first scale color (`previewColor` from
+  `DesignSystemApp`, also used by the radii preview — so the
   previews show the user's system, not the site's blue); size rows show px
   and rem. The config serializes to the `s=` segment
   (`encodeSpaceGrid`/`decodeSpaceGrid`, ten numbers). Output matches
@@ -660,44 +752,44 @@ the live page reflects the merged commit before calling anything fixed.
   get back to the default). Larger preview cards with more room around them,
   since a tint at 8–25% alpha only shows across a wide shadow. The two tints are
   independent (both default to black, so a system that wants one tint just
-  sets both the same); the section lays each mode's picker directly above the
-  fixed `preview-*` panel it drives, two columns from `lg:` and stacked
-  below. The dark variant also raises opacity ×1.8 — shadows need more
-  contrast on dark surfaces), and **motion** (fast/base/slow durations +
-  standard/decelerate/accelerate cubic-bezier easings, laid out as three
-  cards with replayable previews). Engine emitters (consumed by the Export
-  section): `toCss` (`:root` plus a dark elevation override), `toTailwind`
-  (`@theme` using real TW4 namespaces — `--radius-*`, `--shadow-*`,
-  `--ease-*` — plus a `.dark` elevation block), `foundationsTokensObject`
-  (DTCG: px dimensions, `shadow` composites under `light`/`dark`,
-  `duration`/`cubicBezier`). Config serializes to the `f=` segment
-  (`encodeFoundations`/`decodeFoundations`, nine pipe-separated parts — seven
-  numbers, the light shadow hex, then the dark one). Both older formats still
-  decode, and since neither had a dark tint it falls back to the light hex so
-  those links render exactly as they used to: the 8-part format (one hex) and
-  the legacy 10-part one that carried font stacks.
+  sets both the same); each mode's picker sits in the controls column and
+  its fixed `preview-*` panel on the canvas, captioned to match. The dark variant also raises opacity ×1.8 — shadows need more
+  contrast on dark surfaces). **Motion** (durations and easings) was
+  dropped 2026-11-28, as not doing much good yet: gone from the page, the
+  CSS, the tokens, and the Figma paste. Engine emitters (consumed by the
+  Export section): `toCss` (`:root` plus a dark elevation override) and
+  `foundationsTokensObject` (DTCG: px dimensions, `shadow` composites under
+  `light`/`dark`). Config serializes to the `f=` segment
+  (`encodeFoundations`/`decodeFoundations`, six pipe-separated parts — four
+  numbers, the light shadow hex, then the dark one). Every older format
+  still decodes, ignoring what the system no longer has: 9 parts (three
+  durations between the numbers and hexes), 8 parts (the same, before a
+  dark tint — dark falls back to the light hex, so those links render as
+  they used to), and the legacy 10-part one that carried font stacks.
+  `readSavedSystem` compares a decode/encode round trip, so an untouched
+  9-part autosave doesn't raise the restore banner.
 - **Unified system export** — THE export surface, the last section
   ([ExportSection.tsx](./src/components/ExportSection.tsx) over
   [systemExport.ts](./src/utils/systemExport.ts)); no other section has an
   export block. Merges the **live state of every section** (the `SystemState`
   prop from `DesignSystemApp` — no localStorage indirection; edits above show
-  up instantly) into one CSS block, Tailwind `@theme`, Markdown style guide
-  (colors only), or a set of DTCG files
-  (`systemCss`/`systemTailwind`/`systemMarkdown`/`systemTokenFiles`). The
-  code formats take the hex/HSL/RGB color-format selector.
+  up instantly) into one CSS block, a Markdown style guide (colors only),
+  and a set of DTCG files (`systemCss`/`systemMarkdown`/`systemTokenFiles`).
+  The CSS takes the hex/HSL/RGB color format.
   **Token mode strategy:** `mergeGroups` deep-merges the per-engine token
   objects one group level deep, so e.g. color's `light` and elevation's
   `light` share one group (and prefix groups merge instead of clobbering).
   Top-level `light`/`dark` hold the theme-dependent layers, `min`/`max` the
-  viewport-dependent ones, and the static layers (radius, border, motion)
+  viewport-dependent ones, and the static layers (radius, border)
   sit alongside them — then `systemTokenFiles` splits that tree into
   one file per Figma mode, because the importer takes one file at a time (see
   **Figma-ready token files**).
-- **Variable prefix** — the export section has one optional prefix field,
-  shared by For Figma and For code (sanitized slug-safe in
-  `ExportSection`). CSS/Tailwind prepend it to the
-  variable namespace (`--brand-blue-500`, `--text-brand-step-0`,
-  `--spacing-brand-s`, `--radius-brand-md`); the DTCG format nests a
+- **Variable prefix** — one optional prefix, typed into the bar
+  (sanitized slug-safe in `GlobalBar`), held by `DesignSystemApp`, and
+  shared by For Figma and For code. It isn't part of the hash — it shapes the
+  export, not the system. The CSS prepends it to every variable
+  (`--brand-blue-500`, `--brand-step-0`, `--brand-space-s`,
+  `--brand-radius-md`); the DTCG format nests a
   `<prefix>` group inside each mode group (paths like
   `light.brand.blue.500`). Engines take it as a trailing `prefix` param
   (`typeScale.withPrefix` builds the `brand-` fragment); the Markdown style
@@ -716,8 +808,8 @@ the live page reflects the merged commit before calling anything fixed.
   though there's no in-app switch**. CVD filters apply on top unchanged.
 - **Interaction accent** — `--color-accent` (`#FFDA47`, the favicon's yellow)
   with `--color-accent-ink` (`#060404`) is the highlight behind a hovered or
-  active control: the primary and terminal buttons, the CVD bar's active
-  mode, the preview slider's fill. Both are **static on purpose**. The pair used to be
+  active control: the primary and terminal buttons, the vision chip, the
+  nav's current section, the preview slider's fill. Both are **static on purpose**. The pair used to be
   `bg-yellow-500` + `text-black-500`, and since both of those flip, the
   hovered buttons landed at 3.06:1 in dark mode. Pinning the pair keeps the
   highlight reading as a highlight in both schemes at 14.97:1, and makes the

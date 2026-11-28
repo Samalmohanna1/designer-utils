@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { colorUtils } from '../utils/colorUtils'
+import { SECTIONS } from '../utils/sections'
 import {
 	DEFAULT_TYPE_CONFIG,
 	encodeConfig,
@@ -26,8 +28,9 @@ import {
 	type SystemState,
 } from '../utils/systemExport'
 import { useHashSync, useAutosave } from '../hooks/useHashSync'
-import Field from './Field'
+import { useUndoHistory } from '../hooks/useUndoHistory'
 import { buttonClass } from './buttonStyles'
+import GlobalBar, { type SaveState } from './GlobalBar'
 import ColorSection, {
 	defaultScales,
 	scalesFromEntries,
@@ -75,9 +78,19 @@ const decodeSnapshot = (encoded: string): Snapshot | null => {
 	return parts ? snapshotFromParts(parts) : null
 }
 
-const SECTION_IDS = ['colors', 'type', 'space', 'foundations', 'export']
+const SECTION_IDS: readonly string[] = SECTIONS.map((s) => s.id)
 
-const SECTION_CLASS = 'scroll-mt-2xl mt-xl pt-xl border-t border-black-50'
+// A rule and one step of space either side: enough to separate sections
+// without pushing the content down the page.
+const SECTION_CLASS = 'scroll-mt-xl mt-l pt-l border-t border-black-50'
+
+// Where the global bar renders: a host in index.astro outside <main>, so the
+// vision filter on main never reaches it.
+const BAR_HOST_ID = 'app-bar'
+
+// How long a bar notice ("Removed blue", "Undone") stays before the saved
+// state comes back.
+const NOTICE_MS = 5000
 
 // The whole suite as one island: every section's state lives here, the
 // combined URL hash (#p=…&t=…&s=…&f=…) serializes it, and the export section
@@ -91,13 +104,17 @@ const DesignSystemApp = () => {
 	const [foundations, setFoundations] =
 		useState<FoundationsConfig>(DEFAULT_FOUNDATIONS)
 
-	const applySnapshot = (s: Snapshot) => {
+	// Global, set in the bar, and not part of the shared state: it only
+	// shapes the export.
+	const [prefix, setPrefix] = useState('')
+
+	const applySnapshot = useCallback((s: Snapshot) => {
 		setScales(s.scales)
 		setTypeConfig(s.type)
 		setSpace(s.space)
 		setGrid(s.grid)
 		setFoundations(s.foundations)
-	}
+	}, [])
 
 	// The one viewport control: the anchors live in the type/space/grid
 	// configs (the engines and share links need them there) but are only ever
@@ -124,6 +141,31 @@ const DesignSystemApp = () => {
 		[scales, typeConfig, space, grid, foundations]
 	)
 
+	// Every change to the snapshot is undoable; loading a shared link is the
+	// starting point instead (resetTo), not a step to undo back past.
+	const history = useUndoHistory(snapshot, applySnapshot)
+
+	const [notice, setNotice] = useState<string | null>(null)
+	const noticeTimer = useRef<number | undefined>(undefined)
+	const notify = useCallback((message: string) => {
+		setNotice(message)
+		window.clearTimeout(noticeTimer.current)
+		noticeTimer.current = window.setTimeout(() => setNotice(null), NOTICE_MS)
+	}, [])
+	useEffect(() => () => window.clearTimeout(noticeTimer.current), [])
+
+	const { canUndo, canRedo, undo, redo } = history
+	const undoWithNotice = useCallback(() => {
+		if (!canUndo) return
+		undo()
+		notify('Undone')
+	}, [canUndo, undo, notify])
+	const redoWithNotice = useCallback(() => {
+		if (!canRedo) return
+		redo()
+		notify('Redone')
+	}, [canRedo, redo, notify])
+
 	// URL-hash persistence: one combined hash for the whole page. Legacy
 	// per-tool links (#p=…, #t=…, …) parse as single-segment hashes.
 	useHashSync({
@@ -137,15 +179,25 @@ const DesignSystemApp = () => {
 				f: encodeFoundations(s.foundations),
 			}),
 		decode: decodeSnapshot,
-		onLoad: applySnapshot,
+		onLoad: history.resetTo,
 	})
 
 	// Autosave each section under its own key (the keys predate the single
 	// page; existing saves keep working).
-	useAutosave(STORAGE_KEYS.palette, encoded.p)
-	useAutosave(STORAGE_KEYS.type, encoded.t)
-	useAutosave(STORAGE_KEYS.space, encoded.s)
-	useAutosave(STORAGE_KEYS.foundations, encoded.f)
+	const [saveState, setSaveState] = useState<SaveState>('idle')
+	const onSaved = useCallback(
+		(ok: boolean) => setSaveState(ok ? 'saved' : 'failed'),
+		[]
+	)
+	useAutosave(STORAGE_KEYS.palette, encoded.p, onSaved)
+	useAutosave(STORAGE_KEYS.type, encoded.t, onSaved)
+	useAutosave(STORAGE_KEYS.space, encoded.s, onSaved)
+	useAutosave(STORAGE_KEYS.foundations, encoded.f, onSaved)
+
+	// The bar's host only exists in the browser; until it's found, the
+	// server and first client render match (no portal).
+	const [barHost, setBarHost] = useState<HTMLElement | null>(null)
+	useEffect(() => setBarHost(document.getElementById(BAR_HOST_ID)), [])
 
 	// The previous session's autosave, captured in a lazy initializer. Null
 	// when the URL carries state (the URL wins) or nothing real was saved.
@@ -205,7 +257,7 @@ const DesignSystemApp = () => {
 			<h1 className='text-step-2 sm:text-step-3 mb-2xs tracking-tight uppercase'>
 				Design System Foundations
 			</h1>
-			<p className='text-step--1 mb-s max-w-prose'>
+			<p className='text-step--1 mb-m max-w-prose'>
 				Set up a design system's foundations, then export them as Figma
 				variables and code.
 			</p>
@@ -236,41 +288,12 @@ const DesignSystemApp = () => {
 				</div>
 			)}
 
-			{/* The one viewport range every fluid scale interpolates across. */}
-			<section
-				aria-label='Viewport range'
-				className='tracking-tight container p-xs mb-xl bg-cream-50 rounded-lg border border-black-100'
-			>
-				<div className='flex flex-wrap items-end gap-s'>
-					<div className='w-40'>
-						<Field
-							id='viewport-min'
-							label='Mobile width'
-							unit='px'
-							min={0}
-							value={typeConfig.minViewport}
-							onChange={(v) => setViewport('minViewport', v)}
-						/>
-					</div>
-					<div className='w-40'>
-						<Field
-							id='viewport-max'
-							label='Desktop width'
-							unit='px'
-							min={0}
-							value={typeConfig.maxViewport}
-							onChange={(v) => setViewport('maxViewport', v)}
-						/>
-					</div>
-					<p className='text-step--2 max-w-prose'>
-						Type, spacing, and the grid scale smoothly between these two
-						screen widths.
-					</p>
-				</div>
-			</section>
-
-			<div id='colors' className='scroll-mt-2xl'>
-				<ColorSection scales={scales} setScales={setScales} />
+			<div id='colors' className='scroll-mt-xl'>
+				<ColorSection
+					scales={scales}
+					setScales={setScales}
+					onNotice={notify}
+				/>
 			</div>
 
 			{/* Sections are separated by a rule and space, not by boxes — the
@@ -299,8 +322,25 @@ const DesignSystemApp = () => {
 			</div>
 
 			<div id='export' className={SECTION_CLASS}>
-				<ExportSection system={system} />
+				<ExportSection system={system} prefix={prefix} />
 			</div>
+
+			{barHost &&
+				createPortal(
+					<GlobalBar
+						canUndo={canUndo}
+						canRedo={canRedo}
+						onUndo={undoWithNotice}
+						onRedo={redoWithNotice}
+						saveState={saveState}
+						notice={notice}
+						minViewport={typeConfig.minViewport}
+						maxViewport={typeConfig.maxViewport}
+						onViewportChange={setViewport}
+						onPrefixChange={setPrefix}
+					/>,
+					barHost
+				)}
 		</>
 	)
 }

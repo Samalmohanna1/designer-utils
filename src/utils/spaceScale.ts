@@ -177,7 +177,7 @@ export const computeGrid = (config: GridConfig): GridResult => {
 	}
 }
 
-// --- Exports (CSS / Tailwind 4 / Design Tokens), matching the type tool ---
+// --- Exports (CSS / Design Tokens), matching the type tool ---
 
 const spaceVarLines = (
 	sizes: SpaceSize[],
@@ -220,30 +220,6 @@ export const toCss = (
 		`  gap: var(--${p}grid-gutter);\n` +
 		`}`
 	return `${space}\n\n${gridBlock}`
-}
-
-// Tailwind 4 @theme: --spacing-<label> so each becomes a spacing utility
-// (p-s, gap-m, …) and --container-* for the grid, matching the repo convention.
-export const toTailwind = (
-	sizes: SpaceSize[],
-	pairs: SpacePair[],
-	grid: GridResult,
-	gutterClamp: string,
-	prefix = ''
-): string => {
-	const p = withPrefix(prefix)
-	const lines = [
-		...sizes.map((s) => `  --spacing-${p}${s.label}: ${s.clamp};`),
-		'',
-		'  /* One-up pairs */',
-		...pairs.map((pr) => `  --spacing-${p}${pr.label}: ${pr.clamp};`),
-		'',
-		'  /* Grid */',
-		`  --${p}grid-max-width: ${pxToRem(grid.maxContainer)};`,
-		`  --${p}grid-gutter: ${gutterClamp};`,
-		`  --${p}grid-columns: ${grid.columns};`,
-	]
-	return `@theme {\n${lines.join('\n')}\n}`
 }
 
 // W3C Design Tokens (DTCG 2025.10). A dimension token holds a single number +

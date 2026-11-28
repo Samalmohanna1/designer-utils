@@ -734,44 +734,6 @@ export const colorUtils = {
         ].join('\n')
     },
 
-    // Tailwind 4 @theme tokens plus a .dark override (class-based dark
-    // variant) with the mirrored ramp.
-    paletteTailwind(
-        data: PaletteShadeData[],
-        colorFormat: ColorValueFormat = 'hex',
-        prefix = ''
-    ): string {
-        const p = prefix ? `${prefix}-` : ''
-        const body = data
-            .flatMap(({ slug, shades }) =>
-                shades.map(
-                    ({ shade, hex }) =>
-                        `  --color-${p}${slug}-${shade}: ${colorUtils.convertColor(
-                            hex,
-                            colorFormat
-                        )};`
-                )
-            )
-            .join('\n')
-
-        const dark = data
-            .flatMap(({ slug, shades }) => {
-                const mirrored = colorUtils.mirrorHexes(
-                    shades.map((s) => s.hex)
-                )
-                return shades.map(
-                    ({ shade }, i) =>
-                        `  --color-${p}${slug}-${shade}: ${colorUtils.convertColor(
-                            mirrored[i],
-                            colorFormat
-                        )};`
-                )
-            })
-            .join('\n')
-
-        return `@theme {\n${body}\n}\n\n.dark {\n${dark}\n}`
-    },
-
     // Markdown style guide: a Hex + HSL + Dark table per color with WCAG
     // text-on-white/black notes. Uses the human name for headings.
     paletteMarkdown(data: PaletteShadeData[]): string {

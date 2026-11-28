@@ -76,6 +76,21 @@ test('the foundations config survives a round trip through its hash segment', ()
 		shadowColorDark: '#A51D1D',
 	}
 	assert.deepEqual(decodeFoundations(encodeFoundations(config)), config)
+	// Four numbers and two hexes: nothing for motion any more.
+	assert.equal(encodeFoundations(config).split('|').length, 6)
+})
+
+test('a 9-part segment from when motion was picked still decodes', () => {
+	// Durations sat between the numbers and the hexes; they're ignored now.
+	const decoded = decodeFoundations('12|2|4|1.5|150|250|400|1E4D8C|A51D1D')
+	assert.deepEqual(decoded, {
+		radiusBase: 12,
+		borderBase: 2,
+		borderSteps: 4,
+		shadowIntensity: 1.5,
+		shadowColor: '#1E4D8C',
+		shadowColorDark: '#A51D1D',
+	})
 })
 
 test('the 8-part segment predating the dark tint reuses the light hex', () => {
@@ -100,11 +115,12 @@ test('malformed foundations segments decode to null', () => {
 	assert.equal(decodeFoundations('nope'), null)
 	// A bad dark hex is rejected rather than silently dropped.
 	assert.equal(decodeFoundations('8|1|3|1|150|250|400|000000|ZZZZZZ'), null)
-	// So is a negative number.
+	// So is a negative number, in any format.
 	assert.equal(decodeFoundations('8|1|3|1|-150|250|400|000000|000000'), null)
+	assert.equal(decodeFoundations('8|-1|3|1|000000|000000'), null)
 })
 
-test('the Figma paste SVG carries both modes and the easings as named layers', () => {
+test('the Figma paste SVG carries both modes as named layers', () => {
 	const svg = foundationsToSvg({
 		...DEFAULT_FOUNDATIONS,
 		shadowColorDark: '#A51D1D',
@@ -113,7 +129,7 @@ test('the Figma paste SVG carries both modes and the easings as named layers', (
 	// Layer ids match the token names so Figma's layer panel lines up.
 	assert.ok(ids.includes('elevation-1-light'))
 	assert.ok(ids.includes('elevation-5-dark'))
-	assert.ok(ids.includes('ease-standard'))
+	assert.ok(!ids.some((id) => id.startsWith('ease-')), 'no easing curves')
 	// Shadows ride as feDropShadow primitives, two per level per mode.
 	assert.equal((svg.match(/feDropShadow/g) ?? []).length, 20)
 	// The dark tint reaches the dark filters.

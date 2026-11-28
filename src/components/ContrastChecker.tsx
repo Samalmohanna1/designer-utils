@@ -152,10 +152,10 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 	if (!background) return null
 
 	return (
-		<div className='space-y-s mb-xl'>
-			<div className='bg-cream-50 rounded-lg border border-black-100 overflow-hidden mt-s'>
+		// On the page, not in a scrolling card: every passing pair takes the
+		// room it needs, so the whole result reads at a glance.
+		<div className='space-y-s'>
 				<div
-					className='p-xs bg-cream-200 border-b border-black-100'
 					role='group'
 					aria-label='Choose a background color'
 				>
@@ -185,7 +185,7 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 					</div>
 				</div>
 
-				<div className='p-xs flex flex-wrap items-center gap-2xs border-b border-black-100'>
+				<div className='flex flex-wrap items-center gap-2xs pb-xs border-b border-black-50'>
 					<span className='text-step--2'>
 						Showing text colors that are legible on
 					</span>
@@ -197,11 +197,11 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 						<span className='font-bold'>
 							{colorLabel(background)}
 						</span>
-						<span className='text-black-300 font-mono'>
+						<span className='text-black-400 font-mono'>
 							{background.hex}
 						</span>
 					</span>
-					<span className='text-step--2 text-black-300'>
+					<span className='text-step--2 text-black-400'>
 						· {matches.length} pass (≥3:1)
 					</span>
 					{matches.length > 0 && (
@@ -220,7 +220,7 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 				</div>
 
 				{matches.length === 0 ? (
-					<div className='p-s'>
+					<div>
 						<p className='text-notice text-step--2'>
 							No shades are legible on this background. Try a
 							lighter or darker background, or add a more
@@ -228,7 +228,7 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 						</p>
 					</div>
 				) : (
-					<div className='p-xs space-y-s max-h-128 overflow-y-auto' tabIndex={0}>
+					<div className='space-y-m'>
 						{(['AAA', 'AA', 'AA Large'] as Tier[]).map((tier) => {
 							const items = grouped[tier]
 							if (items.length === 0) return null
@@ -241,7 +241,7 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 										>
 											{tier}
 										</span>
-										<span className='text-step--2 text-black-300'>
+										<span className='text-step--2 text-black-400'>
 											{items.length} · {info.note}
 										</span>
 									</div>
@@ -296,7 +296,6 @@ const ContrastChecker: React.FC<ContrastCheckerProps> = ({ colorScales }) => {
 						})}
 					</div>
 				)}
-			</div>
 		</div>
 	)
 }

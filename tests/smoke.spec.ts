@@ -3,16 +3,23 @@ import { test, expect, type Download, type Page } from '@playwright/test'
 // Matches playwright.config.ts, which reads the same override.
 const BASE = `http://localhost:${process.env.E2E_PORT ?? 4321}`
 
-// Pick a code format in the export section (a radio group named Format). The
-// section only reacts once the island has hydrated, so a click any earlier
-// lands on server HTML and the format silently stays put.
-const selectCodeFormat = async (page: Page, label: string): Promise<void> => {
+// The page is one React island; interacting before it hydrates hits dead
+// server HTML and the event is lost. The global bar only renders once the
+// island is live (it portals in from a mount effect), so its Undo button
+// doubles as the whole page's hydration marker.
+const awaitHydrated = async (page: Page): Promise<void> => {
+	await expect(
+		page.locator('#app-bar').getByRole('button', { name: 'Undo' })
+	).toBeAttached()
+}
+
+// Open one code file's preview in the export list ('CSS' or 'Style guide') and return its code.
+const previewCode = async (page: Page, title: string) => {
 	await awaitHydrated(page)
-	await page
-		.locator('#export')
-		.getByRole('group', { name: 'Format' })
-		.getByText(label, { exact: true })
-		.click()
+	await page.getByRole('button', { name: `Preview ${title}` }).click()
+	const code = page.locator('#export pre code')
+	await expect(code).toHaveClass(/language-/)
+	return code
 }
 
 const readDownload = async (download: Download): Promise<Buffer> => {
@@ -21,13 +28,6 @@ const readDownload = async (download: Download): Promise<Buffer> => {
 		chunks.push(chunk as Buffer)
 	}
 	return Buffer.concat(chunks)
-}
-
-// The page is one React island; interacting before it hydrates hits dead
-// server HTML and the event is lost. Prism adds the `language-*` class in a
-// post-hydration effect, so it doubles as the whole page's hydration marker.
-const awaitHydrated = async (page: Page): Promise<void> => {
-	await expect(page.locator('pre code')).toHaveClass(/language-/)
 }
 
 // Unfold one elevation mode's palette swatches ('Light' or 'Dark').
@@ -52,9 +52,9 @@ test('one page carries every section', async ({ page }) => {
 	await expect(page.locator('.hex-code')).toHaveCount(10)
 })
 
-test('a shade copies its hex without the leading hash', async ({ page }) => {
-	// Recorded rather than read back: clipboard permissions are Chromium-only,
-	// and the thing under test is what the component hands to the clipboard.
+// Clipboard writes, recorded rather than read back: clipboard permissions are
+// Chromium-only, and the thing under test is what the page hands over.
+const recordClipboard = async (page: Page): Promise<() => Promise<string[]>> => {
 	await page.addInitScript(() => {
 		;(window as unknown as { copied: string[] }).copied = []
 		Object.defineProperty(navigator, 'clipboard', {
@@ -67,15 +67,19 @@ test('a shade copies its hex without the leading hash', async ({ page }) => {
 			},
 		})
 	})
+	return () =>
+		page.evaluate(() => (window as unknown as { copied: string[] }).copied)
+}
+
+test('a shade copies its hex without the leading hash', async ({ page }) => {
+	const clipboard = await recordClipboard(page)
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const swatch = page.locator('#colors button[aria-label^="Copy #"]').first()
 	const hex = (await swatch.getAttribute('aria-label'))!.replace('Copy ', '')
 	await swatch.click()
 	await expect(swatch.getByText('Copied!')).toBeVisible()
-	const copied = await page.evaluate(
-		() => (window as unknown as { copied: string[] }).copied
-	)
+	const copied = await clipboard()
 	expect(copied).toEqual([hex.slice(1)])
 	expect(copied[0]).not.toContain('#')
 	// The swatch still shows the hex with its '#'.
@@ -104,29 +108,38 @@ test('sticky nav jumps to sections without touching the hash', async ({
 	await page.goto(BASE)
 	const nav = page.getByLabel('Tools')
 	for (const [label, id] of [
-		['Type Scales', 'type'],
-		['Space & Grid', 'space'],
+		['Type scale', 'type'],
+		['Space & grid', 'space'],
 		['Foundations', 'foundations'],
 		['Export', 'export'],
-		['Color Scales', 'colors'],
+		['Color scales', 'colors'],
 	] as const) {
 		await nav.getByRole('link', { name: label }).click()
 		await expect(page.locator(`#${id}`)).toBeInViewport()
 	}
 	// Jumps scroll via JS — the state-carrying hash stays untouched.
 	expect(new URL(page.url()).hash).toBe('')
+	// Navigating is the nav's job alone; the bar holds tools, not jumps.
+	await expect(
+		page.locator('#app-bar').getByRole('button', { name: 'Export' })
+	).toHaveCount(0)
 })
 
 test('the shared viewport control drives type, space, and grid', async ({
 	page,
 }) => {
 	await page.goto(BASE)
-	// The export block below re-renders live off the same state.
-	await expect(page.locator('pre code')).toHaveClass(/language-/)
-	await page.getByLabel('Desktop width').fill('1200')
+	await awaitHydrated(page)
+	// The widths sit in the bar, labelled in place — no Settings menu.
+	const screens = page
+		.locator('#app-bar')
+		.getByRole('group', { name: 'Screen widths' })
+	await expect(screens.getByLabel('Mobile width')).toHaveValue('320')
+	await screens.getByLabel('Desktop width').fill('1200')
 	await expect(page.getByText('Desktop (1200px)')).toBeVisible()
 	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
-	const code = page.locator('pre code')
+	// The export below re-renders live off the same state.
+	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText(
 		'--step-0: clamp(1.125rem, 1.0795rem + 0.2273vw, 1.25rem)'
 	)
@@ -144,11 +157,15 @@ test('foundations previews every layer and offers every palette shade for shadow
 	const foundations = page.locator('#foundations')
 	await expect(foundations.getByText('9999px')).toBeVisible()
 	await expect(foundations.getByLabel('How many sizes')).toHaveValue('3')
-	await expect(foundations.getByText('Light', { exact: true })).toBeVisible()
-	await expect(foundations.getByText('Dark', { exact: true })).toBeVisible()
-	await expect(
-		foundations.getByText('cubic-bezier(0.4, 0, 0.2, 1)')
-	).toBeVisible()
+	// Each mode is named twice: over its picker, and over its canvas panel.
+	for (const mode of ['Light', 'Dark']) {
+		await expect(
+			foundations.getByRole('group', { name: mode, exact: true })
+		).toBeVisible()
+		await expect(foundations.getByText(mode, { exact: true })).toHaveCount(2)
+	}
+	// Motion was dropped: no durations, no easing demos.
+	await expect(foundations.getByText(/cubic-bezier/)).toHaveCount(0)
 	// The palette swatches are folded away until asked for, per mode.
 	const light = foundations.getByLabel(/^Light shadow color blue-300,/)
 	const dark = foundations.getByLabel(/^Dark shadow color blue-700,/)
@@ -168,7 +185,7 @@ test('foundations previews every layer and offers every palette shade for shadow
 	await expect(light).toHaveAttribute('aria-pressed', 'true')
 	// Both tints reach the export: elevation-1 appears once in :root and once
 	// in the dark block, and the two carry different rgb triples.
-	const code = await page.locator('pre code').innerText()
+	const code = await (await previewCode(page, 'CSS')).innerText()
 	const tints = [
 		...code.matchAll(/--elevation-1: 0px 1px 2px 0px rgba\((\d+, \d+, \d+)/g),
 	].map((m) => m[1])
@@ -194,7 +211,7 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	await hex.fill('3ADD8A')
 	// WebKit keeps the case it was given; Chromium/Firefox lowercase it.
 	await expect(picker).toHaveValue(/^#3add8a$/i)
-	await expect(page.locator('pre code')).toContainText(
+	await expect(await previewCode(page, 'CSS')).toContainText(
 		'--elevation-1: 0px 1px 2px 0px rgba(58, 221, 138'
 	)
 
@@ -220,6 +237,51 @@ test('field hints get room to read, not one letter per line', async ({
 	}
 })
 
+test('controls and their preview sit side by side on a desktop screen', async ({
+	page,
+}) => {
+	// Stacked full width, the type scale's fields and its preview were a
+	// scroll apart. From lg they share a row; below it they stack.
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	for (const [field, preview] of [
+		['#min-size', 'Type scale preview'],
+		['#space-min-base', 'Space scale preview'],
+		['#radius-base', 'Corner radii preview'],
+	]) {
+		const controls = (await page.locator(field).boundingBox())!
+		const canvas = (await page
+			.getByRole('region', { name: preview })
+			.boundingBox())!
+		expect(canvas.x, `${preview} is beside its controls`).toBeGreaterThan(
+			controls.x + controls.width
+		)
+		expect(canvas.y).toBeLessThan(controls.y + controls.height)
+	}
+	// The heading and intro head the rail, so the canvas starts level with
+	// the heading instead of hanging below the copy.
+	for (const [heading, preview] of [
+		['Type scale', 'Type scale preview'],
+		['Space & grid', 'Space scale preview'],
+		['Foundations', 'Corner radii preview'],
+	]) {
+		const title = (await page
+			.getByRole('heading', { level: 2, name: heading, exact: true })
+			.boundingBox())!
+		const canvas = (await page
+			.getByRole('region', { name: preview })
+			.boundingBox())!
+		expect(Math.abs(canvas.y - title.y), `${preview} top`).toBeLessThan(12)
+	}
+	await page.setViewportSize({ width: 390, height: 900 })
+	const controls = (await page.locator('#min-size').boundingBox())!
+	const canvas = (await page
+		.getByRole('region', { name: 'Type scale preview' })
+		.boundingBox())!
+	expect(canvas.y, 'stacked on a phone').toBeGreaterThan(controls.y)
+})
+
 test('previews draw in the first scale color, not the site blue', async ({
 	page,
 }) => {
@@ -235,8 +297,10 @@ test('export section merges every layer into one CSS file', async ({
 	page,
 }) => {
 	await page.goto(BASE)
-	const code = page.locator('pre code')
-	// Default CSS format carries every layer.
+	// No preview until asked for: the list is what you take away.
+	await awaitHydrated(page)
+	await expect(page.locator('#export pre')).toHaveCount(0)
+	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('/* ===== Color ===== */')
 	await expect(code).toContainText(
 		'--step-0: clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem)'
@@ -247,7 +311,8 @@ test('export section merges every layer into one CSS file', async ({
 	await expect(code).toContainText('--radius-md: 8px;')
 	await expect(code).toContainText('--border-s: 1px;')
 	await expect(code).toContainText('--elevation-1:')
-	await expect(code).toContainText('--ease-standard: cubic-bezier')
+	await expect(code).not.toContainText('--ease-')
+	await expect(code).not.toContainText('--duration-')
 })
 
 const FIGMA_FILES = {
@@ -256,56 +321,48 @@ const FIGMA_FILES = {
 	Base: ['Default'],
 }
 
-test('For Figma shows each collection with a download per mode, and no JSON', async ({
+test('the export is a list of files, each with its own actions', async ({
 	page,
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const section = page.locator('#export')
-	for (const [collection, modes] of Object.entries(FIGMA_FILES)) {
-		await expect(
-			section.getByRole('heading', { name: collection, exact: true })
-		).toBeVisible()
-		for (const mode of modes) {
-			await expect(
-				section.getByRole('button', {
-					name: `Download ${collection}-${mode}.json`,
-				})
-			).toBeVisible()
-		}
-	}
-	// The one preview on the page is the code format's.
-	await expect(page.locator('pre code')).toHaveCount(1)
-	await expect(page.locator('pre code')).not.toContainText('"$type"')
+	// Figma: the variables say which collections and modes they hold.
 	await expect(
 		section.getByText(
-			'Figma has no variables for elevation shadows or easing curves'
+			'Color (Light, Dark), Responsive (Mobile, Desktop), Base (Default)'
 		)
 	).toBeVisible()
+	await expect(
+		section.getByText(
+			'Figma has no variables for elevation shadows.'
+		)
+	).toBeVisible()
+	// Code: every file has Preview, Copy, and Download — no format picker.
+	for (const [title, filename] of [
+		['CSS', 'design-system.css'],
+		['Style guide', 'design-system.md'],
+	]) {
+		await expect(section.getByRole('button', { name: `Preview ${title}` })).toBeVisible()
+		await expect(section.getByRole('button', { name: `Copy ${title}` })).toBeVisible()
+		await expect(
+			section.getByRole('button', { name: `Download ${filename}` })
+		).toBeVisible()
+	}
+	await expect(section.getByRole('radiogroup')).toHaveCount(0)
+	// One select only: the CSS row's color values.
+	await expect(section.getByRole('combobox')).toHaveCount(1)
+	await expect(section.getByLabel('CSS color values')).toHaveValue('hex')
 })
 
-test('a mode downloads as its own Figma-ready file', async ({ page }) => {
-	await page.goto(BASE)
-	await awaitHydrated(page)
-	const [download] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download Color-Light.json' }).click(),
-	])
-	expect(download.suggestedFilename()).toBe('Color-Light.json')
-	// Valid JSON on its own, with no mode wrapper.
-	const parsed = JSON.parse((await readDownload(download)).toString())
-	expect(Object.keys(parsed)).toEqual(['blue'])
-	expect(parsed.blue['500'].$value.colorSpace).toBe('srgb')
-})
-
-test('Download all saves one zip with a folder per collection', async ({
+test('the Figma variables download as one zip with a folder per collection', async ({
 	page,
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const [download] = await Promise.all([
 		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download all (.zip)' }).click(),
+		page.getByRole('button', { name: 'Download .zip' }).click(),
 	])
 	expect(download.suggestedFilename()).toBe('design-system-figma.zip')
 	const bytes = await readDownload(download)
@@ -317,10 +374,10 @@ test('Download all saves one zip with a folder per collection', async ({
 			expect(text).toContain(`${collection}/${collection}-${mode}.json`)
 		}
 	}
-	// Values shaped for the importer: px and seconds, not rem and ms.
+	// Values shaped for the importer: px, not rem.
 	expect(text).toContain('"unit": "px"')
-	expect(text).toContain('"unit": "s"')
 	expect(text).not.toContain('"unit": "rem"')
+	expect(text).not.toContain('"$type": "duration"')
 	expect(text).not.toContain('"$type": "shadow"')
 })
 
@@ -329,44 +386,54 @@ test('the prefix reaches both the code and the Figma files', async ({
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	await page.getByLabel('Variable prefix').fill('Brand Co')
-	await expect(page.locator('pre code')).toContainText('--brand-co-blue-500')
+	// The prefix is in the bar; the color values sit in the CSS row.
+	await page
+		.locator('#app-bar')
+		.getByRole('textbox', { name: 'Variable prefix' })
+		.fill('Brand Co')
+	await page.getByLabel('CSS color values').selectOption('hsl')
+	const code = await previewCode(page, 'CSS')
+	await expect(code).toContainText('--brand-co-blue-500: hsla(')
 	const [download] = await Promise.all([
 		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download Color-Light.json' }).click(),
+		page.getByRole('button', { name: 'Download .zip' }).click(),
 	])
-	const parsed = JSON.parse((await readDownload(download)).toString())
-	expect(Object.keys(parsed)).toEqual(['brand-co'])
+	expect((await readDownload(download)).toString('utf8')).toContain(
+		'"brand-co": {'
+	)
 })
 
-test('the code formats switch, and download with their real extensions', async ({
+test('each code file copies and downloads under its real name', async ({
 	page,
 }) => {
+	const clipboard = await recordClipboard(page)
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	const [css] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download .css' }).click(),
-	])
-	expect(css.suggestedFilename()).toBe('design-system.css')
-
-	await selectCodeFormat(page, 'Tailwind 4')
-	await expect(page.locator('pre code')).toContainText('@custom-variant dark')
-
-	// Markdown has no color-value choice (it lists Hex and HSL).
-	await selectCodeFormat(page, 'Markdown guide')
-	await expect(page.getByLabel('Color values')).toHaveCount(0)
-	const [markdown] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download .md' }).click(),
-	])
-	expect(markdown.suggestedFilename()).toBe('design-system.md')
+	for (const [title, filename, marker] of [
+		['CSS', 'design-system.css', '@media (prefers-color-scheme: dark)'],
+		['Style guide', 'design-system.md', '| Shade |'],
+	]) {
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			page.getByRole('button', { name: `Download ${filename}` }).click(),
+		])
+		expect(download.suggestedFilename()).toBe(filename)
+		expect((await readDownload(download)).toString()).toContain(marker)
+		await page.getByRole('button', { name: `Copy ${title}` }).click()
+	}
+	const copied = await clipboard()
+	expect(copied).toHaveLength(2)
+	expect(copied[0]).toContain('@media (prefers-color-scheme: dark)')
+	// Tailwind was dropped from the exports.
+	await expect(
+		page.getByRole('button', { name: /Tailwind/ })
+	).toHaveCount(0)
 })
 
-test('the code preview starts short and opens in full', async ({ page }) => {
+test('a preview starts short and opens in full', async ({ page }) => {
 	await page.goto(BASE)
-	await awaitHydrated(page)
-	const pre = page.locator('pre#code-preview')
+	await previewCode(page, 'CSS')
+	const pre = page.locator('pre#preview-css')
 	const toggle = page.getByRole('button', { name: /^Show all \d+ lines$/ })
 	await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 	const short = (await pre.boundingBox())!.height
@@ -388,4 +455,179 @@ test('legacy per-tool links redirect, keep their state, and unify the viewport',
 	await expect(page.getByLabel('Desktop width')).toHaveValue('1200')
 	// …and were stamped onto the space config too (one viewport everywhere).
 	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
+})
+
+test('the bar undoes and redoes edits, by button and by keyboard', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	const undo = bar.getByRole('button', { name: 'Undo' })
+	const shades = page.locator('#colors .hex-code')
+	await expect(undo).toBeDisabled()
+
+	await page.getByRole('button', { name: 'Add a Color' }).click()
+	await expect(shades).toHaveCount(20)
+	await expect(bar.getByRole('status')).toHaveText('Saved')
+
+	await undo.click()
+	await expect(shades).toHaveCount(10)
+	await expect(bar.getByRole('status')).toHaveText('Undone')
+	await bar.getByRole('button', { name: 'Redo' }).click()
+	await expect(shades).toHaveCount(20)
+
+	// Ctrl+Z outside a text field is the page's undo.
+	await page.keyboard.press('Control+z')
+	await expect(shades).toHaveCount(10)
+	await page.keyboard.press('Control+Shift+z')
+	await expect(shades).toHaveCount(20)
+})
+
+test('removing a scale says so in the bar, and Undo brings it back', async ({
+	page,
+}) => {
+	await page.goto(`${BASE}/#p=blue:5799DB,red:E11D48`)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	// Opening a shared link is the starting point, not a step to undo.
+	await expect(bar.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+	await page.getByRole('button', { name: 'Remove color' }).first().click()
+	await expect(page.locator('#colors .hex-code')).toHaveCount(10)
+	await expect(bar.getByRole('status')).toHaveText('Removed blue')
+	await bar.getByRole('button', { name: 'Undo' }).click()
+	await expect(page.locator('#colors .hex-code')).toHaveCount(20)
+	await expect(page.getByLabel('Color name').first()).toHaveValue('blue')
+})
+
+test('vision simulation opens from the bar and shows a chip while on', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	await bar.getByRole('button', { name: 'Vision' }).click()
+	const panel = page.getByRole('dialog', { name: 'Simulate color vision' })
+	await expect(panel).toBeVisible()
+	await panel.getByRole('button', { name: /Deuteranopia/ }).click()
+	await expect(page.locator('body')).toHaveClass(/cvd-deuteranopia/)
+	await page.keyboard.press('Escape')
+	await expect(panel).toBeHidden()
+
+	// The page is filtered; the bar never is.
+	await expect(page.locator('main')).not.toHaveCSS('filter', 'none')
+	await expect(bar).toHaveCSS('filter', 'none')
+
+	const stop = bar.getByRole('button', { name: 'Stop simulating deuteranopia' })
+	await stop.click()
+	await expect(page.locator('body')).not.toHaveClass(/cvd-/)
+	await expect(stop).toHaveCount(0)
+})
+
+test('Share copies the link that reopens this system', async ({ page }) => {
+	const clipboard = await recordClipboard(page)
+	await page.goto(`${BASE}/#p=red:E11D48`)
+	await awaitHydrated(page)
+	await page.locator('#app-bar').getByRole('button', { name: 'Share' }).click()
+	await expect(page.getByText('Link copied!')).toBeVisible()
+	expect(await clipboard()).toEqual([page.url()])
+})
+
+test('the bar fits the space the page keeps clear for it', async ({ page }) => {
+	// Taller than the body's bottom padding, it would sit over the footer.
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const bar = page.locator('#app-bar')
+	await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible()
+	// The fields wrap to rows of their own on narrow screens, and the padding
+	// grows to match; from lg the whole bar is one row.
+	for (const width of [390, 640, 768, 1024, 1440]) {
+		await page.setViewportSize({ width, height: 900 })
+		const padding = await page.evaluate(() =>
+			parseFloat(getComputedStyle(document.body).paddingBottom)
+		)
+		const box = (await bar.boundingBox())!
+		expect(box.height, `bar height at ${width}px`).toBeLessThanOrEqual(padding)
+		if (width >= 1024) {
+			expect(box.height, `one row at ${width}px`).toBeLessThanOrEqual(64)
+		}
+	}
+})
+
+test('the top nav and the bottom bar are one dark strip in both schemes', async ({
+	page,
+}) => {
+	// The bar rode black-500, which flips, so dark mode turned it into a
+	// cream strip; the nav now wears the same static surface.
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme })
+		await page.goto(BASE)
+		for (const strip of ['#app-bar', 'nav[aria-label="Tools"]']) {
+			await expect(page.locator(strip)).toHaveCSS(
+				'background-color',
+				'rgb(6, 4, 4)'
+			)
+		}
+	}
+})
+
+test('sections are numbered steps, in the nav and the headings alike', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	const nav = page.getByLabel('Tools')
+	for (const [step, label] of [
+		['1', 'Color scales'],
+		['2', 'Type scale'],
+		['3', 'Space & grid'],
+		['4', 'Foundations'],
+		['5', 'Export'],
+	]) {
+		await expect(nav.getByRole('link', { name: label })).toContainText(step)
+		await expect(
+			page.getByRole('heading', { level: 2, name: label, exact: true })
+		).toContainText(step)
+	}
+})
+
+test('the grid is drawn to scale: mobile narrower, with gutters', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const canvas = page.getByRole('region', { name: 'Layout grid preview' })
+	const [mobile, desktop] = await canvas
+		.locator('figure > div')
+		.evaluateAll((boxes) =>
+			boxes.map((b) => ({
+				width: b.getBoundingClientRect().width,
+				// A column, then a gutter, alternate after the edge gutter.
+				parts: b.children.length,
+			}))
+		)
+	// 320px against a 1240px container: about a quarter the width.
+	expect(mobile.width / desktop.width).toBeGreaterThan(0.2)
+	expect(mobile.width / desktop.width).toBeLessThan(0.3)
+	// 12 columns and 13 gutters (one at each edge, one between each pair).
+	expect(desktop.parts).toBe(25)
+	await expect(canvas.getByText('Gutter', { exact: true })).toBeVisible()
+	await expect(canvas.getByText('12 × 68.67px · gutter 32px')).toBeVisible()
+})
+
+test('contrast results sit on the page, not in a scrolling box', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const scrollers = await page.locator('#colors').evaluate((section) =>
+		[...section.querySelectorAll('*')].filter((el) => {
+			const overflow = getComputedStyle(el).overflowY
+			return (
+				/(auto|scroll)/.test(overflow) && el.scrollHeight > el.clientHeight
+			)
+		}).length
+	)
+	expect(scrollers).toBe(0)
 })

@@ -59,9 +59,9 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
-**Status:** phases 0 (#60) and 1 (#62, #63) shipped; phase 2 export on
-`feature/export-by-destination`, the global bar next · **Type:**
-`fix` / `style` / `feature`
+**Status:** phases 0 (#60) and 1 (#62, #63) shipped; phase 2 export
+shipped (#64), the global bar on `feature/global-bar`; phase 3 next ·
+**Type:** `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
 as variables with the right modes (light/dark, mobile/desktop), and drop the
@@ -86,6 +86,12 @@ look is over the top, and the bottom bar could do more.
   `Colors-Light.json` / `Colors-Dark.json` dropped into a new collection
   (one mode per file) — adopt `<Collection>-<Mode>.json` naming, and confirm
   the resulting mode name with one real import before building on it.
+- **Tailwind export dropped (2026-11-28).** CSS and the Markdown guide are
+  the code exports; the Tailwind 4 `@theme` file and its emitters are gone.
+- **Motion dropped (2026-11-28)** — "doesn't do much good at this moment".
+  Durations and easings are gone from the page, the CSS, the tokens (Base
+  is radii + borders), and the Figma paste (shadows only). Old links and
+  autosaves with durations still decode. In git history if it returns.
 - **Font picking dropped (2026-11-28)** — "not helpful at the moment". Gone
   from the page and from every export (no `--font-*`, no `@import`, no
   `fontFamily` tokens); old links/autosaves with stacks still open. In git
@@ -153,14 +159,54 @@ look is over the top, and the bottom bar could do more.
 - [ ] Confirm with one real Figma import that a dropped
       `Color-Light.json` becomes a mode named Light (not `Color-Light`);
       if not, rename the files to match.
-- [ ] Bottom bar becomes the global strip: undo/redo, saved indicator,
+- [x] Bottom bar becomes the global strip: undo/redo, saved indicator,
       Settings popover (prefix + viewport range — both global, both
       currently misplaced), Share link (moves out of the Color header),
       Export button. Vision (CVD) moves into a drawer; an active simulation
       shows a dismissible chip in the bar. Fix the bar inverting to cream in
-      dark mode as part of the rebuild.
-- [ ] Undo/redo over `DesignSystemApp`'s snapshot; confirm or undo for
-      Reset palette / Remove.
+      dark mode as part of the rebuild. (`GlobalBar`, portaled from the
+      island to a host outside `<main>`; Vision and Settings are native
+      popovers; static `bar-*` tokens. The page keeps a "Screen widths"
+      line and the export a prefix line, each with a Change button that
+      opens Settings, so moving them didn't hide them.)
+- [x] Undo/redo over `DesignSystemApp`'s snapshot; confirm or undo for
+      Reset palette / Remove. (Undo, with a bar notice: "Removed blue".
+      Edits within 600ms are one step; a shared link is the starting
+      point, not a step.)
+- [ ] Follow-up: the prefix isn't saved anywhere (not in the hash, not
+      autosaved), so it's lost on reload. Fold it into the versioned
+      encodings in phase 3.
+- [x] Review round (2026-11-28): "inputs are different sizes", "the export
+      can be simpler", "the top and bottom nav have similar buttons".
+      Every control is 32px or 36px with one label size; the export is a
+      list of files (Figma .zip, shadows & easings, CSS, Tailwind, style
+      guide), each with its own actions and an opt-in preview, with no
+      format picker, per-mode buttons, or cards; color values joined the
+      prefix in Settings; the nav became tabs and the bar lost Export.
+- [x] Second review round (2026-11-28): "components feel horsey, they
+      take up so much space", "the type scale and preview should be
+      viewable at the same time", "Settings doesn't make sense — its items
+      could be in the bottom bar", "everything is full width, which makes
+      it repetitive and hard to tell the sections apart", "drop Tailwind",
+      "motion doesn't do much good". Tools now lay out controls beside a
+      preview canvas (`SplitLayout`), with compact fields; the screen
+      widths and prefix are labelled fields in the bar and Settings is
+      gone; the CSS color values moved into the CSS row; the grid gained a
+      column diagram; Tailwind and Motion are dropped (see Decisions).
+- [x] Third review round (2026-11-28): "very large spacing blocks push
+      content down", "contrast combos shouldn't be in a scrolling card",
+      "make the top bar's styles match the bottom", "replace the icons with
+      numbers", "the columns should align at the top with the heading",
+      "the how-it-works text is long and rambling", "the grid columns don't
+      look like columns; show the gutter; mobile and desktop shouldn't be
+      the same width". Sections are `mt-l pt-l` and the intro `mb-m`; the
+      contrast results sit on the page; the nav wears the bar's dark strip;
+      sections are numbered steps 1–5 (`utils/sections`); each rail starts
+      with its heading and intro; the type/space disclosures are gone; the
+      grid diagram is drawn to one scale with tall columns, hatched
+      gutters, and a key.
+- [ ] A full visual pass over the page — needs screenshots of every
+      section in both schemes first (ask before taking any).
 
 #### Phase 3 — customizable ladders (`feature`)
 
