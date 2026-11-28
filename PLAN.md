@@ -193,6 +193,18 @@ look is over the top, and the bottom bar could do more.
       widths and prefix are labelled fields in the bar and Settings is
       gone; the CSS color values moved into the CSS row; the grid gained a
       column diagram; Tailwind and Motion are dropped (see Decisions).
+- [x] Third review round (2026-11-28): "very large spacing blocks push
+      content down", "contrast combos shouldn't be in a scrolling card",
+      "make the top bar's styles match the bottom", "replace the icons with
+      numbers", "the columns should align at the top with the heading",
+      "the how-it-works text is long and rambling", "the grid columns don't
+      look like columns; show the gutter; mobile and desktop shouldn't be
+      the same width". Sections are `mt-l pt-l` and the intro `mb-m`; the
+      contrast results sit on the page; the nav wears the bar's dark strip;
+      sections are numbered steps 1–5 (`utils/sections`); each rail starts
+      with its heading and intro; the type/space disclosures are gone; the
+      grid diagram is drawn to one scale with tall columns, hatched
+      gutters, and a key.
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 

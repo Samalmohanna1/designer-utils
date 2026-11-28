@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { colorUtils } from '../utils/colorUtils'
+import { SECTIONS } from '../utils/sections'
 import {
 	DEFAULT_TYPE_CONFIG,
 	encodeConfig,
@@ -77,9 +78,11 @@ const decodeSnapshot = (encoded: string): Snapshot | null => {
 	return parts ? snapshotFromParts(parts) : null
 }
 
-const SECTION_IDS = ['colors', 'type', 'space', 'foundations', 'export']
+const SECTION_IDS: readonly string[] = SECTIONS.map((s) => s.id)
 
-const SECTION_CLASS = 'scroll-mt-2xl mt-xl pt-xl border-t border-black-50'
+// A rule and one step of space either side: enough to separate sections
+// without pushing the content down the page.
+const SECTION_CLASS = 'scroll-mt-xl mt-l pt-l border-t border-black-50'
 
 // Where the global bar renders: a host in index.astro outside <main>, so the
 // vision filter on main never reaches it.
@@ -254,7 +257,7 @@ const DesignSystemApp = () => {
 			<h1 className='text-step-2 sm:text-step-3 mb-2xs tracking-tight uppercase'>
 				Design System Foundations
 			</h1>
-			<p className='text-step--1 mb-xl max-w-prose'>
+			<p className='text-step--1 mb-m max-w-prose'>
 				Set up a design system's foundations, then export them as Figma
 				variables and code.
 			</p>
@@ -285,7 +288,7 @@ const DesignSystemApp = () => {
 				</div>
 			)}
 
-			<div id='colors' className='scroll-mt-2xl'>
+			<div id='colors' className='scroll-mt-xl'>
 				<ColorSection
 					scales={scales}
 					setScales={setScales}

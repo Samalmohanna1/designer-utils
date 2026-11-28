@@ -17,7 +17,7 @@ import {
 } from '../utils/foundations'
 
 // Each sub-section after the first sits a rule's worth of space below.
-const PART_CLASS = 'mt-xl'
+const PART_CLASS = 'mt-l'
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
@@ -114,16 +114,18 @@ const FoundationsSection: React.FC<{
 
 	return (
 		<>
-			<SectionHeading section='foundations'>Foundations</SectionHeading>
-			<p className='text-step--1 mb-s max-w-prose'>
-				Corner radii, border widths, and elevation.
-			</p>
-
-			<SubHeading>Corner radii</SubHeading>
 			<SplitLayout
 				previewLabel='Corner radii preview'
 				controls={
-					<Field
+					<>
+						<div>
+							<SectionHeading section='foundations' />
+							<p className='text-step--1 max-w-prose'>
+								Corner radii, border widths, and elevation.
+							</p>
+						</div>
+						<SubHeading>Corner radii</SubHeading>
+						<Field
 						id='radius-base'
 						label='Base radius (md)'
 						unit='px'
@@ -132,6 +134,7 @@ const FoundationsSection: React.FC<{
 						hint='sm is ½×, lg 2×, xl 4×; full makes a pill.'
 						onChange={(v) => set('radiusBase', v)}
 					/>
+					</>
 				}
 			>
 				<div className='flex flex-wrap gap-s items-end'>
@@ -156,11 +159,11 @@ const FoundationsSection: React.FC<{
 			</SplitLayout>
 
 			<div className={PART_CLASS}>
-				<SubHeading>Border widths</SubHeading>
 				<SplitLayout
 					previewLabel='Border widths preview'
 					controls={
 						<>
+							<SubHeading>Border widths</SubHeading>
 							<Field
 								id='border-base'
 								label='Base width (s)'
@@ -218,15 +221,17 @@ const FoundationsSection: React.FC<{
 			</div>
 
 			<div className={PART_CLASS}>
-				<SubHeading>Elevation</SubHeading>
-				<p className='text-step--2 mb-s max-w-prose'>
-					Five levels, with a shadow color for each theme. Dark-theme
-					shadows are drawn stronger so they still read on dark surfaces.
-				</p>
 				<SplitLayout
 					previewLabel='Elevation preview'
 					controls={
 						<>
+							<div>
+								<SubHeading>Elevation</SubHeading>
+								<p className='text-step--2 max-w-prose'>
+									Five levels, with a shadow color for each theme. Dark
+									shadows are drawn stronger to read on dark surfaces.
+								</p>
+							</div>
 							{/* Intensity scales both modes; the tint is per mode. */}
 							<Field
 								id='shadow-intensity'

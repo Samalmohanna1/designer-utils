@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
-import MoreInfo from './MoreInfo'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import { CONTROL_HEIGHT, inputClass } from './buttonStyles'
@@ -128,28 +127,17 @@ const TypeSection: React.FC<{
 
 	return (
 		<>
-			<SectionHeading section='type'>Type Scale</SectionHeading>
-			<p className='text-step--1 mb-2xs max-w-prose'>
-				Set a body size and a ratio for mobile and desktop.
-			</p>
-			<MoreInfo summary='How the type scale works'>
-				<p>
-					Step 0 is your body text. Each step up is the one below times
-					the <strong>ratio</strong> (step 1 = body × ratio, step 2 =
-					body × ratio², …); each step down divides by it.
-				</p>
-				<p>
-					A larger ratio on desktop makes headings grow faster than body
-					text as the screen widens. Between the two widths every step
-					scales smoothly, and in Figma mobile and desktop become two
-					modes of the same variables.
-				</p>
-			</MoreInfo>
-
 			<SplitLayout
 				previewLabel='Type scale preview'
 				controls={
 					<>
+						<div>
+							<SectionHeading section='type' />
+							<p className='text-step--1 max-w-prose'>
+								Step 0 is your body size; each step up multiplies it by
+								the ratio.
+							</p>
+						</div>
 						{(
 							[
 								['min', 'Mobile', config.minViewport],

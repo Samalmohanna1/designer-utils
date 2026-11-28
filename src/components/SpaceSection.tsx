@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import Field from './Field'
-import MoreInfo from './MoreInfo'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
@@ -13,7 +12,6 @@ import {
 	px,
 	type SpaceConfig,
 	type GridConfig,
-	type GridResult,
 } from '../utils/spaceScale'
 
 const TABLE_HEAD =
@@ -48,33 +46,27 @@ const SpaceSection: React.FC<{
 	const maxPreview = sizes[sizes.length - 1].maxSize
 	// The pair bar's tapered middle.
 	const faded = `color-mix(in srgb, ${previewColor} 40%, transparent)`
+	// Both grid diagrams share one scale: the wider container is the full
+	// width, so mobile is drawn as much narrower as it really is.
+	const diagramScale = Math.max(
+		gridResult.minContainer,
+		gridResult.maxContainer,
+		1
+	)
 
 	return (
 		<>
-			<SectionHeading section='space'>Space &amp; Grid</SectionHeading>
-			<p className='text-step--1 mb-2xs max-w-prose'>
-				Spacing that grows with the screen. Mobile and desktop become two
-				modes in Figma.
-			</p>
-			<MoreInfo summary='How the space scale works'>
-				<p>
-					Every size is the <strong>space unit</strong> times a
-					multiplier: <code>3xs</code> is ¼ of <code>s</code>,{' '}
-					<code>3xl</code> is 6×. A 16px unit puts the mobile sizes on a
-					4/8px grid (4, 8, 12, 16, 24…).
-				</p>
-				<p>
-					Set a bigger unit for desktop and every size grows smoothly
-					between the two screen widths, so layouts open up on large
-					screens without extra breakpoints. Set both the same for fixed
-					spacing.
-				</p>
-			</MoreInfo>
-
 			<SplitLayout
 				previewLabel='Space scale preview'
 				controls={
 					<>
+						<div>
+							<SectionHeading section='space' />
+							<p className='text-step--1 max-w-prose'>
+								Spacing that grows with the screen. Mobile and desktop
+								become two modes in Figma.
+							</p>
+						</div>
 						<Field
 							id='space-min-base'
 							label='Space unit · mobile'
@@ -162,12 +154,12 @@ const SpaceSection: React.FC<{
 				</ul>
 			</SplitLayout>
 
-			<div className='mt-xl'>
-				<SubHeading>Layout grid</SubHeading>
+			<div className='mt-l'>
 				<SplitLayout
 					previewLabel='Layout grid preview'
 					controls={
 						<>
+							<SubHeading>Layout grid</SubHeading>
 							<Field
 								id='grid-container'
 								label='Max content width'
@@ -233,98 +225,125 @@ const SpaceSection: React.FC<{
 						</>
 					}
 				>
-					<div className='space-y-s mb-m'>
+					<div className='space-y-m'>
 						<ColumnDiagram
-							label={`Mobile · ${px(gridResult.minContainer)}`}
+							screen='Mobile'
 							container={gridResult.minContainer}
 							gutter={gridResult.minGutter}
+							column={gridResult.minColumn}
+							roundedColumn={
+								grid.roundMinColumn === 'none'
+									? undefined
+									: gridResult.minColumnRounded
+							}
 							columns={gridResult.columns}
+							scaleTo={diagramScale}
 							color={previewColor}
 						/>
 						<ColumnDiagram
-							label={`Desktop · ${px(gridResult.maxContainer)}`}
+							screen='Desktop'
 							container={gridResult.maxContainer}
 							gutter={gridResult.maxGutter}
+							column={gridResult.maxColumn}
 							columns={gridResult.columns}
+							scaleTo={diagramScale}
 							color={previewColor}
 						/>
+						<DiagramKey color={previewColor} />
 					</div>
-					<GridTable result={gridResult} grid={grid} />
 				</SplitLayout>
 			</div>
 		</>
 	)
 }
 
-// One screen's columns, drawn to scale: a gutter at each edge and between
-// columns, so you can see the rhythm the numbers describe.
+// The gutter's fill: a hatch of the preview color, so gutters read as space
+// between the solid columns rather than as more columns.
+const gutterFill = (color: string): string =>
+	`repeating-linear-gradient(135deg, color-mix(in srgb, ${color} 45%, transparent) 0 2px, transparent 2px 6px)`
+
+// One screen's grid, drawn to the shared scale: a hatched gutter at each
+// edge and between columns, and solid columns as tall as a page section,
+// so it reads as a layout and not as a row of chips.
 const ColumnDiagram: React.FC<{
-	label: string
+	screen: 'Mobile' | 'Desktop'
 	container: number
 	gutter: number
+	column: number
+	// The mobile column after rounding, when rounding is on.
+	roundedColumn?: number
 	columns: number
+	scaleTo: number
 	color: string
-}> = ({ label, container, gutter, columns, color }) => {
-	const inner = Math.max(1, container - 2 * gutter)
+}> = ({
+	screen,
+	container,
+	gutter,
+	column,
+	roundedColumn,
+	columns,
+	scaleTo,
+	color,
+}) => {
+	const share = (n: number) => `${(n / Math.max(container, 1)) * 100}%`
+	const gutterBox = (key: string) => (
+		<span
+			key={key}
+			className='h-full shrink-0'
+			style={{ width: share(gutter), backgroundImage: gutterFill(color) }}
+		/>
+	)
 	return (
 		<figure>
-			<figcaption className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight mb-3xs'>
-				{label}
+			<figcaption className='flex flex-wrap items-baseline justify-between gap-x-s mb-3xs text-step--2'>
+				<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
+					{screen} · {px(container)}
+				</span>
+				<span className='font-mono tabular-nums text-black-400'>
+					{columns} × {px(column)}
+					{roundedColumn !== undefined && ` → ${px(roundedColumn)}`}
+					{' · '}gutter {px(gutter)}
+				</span>
 			</figcaption>
 			<div
 				aria-hidden='true'
-				className='rounded-sm border border-black-100 bg-cream-50 py-2xs'
-				style={{ paddingInline: `${(gutter / container) * 100}%` }}
+				className='flex h-32 rounded-xs border border-black-100 bg-cream-50 overflow-hidden'
+				style={{ width: `${(container / scaleTo) * 100}%` }}
 			>
-				<div
-					className='grid h-10'
-					style={{
-						gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-						columnGap: `${(gutter / inner) * 100}%`,
-					}}
-				>
-					{Array.from({ length: columns }, (_, i) => (
-						<span
-							key={i}
-							className='rounded-xs'
-							style={{
-								backgroundColor: `color-mix(in srgb, ${color} 55%, transparent)`,
-							}}
-						/>
-					))}
-				</div>
+				{gutterBox('edge-start')}
+				{Array.from({ length: columns }, (_, i) => [
+					<span
+						key={`col-${i}`}
+						className='h-full min-w-px'
+						style={{ width: share(column), backgroundColor: color }}
+					/>,
+					gutterBox(`gutter-${i}`),
+				])}
 			</div>
 		</figure>
 	)
 }
 
-// Container, gutter, and column at each screen width.
-const GridTable: React.FC<{ result: GridResult; grid: GridConfig }> = ({
-	result,
-	grid,
-}) => (
-	<div className='grid grid-cols-[auto_1fr_1fr] gap-x-s gap-y-2xs text-step--1'>
-		<span className={TABLE_HEAD}>Width</span>
-		<span className={TABLE_HEAD}>Mobile</span>
-		<span className={TABLE_HEAD}>Desktop</span>
-
-		<span>Container</span>
-		<span className='font-mono tabular-nums'>{px(result.minContainer)}</span>
-		<span className='font-mono tabular-nums'>{px(result.maxContainer)}</span>
-
-		<span>Gutter</span>
-		<span className='font-mono tabular-nums'>{px(result.minGutter)}</span>
-		<span className='font-mono tabular-nums'>{px(result.maxGutter)}</span>
-
-		<span>Column</span>
-		<span className='font-mono tabular-nums'>
-			{px(result.minColumn)}
-			{grid.roundMinColumn !== 'none' && (
-				<span className='text-black-400'> → {px(result.minColumnRounded)}</span>
-			)}
+// What the two fills mean.
+const DiagramKey: React.FC<{ color: string }> = ({ color }) => (
+	<p className='flex flex-wrap gap-s text-step--2'>
+		<span className='inline-flex items-center gap-3xs'>
+			<span
+				aria-hidden='true'
+				className='w-3 h-3 rounded-xs'
+				style={{ backgroundColor: color }}
+			/>
+			Column
 		</span>
-		<span className='font-mono tabular-nums'>{px(result.maxColumn)}</span>
-	</div>
+		<span className='inline-flex items-center gap-3xs'>
+			<span
+				aria-hidden='true'
+				className='w-3 h-3 rounded-xs border border-black-100'
+				style={{ backgroundImage: gutterFill(color) }}
+			/>
+			Gutter
+		</span>
+	</p>
 )
 
 // One size row: label, multiplier, then mobile / desktop each with a

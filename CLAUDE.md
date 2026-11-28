@@ -124,11 +124,11 @@ src/
     export.astro          Redirect stub → /?go=export.
   layouts/Layout.astro    HTML shell: meta/OG tags (per-page title/description/path/image), PostHog, bg pattern, CVD SVG filters (+ the global CSS that applies them to main/footer).
   components/
-    SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). Icons from utils/sectionIcons.
-    SectionHeading.tsx    A section's h2: the nav's icon for that section + title + optional right-hand `actions` slot.
+    SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). The same static dark strip as the bottom bar; each item shows its step number (utils/sections).
+    SectionHeading.tsx    A section's h2: its step number (aria-hidden) + its title, both from utils/sections, + an optional right-hand `actions` slot.
     SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
-    SplitLayout.tsx       A tool's body: controls in a narrow sticky column (20rem) beside a preview canvas (a named region on cream-300), from lg; stacked below.
-    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and INPUT_CLASS, so selects and text inputs match the md height.
+    SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
+    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height.
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations, plus the export prefix), the undo history, the combined hash sync + per-key autosaves (and their saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
     GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the screen widths and variable prefix as labelled fields, the vision-simulation chip + Vision popover, and Share.
@@ -136,7 +136,7 @@ src/
     ColorInput.tsx        Name field + native color picker + HexInput for one scale.
     HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
     ShadeRamp.tsx         Renders the 10 swatches (50–900) for one base color (renamed from ColorScale.tsx — collided with the ColorScale type).
-    ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards; the whole grid copies as one SVG.
+    ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards, laid out on the page (no card, no inner scroll); the whole grid copies as one SVG.
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
     FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation; shadow tint pickable from every shade of the live palette prop.
@@ -145,7 +145,7 @@ src/
     CopyButton.tsx        A Copy button with its own brief Copied! state; `onCopy(done)` does the writing, so text and SVG copies share it.
     CodePreview.tsx       One code file, Prism-highlighted (scoped), folded past 14 lines with Show all. Opened from its row's Preview button.
     Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
-    MoreInfo.tsx          The "How … works" disclosure (native <details>) for anything longer than a one-line intro or hint.
+    MoreInfo.tsx          A closed-by-default disclosure (native <details>), now only for the export's Figma import steps.
   hooks/
     useHashSync.ts        URL-hash persistence (mount read → hydrated gate → replaceState live-sync; decode owns URI-decoding) + useAutosave (write-on-change localStorage, reporting each write). Used by DesignSystemApp.
     useUndoHistory.ts     Undo/redo over DesignSystemApp's snapshot (rules in utils/history); records every change it didn't write back itself.
@@ -160,7 +160,7 @@ src/
     download.ts           downloadFile: saves a string or bytes as a file via a Blob URL (MIME type from the extension). Used by the export section.
     zip.ts                zipFiles: a hand-rolled store-only .zip writer (CRC-32, UTF-8 names) for the Figma download — no dependency.
     history.ts            Undo/redo as pure transitions (record / undo / redo, coalescing edits within 600ms into one step, capped at 100).
-    sectionIcons.ts       SECTION_ICONS: one FontAwesome path per section, shared by SiteNav and SectionHeading.
+    sections.ts           SECTIONS: the five sections in workflow order (id + label); the order is each one's step number, shared by SiteNav, SectionHeading, and the ?go= scroll.
   styles/
     global.css            Tailwind import + @theme tokens (color ramps, the semantic role layer, fonts, fluid type, spacing) + the dark-mode remap (roles only) + the @font-face block.
     reset.css             CSS reset (imported into the base layer).
@@ -230,8 +230,10 @@ Thresholds: **AAA ≥ 7**, **AA ≥ 4.5**, **AA Large ≥ 3.1**.
 - **No dead code.** No commented-out blocks or scaffolding for unagreed
   features. Prefer deletion over deprecation.
 - **No emojis in code or commit messages** unless explicitly asked. Section
-  headings carry the nav's monochrome icon via `SectionHeading`, not emoji
-  (the emoji headings were removed as part of the 2026-11 visual cleanup).
+  headings carry their step number via `SectionHeading`, not emoji (the
+  emoji headings went in the 2026-11 visual cleanup; the monochrome icons
+  that replaced them gave way to numbers, which say where you are in the
+  workflow).
 
 ## Dependency policy
 
@@ -315,8 +317,11 @@ in the foreground and independent of any dev server the user is running.
 - **Copy: short, at the point of use, in the user's words.** Users said the
   long descriptions went unread and still left them confused about what a
   control was *for*. So: a section intro is one sentence; what a value *is*
-  goes in that field's `hint` (one line); anything longer goes in a
-  `MoreInfo` disclosure, closed by default. Say **Mobile / Desktop** — never
+  goes in that field's `hint` (one line); and clear sub-headings do the
+  rest. The "How the type/space scale works" disclosures were dropped as
+  long and rambling — if a fact matters, it's the intro sentence or a
+  hint. (`MoreInfo` remains only for the Figma import steps.) Say
+  **Mobile / Desktop** — never
   `min`/`max`, `@min`/`@max`, or "viewport anchor" — for the two screen
   widths, because that's also what the Figma modes are called. Name what a
   base value is the base *of* (`Space unit`, the `s` size; `Body size`, step
@@ -355,7 +360,7 @@ in the foreground and independent of any dev server the user is running.
   panels) keeps its own fill.
 - **Two control heights, one label size.** Every button, input, and select
   is 32px (`sm`, `icon`; inline and row actions, the scale row's fields) or
-  36px (`md`, `CONTROL_HEIGHT`/`INPUT_CLASS`; a section's main action and
+  36px (`md`, `CONTROL_HEIGHT`/`inputClass()`; a section's main action and
   form fields), and every button label is `text-step--2`. Don't set a
   height on a control by hand: a 48px segmented control beside a 36px
   select, and big-type buttons beside small ones, were what made the export
@@ -368,17 +373,28 @@ in the foreground and independent of any dev server the user is running.
   side, a change and its result are on screen together, and "what you set"
   and "what it makes" read as different things. New tools follow the
   pattern; fields in the controls column stay compact (a `w-32` wrapper for
-  a short number) rather than stretching. An e2e test holds the
-  side-by-side layout at 1280px and the stack at 390px.
-- **The nav navigates, the bar acts.** The top nav is tabs (no boxes, an
-  underline for the current section); the bottom bar is tools (undo,
-  status, vision, settings, share). Don't put a jump-to-section in the bar
-  or a tool in the nav — the two looked like one row of buttons twice.
+  a short number) rather than stretching. **The heading heads the rail**:
+  the section's h2 (or a part's h3) and its one-line intro are the first
+  thing in the controls column, so the canvas's top edge lines up with
+  the heading instead of hanging below a block of copy. An e2e test holds
+  the side-by-side layout and that alignment at 1280px, and the stack at
+  390px.
+- **Tight vertical rhythm.** Sections are a rule with one `l` step either
+  side (`mt-l pt-l`); a part within a section is `mt-l`; the page intro is
+  `mb-m`. No `xl`+ margins — 72px blocks under an intro only pushed the
+  content down the page.
+- **The nav navigates, the bar acts — and they look like one frame.** The
+  top nav wears the bottom bar's static dark strip and button treatment;
+  the current section is the accent (an underline, and its step number
+  filled). The bottom bar is tools (undo, status, the global fields,
+  vision, share). Don't put a jump-to-section in the bar or a tool in the
+  nav.
 - **Accessibility beyond contrast:** semantic HTML first, ARIA only when needed.
   Every form control has a label (note `ColorInput` uses an `sr-only` label and
   the bar's fields use `htmlFor`). Keyboard navigation and visible
-  focus on every interactive element; the contrast table is scrollable via
-  `tabIndex`.
+  focus on every interactive element. Content takes the room it needs on
+  the page rather than scrolling inside a box (the contrast results used to
+  scroll in a card).
 - **Mobile-first / responsive.** Layout already switches at `sm:`/`md:`
   breakpoints and type is fluid (`clamp`-based `text-step-*`). Test at
   representative widths before calling a change done.
@@ -611,7 +627,7 @@ the live page reflects the merged commit before calling anything fixed.
 - **Single-page architecture** — the suite is ONE route (`/`) and ONE React
   island ([DesignSystemApp](./src/components/DesignSystemApp.tsx)) that owns
   every section's state and composes the five sections (`#colors`, `#type`,
-  `#space`, `#foundations`, `#export` — each a `scroll-mt-2xl` wrapper div).
+  `#space`, `#foundations`, `#export` — each a `scroll-mt-xl` wrapper div).
   The sticky [SiteNav](./src/components/SiteNav.astro) scrolls to sections
   with JS (`scrollIntoView`) — NEVER by setting `location.hash`, which
   carries the design-system state — and highlights the current section via
@@ -703,8 +719,11 @@ the live page reflects the merged commit before calling anything fixed.
   under `space`/`grid` groups, see **Fluid values as tokens**. The base is
   labeled **Space unit · mobile / desktop** (the `s` size), and each size
   reports its `multiplier` for the table's "× s" column. The grid's
-  canvas draws both screens' columns to scale (`ColumnDiagram`: a gutter at
-  each edge and between columns) above the container/gutter/column table.
+  canvas draws both screens' grids to ONE scale (`ColumnDiagram`: the wider
+  container is full width, so mobile shows as narrow as it really is), with
+  solid columns as tall bars and hatched gutters at each edge and between
+  columns, a key, and the numbers in each caption (`12 × 68.67px · gutter
+  32px`) — which replaced the separate container/gutter/column table.
   Preview swatches/bars draw in the user's first scale color (`previewColor` from
   `DesignSystemApp`, also used by the radii preview — so the
   previews show the user's system, not the site's blue); size rows show px
@@ -789,8 +808,8 @@ the live page reflects the merged commit before calling anything fixed.
   though there's no in-app switch**. CVD filters apply on top unchanged.
 - **Interaction accent** — `--color-accent` (`#FFDA47`, the favicon's yellow)
   with `--color-accent-ink` (`#060404`) is the highlight behind a hovered or
-  active control: the primary and terminal buttons, the CVD bar's active
-  mode, the preview slider's fill. Both are **static on purpose**. The pair used to be
+  active control: the primary and terminal buttons, the vision chip, the
+  nav's current section, the preview slider's fill. Both are **static on purpose**. The pair used to be
   `bg-yellow-500` + `text-black-500`, and since both of those flip, the
   hovered buttons landed at 3.06:1 in dark mode. Pinning the pair keeps the
   highlight reading as a highlight in both schemes at 14.97:1, and makes the

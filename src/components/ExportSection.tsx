@@ -104,8 +104,8 @@ const ExportSection: React.FC<{
 
 	return (
 		<>
-			<SectionHeading section='export'>Export</SectionHeading>
-			<p className='text-step--1 mb-l max-w-prose'>
+			<SectionHeading section='export' />
+			<p className='text-step--1 mb-m max-w-prose'>
 				Everything above, as files for Figma and your codebase.
 			</p>
 
@@ -161,7 +161,7 @@ const ExportSection: React.FC<{
 				</p>
 			</MoreInfo>
 
-			<div className='mt-l'>
+			<div className='mt-m'>
 				<GroupLabel>For code</GroupLabel>
 				<ul className='max-w-4xl divide-y divide-black-50 border-b border-black-50'>
 					{CODE_FILES.map((f) => {

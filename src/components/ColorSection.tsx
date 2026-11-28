@@ -191,14 +191,12 @@ const ColorSection: React.FC<{
 						)}
 					</div>
 				}
-			>
-				Color Scales
-			</SectionHeading>
+			/>
 			<p className='text-step--1 mb-s max-w-prose'>
 				Each color you enter becomes the 500 of a ten-step scale.
 			</p>
 
-			<section className='mb-xl divide-y divide-black-50'>
+			<section className='mb-l divide-y divide-black-50'>
 				{scales.map((scale, index) => (
 					<div
 						key={scale.id}

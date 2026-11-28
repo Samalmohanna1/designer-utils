@@ -108,11 +108,11 @@ test('sticky nav jumps to sections without touching the hash', async ({
 	await page.goto(BASE)
 	const nav = page.getByLabel('Tools')
 	for (const [label, id] of [
-		['Type Scales', 'type'],
-		['Space & Grid', 'space'],
+		['Type scale', 'type'],
+		['Space & grid', 'space'],
 		['Foundations', 'foundations'],
 		['Export', 'export'],
-		['Color Scales', 'colors'],
+		['Color scales', 'colors'],
 	] as const) {
 		await nav.getByRole('link', { name: label }).click()
 		await expect(page.locator(`#${id}`)).toBeInViewport()
@@ -258,6 +258,21 @@ test('controls and their preview sit side by side on a desktop screen', async ({
 			controls.x + controls.width
 		)
 		expect(canvas.y).toBeLessThan(controls.y + controls.height)
+	}
+	// The heading and intro head the rail, so the canvas starts level with
+	// the heading instead of hanging below the copy.
+	for (const [heading, preview] of [
+		['Type scale', 'Type scale preview'],
+		['Space & grid', 'Space scale preview'],
+		['Foundations', 'Corner radii preview'],
+	]) {
+		const title = (await page
+			.getByRole('heading', { level: 2, name: heading, exact: true })
+			.boundingBox())!
+		const canvas = (await page
+			.getByRole('region', { name: preview })
+			.boundingBox())!
+		expect(Math.abs(canvas.y - title.y), `${preview} top`).toBeLessThan(12)
 	}
 	await page.setViewportSize({ width: 390, height: 900 })
 	const controls = (await page.locator('#min-size').boundingBox())!
@@ -540,14 +555,79 @@ test('the bar fits the space the page keeps clear for it', async ({ page }) => {
 	}
 })
 
-test('the bar stays dark in both color schemes', async ({ page }) => {
-	// It rode black-500, which flips, so dark mode turned it into a cream strip.
+test('the top nav and the bottom bar are one dark strip in both schemes', async ({
+	page,
+}) => {
+	// The bar rode black-500, which flips, so dark mode turned it into a
+	// cream strip; the nav now wears the same static surface.
 	for (const colorScheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme })
 		await page.goto(BASE)
-		await expect(page.locator('#app-bar')).toHaveCSS(
-			'background-color',
-			'rgb(6, 4, 4)'
-		)
+		for (const strip of ['#app-bar', 'nav[aria-label="Tools"]']) {
+			await expect(page.locator(strip)).toHaveCSS(
+				'background-color',
+				'rgb(6, 4, 4)'
+			)
+		}
 	}
+})
+
+test('sections are numbered steps, in the nav and the headings alike', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	const nav = page.getByLabel('Tools')
+	for (const [step, label] of [
+		['1', 'Color scales'],
+		['2', 'Type scale'],
+		['3', 'Space & grid'],
+		['4', 'Foundations'],
+		['5', 'Export'],
+	]) {
+		await expect(nav.getByRole('link', { name: label })).toContainText(step)
+		await expect(
+			page.getByRole('heading', { level: 2, name: label, exact: true })
+		).toContainText(step)
+	}
+})
+
+test('the grid is drawn to scale: mobile narrower, with gutters', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const canvas = page.getByRole('region', { name: 'Layout grid preview' })
+	const [mobile, desktop] = await canvas
+		.locator('figure > div')
+		.evaluateAll((boxes) =>
+			boxes.map((b) => ({
+				width: b.getBoundingClientRect().width,
+				// A column, then a gutter, alternate after the edge gutter.
+				parts: b.children.length,
+			}))
+		)
+	// 320px against a 1240px container: about a quarter the width.
+	expect(mobile.width / desktop.width).toBeGreaterThan(0.2)
+	expect(mobile.width / desktop.width).toBeLessThan(0.3)
+	// 12 columns and 13 gutters (one at each edge, one between each pair).
+	expect(desktop.parts).toBe(25)
+	await expect(canvas.getByText('Gutter', { exact: true })).toBeVisible()
+	await expect(canvas.getByText('12 × 68.67px · gutter 32px')).toBeVisible()
+})
+
+test('contrast results sit on the page, not in a scrolling box', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const scrollers = await page.locator('#colors').evaluate((section) =>
+		[...section.querySelectorAll('*')].filter((el) => {
+			const overflow = getComputedStyle(el).overflowY
+			return (
+				/(auto|scroll)/.test(overflow) && el.scrollHeight > el.clientHeight
+			)
+		}).length
+	)
+	expect(scrollers).toBe(0)
 })

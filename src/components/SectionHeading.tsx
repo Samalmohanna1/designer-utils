@@ -1,23 +1,20 @@
-import { SECTION_ICONS, type SectionId } from '../utils/sectionIcons'
+import { labelOf, stepOf, type SectionId } from '../utils/sections'
 
-// A section's h2: the same icon the nav uses for that section, the title, and
-// an optional slot for section-wide actions on the right.
+// A section's h2: its step number (the same one the nav shows), the title,
+// and an optional slot for section-wide actions on the right. The title
+// comes from utils/sections, so the nav and the heading can't disagree.
 const SectionHeading: React.FC<{
 	section: SectionId
-	children: React.ReactNode
 	actions?: React.ReactNode
-}> = ({ section, children, actions }) => (
+}> = ({ section, actions }) => (
 	<div className='flex flex-wrap items-center justify-between gap-2xs mb-2xs'>
 		<h2 className='flex items-center gap-2xs text-step-1 sm:text-step-2 tracking-tight uppercase'>
-			<svg
-				xmlns='http://www.w3.org/2000/svg'
-				viewBox='0 0 512 512'
+			<span
 				aria-hidden='true'
-				className='w-[0.75em] h-[0.75em] fill-current shrink-0'
-			>
-				<path d={SECTION_ICONS[section]} />
-			</svg>
-			{children}
+				className='inline-flex items-center justify-center shrink-0 w-[1.3em] h-[1.3em] rounded-full border-2 border-current text-[0.55em] leading-none tabular-nums'>
+				{stepOf(section)}
+			</span>
+			{labelOf(section)}
 		</h2>
 		{actions}
 	</div>

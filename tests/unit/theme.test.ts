@@ -68,7 +68,7 @@ const TEXT_PAIRS: [string, string, string][] = [
 	['text on the preview canvas', 'black-400', 'cream-300'],
 	['heading on the preview canvas', 'black-500', 'cream-300'],
 	['heading', 'black-500', 'cream-100'],
-	['nav current', 'cream-100', 'black-500'],
+	['selected toggle', 'cream-100', 'black-500'],
 	['accent hover', 'accent-ink', 'accent'],
 	// buttonStyles: the quiet secondary/ghost hover tint under body text, and
 	// the terminal buttons, which sit on the always-dark export block.
@@ -137,6 +137,15 @@ test('no width utility uses a name shared by the spacing and container scales', 
 		for (const m of text.matchAll(colliding)) hits.push(`${file}: ${m[0]}`)
 	}
 	assert.deepEqual(hits, [])
+})
+
+test("the nav's current-section accent clears 3:1 on the strip", () => {
+	// The top nav wears the bar's static strip; its underline and filled
+	// step number are the accent, so they must read as a state on it.
+	for (const theme of [LIGHT, DARK]) {
+		const r = ratio(theme, 'accent', 'bar')
+		assert.ok(r >= 3, `accent on bar is ${r.toFixed(2)}:1, want >= 3`)
+	}
 })
 
 test("the bar's input borders clear 3:1 against the bar", () => {
