@@ -1,3 +1,5 @@
+import { CONTROL_HEIGHT } from './buttonStyles'
+
 // A labeled number input wired to one config field, shared by every section.
 // Empty/NaN keeps the last valid value so the field stays editable mid-typing.
 // `hint` is one line under the input saying what the value *is* (screen
@@ -21,7 +23,9 @@ const Field: React.FC<{
 		>
 			{label}
 		</label>
-		<div className='flex items-center gap-3xs rounded-sm border border-black-100 bg-cream-50 px-2xs focus-within:ring-2 focus-within:ring-blue-600'>
+		<div
+			className={`${CONTROL_HEIGHT} flex items-center gap-3xs rounded-sm border border-black-100 bg-cream-50 px-2xs focus-within:ring-2 focus-within:ring-blue-600`}
+		>
 			<input
 				id={id}
 				type='number'
@@ -35,7 +39,7 @@ const Field: React.FC<{
 					const v = parseFloat(e.target.value)
 					if (!Number.isNaN(v)) onChange(v)
 				}}
-				className='h-9 w-full bg-transparent text-step--1 font-mono tabular-nums focus:outline-hidden'
+				className='h-full w-full bg-transparent text-step--1 font-mono tabular-nums focus:outline-hidden'
 			/>
 			{unit && <span className='text-step--2 text-black-300'>{unit}</span>}
 		</div>

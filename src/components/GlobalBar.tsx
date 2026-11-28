@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Field from './Field'
-import { buttonClass } from './buttonStyles'
-import { SECTION_ICONS } from '../utils/sectionIcons'
+import { buttonClass, INPUT_CLASS } from './buttonStyles'
+import { type ColorValueFormat } from '../utils/colorUtils'
 import { useCopied } from '../hooks/useCopied'
 
 export type SaveState = 'idle' | 'saved' | 'failed'
@@ -92,10 +92,18 @@ interface GlobalBarProps {
 	maxViewport: number
 	onViewportChange: (key: 'minViewport' | 'maxViewport', value: number) => void
 	onPrefixChange: (sanitized: string) => void
+	colorFormat: ColorValueFormat
+	onColorFormatChange: (format: ColorValueFormat) => void
 }
 
+// Settings groups: a small label over each.
+const GroupLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+	<h3 className='text-step--2 uppercase tracking-wide'>{children}</h3>
+)
+
 // The strip along the bottom of the page: history, save state, and the
-// page-wide tools (vision simulation, settings, share, export). Rendered by
+// page-wide tools (vision simulation, settings, share). Navigation is the
+// top nav's job, so nothing here jumps to a section. Rendered by
 // DesignSystemApp through a portal into a host outside <main>, so the vision
 // filter on main never applies to it.
 const GlobalBar: React.FC<GlobalBarProps> = ({
@@ -109,6 +117,8 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 	maxViewport,
 	onViewportChange,
 	onPrefixChange,
+	colorFormat,
+	onColorFormatChange,
 }) => {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -196,7 +206,7 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 
 				<div className='ml-auto flex flex-wrap items-center gap-3xs'>
 					{activeMode && (
-						<span className='inline-flex items-center gap-3xs rounded-sm bg-accent text-accent-ink pl-xs text-step--2 font-roboto-condensed'>
+						<span className='inline-flex items-center gap-3xs h-8 rounded-sm bg-accent text-accent-ink pl-xs pr-3xs text-step--2 font-roboto-condensed'>
 							{activeMode.label}
 							<button
 								type='button'
@@ -237,18 +247,6 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 						<Icon viewBox='0 0 640 512' path={LINK_PATH} />
 						{linkCopied ? 'Link copied!' : <Label>Share</Label>}
 					</button>
-					<button
-						type='button'
-						onClick={() =>
-							document
-								.getElementById('export')
-								?.scrollIntoView({ behavior: 'smooth' })
-						}
-						className={buttonClass('terminal')}
-					>
-						<Icon viewBox='0 0 512 512' path={SECTION_ICONS.export} />
-						<Label>Export</Label>
-					</button>
 				</div>
 			</div>
 
@@ -264,6 +262,7 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 						Settings
 					</h2>
 					<div className='space-y-2xs'>
+						<GroupLabel>Screens</GroupLabel>
 						<div className='grid grid-cols-2 gap-s'>
 							<Field
 								id='viewport-min'
@@ -287,26 +286,54 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 							two screen widths. They are also the Figma modes.
 						</p>
 					</div>
-					<div className='space-y-3xs'>
-						<label
-							htmlFor='export-prefix'
-							className='block text-step--2 font-roboto-condensed font-bold'
-						>
-							Variable prefix{' '}
-							<span className='font-normal text-black-400'>(optional)</span>
-						</label>
-						<input
-							id='export-prefix'
-							type='text'
-							placeholder='e.g. brand'
-							aria-describedby='export-prefix-hint'
-							onChange={(e) => onPrefixChange(sanitizePrefix(e.target.value))}
-							className='h-9 w-full px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-600'
-						/>
+					<div className='space-y-2xs'>
+						<GroupLabel>Export</GroupLabel>
+						<div className='grid grid-cols-[1fr_auto] gap-s items-start'>
+							<div className='space-y-3xs'>
+								<label
+									htmlFor='export-prefix'
+									className='block text-step--2 font-roboto-condensed font-bold'
+								>
+									Variable prefix{' '}
+									<span className='font-normal'>(optional)</span>
+								</label>
+								<input
+									id='export-prefix'
+									type='text'
+									placeholder='e.g. brand'
+									aria-describedby='export-prefix-hint'
+									onChange={(e) =>
+										onPrefixChange(sanitizePrefix(e.target.value))
+									}
+									className={`${INPUT_CLASS} w-full font-mono`}
+								/>
+							</div>
+							<div className='space-y-3xs'>
+								<label
+									htmlFor='export-color-format'
+									className='block text-step--2 font-roboto-condensed font-bold'
+								>
+									Color values
+								</label>
+								<select
+									id='export-color-format'
+									value={colorFormat}
+									onChange={(e) =>
+										onColorFormatChange(e.target.value as ColorValueFormat)
+									}
+									className={INPUT_CLASS}
+								>
+									<option value='hex'>Hex</option>
+									<option value='hsl'>HSL</option>
+									<option value='rgb'>RGB</option>
+								</select>
+							</div>
+						</div>
 						<p id='export-prefix-hint' className='text-step--2 leading-snug'>
-							Starts every exported name:{' '}
+							The prefix starts every exported name:{' '}
 							<code className='font-mono'>--brand-blue-500</code> in code,{' '}
 							<code className='font-mono'>brand/blue/500</code> in Figma.
+							Color values apply to the CSS and Tailwind files.
 						</p>
 					</div>
 				</div>
@@ -336,10 +363,13 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 								type='button'
 								onClick={() => setCvd((cur) => (cur === value ? null : value))}
 								aria-pressed={cvd === value}
-								className={`${buttonClass(cvd === value ? 'selected' : 'secondary', 'md')} flex-col`}
+								className={buttonClass(
+									cvd === value ? 'selected' : 'secondary',
+									'md'
+								)}
 							>
 								{label}
-								<span className='text-step--2 font-sans'>{hint}</span>
+								<span className='font-sans'>{hint}</span>
 							</button>
 						))}
 					</div>

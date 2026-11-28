@@ -3,16 +3,24 @@ import { test, expect, type Download, type Page } from '@playwright/test'
 // Matches playwright.config.ts, which reads the same override.
 const BASE = `http://localhost:${process.env.E2E_PORT ?? 4321}`
 
-// Pick a code format in the export section (a radio group named Format). The
-// section only reacts once the island has hydrated, so a click any earlier
-// lands on server HTML and the format silently stays put.
-const selectCodeFormat = async (page: Page, label: string): Promise<void> => {
+// The page is one React island; interacting before it hydrates hits dead
+// server HTML and the event is lost. The global bar only renders once the
+// island is live (it portals in from a mount effect), so its Undo button
+// doubles as the whole page's hydration marker.
+const awaitHydrated = async (page: Page): Promise<void> => {
+	await expect(
+		page.locator('#app-bar').getByRole('button', { name: 'Undo' })
+	).toBeAttached()
+}
+
+// Open one code file's preview in the export list ('CSS', 'Tailwind 4',
+// 'Style guide') and return its code.
+const previewCode = async (page: Page, title: string) => {
 	await awaitHydrated(page)
-	await page
-		.locator('#export')
-		.getByRole('group', { name: 'Format' })
-		.getByText(label, { exact: true })
-		.click()
+	await page.getByRole('button', { name: `Preview ${title}` }).click()
+	const code = page.locator('#export pre code')
+	await expect(code).toHaveClass(/language-/)
+	return code
 }
 
 const readDownload = async (download: Download): Promise<Buffer> => {
@@ -21,13 +29,6 @@ const readDownload = async (download: Download): Promise<Buffer> => {
 		chunks.push(chunk as Buffer)
 	}
 	return Buffer.concat(chunks)
-}
-
-// The page is one React island; interacting before it hydrates hits dead
-// server HTML and the event is lost. Prism adds the `language-*` class in a
-// post-hydration effect, so it doubles as the whole page's hydration marker.
-const awaitHydrated = async (page: Page): Promise<void> => {
-	await expect(page.locator('pre code')).toHaveClass(/language-/)
 }
 
 // Unfold one elevation mode's palette swatches ('Light' or 'Dark').
@@ -119,14 +120,17 @@ test('sticky nav jumps to sections without touching the hash', async ({
 	}
 	// Jumps scroll via JS — the state-carrying hash stays untouched.
 	expect(new URL(page.url()).hash).toBe('')
+	// Navigating is the nav's job alone; the bar holds tools, not jumps.
+	await expect(
+		page.locator('#app-bar').getByRole('button', { name: 'Export' })
+	).toHaveCount(0)
 })
 
 test('the shared viewport control drives type, space, and grid', async ({
 	page,
 }) => {
 	await page.goto(BASE)
-	// The export block below re-renders live off the same state.
-	await expect(page.locator('pre code')).toHaveClass(/language-/)
+	await awaitHydrated(page)
 	// The widths are edited in the bar's Settings, opened from the page.
 	await page.getByRole('button', { name: 'Change screen widths' }).click()
 	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
@@ -135,7 +139,8 @@ test('the shared viewport control drives type, space, and grid', async ({
 	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden()
 	await expect(page.getByText('Desktop (1200px)')).toBeVisible()
 	await expect(page.getByText('Grows to this by 1200px')).toBeVisible()
-	const code = page.locator('pre code')
+	// The export below re-renders live off the same state.
+	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText(
 		'--step-0: clamp(1.125rem, 1.0795rem + 0.2273vw, 1.25rem)'
 	)
@@ -177,7 +182,7 @@ test('foundations previews every layer and offers every palette shade for shadow
 	await expect(light).toHaveAttribute('aria-pressed', 'true')
 	// Both tints reach the export: elevation-1 appears once in :root and once
 	// in the dark block, and the two carry different rgb triples.
-	const code = await page.locator('pre code').innerText()
+	const code = await (await previewCode(page, 'CSS')).innerText()
 	const tints = [
 		...code.matchAll(/--elevation-1: 0px 1px 2px 0px rgba\((\d+, \d+, \d+)/g),
 	].map((m) => m[1])
@@ -203,7 +208,7 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	await hex.fill('3ADD8A')
 	// WebKit keeps the case it was given; Chromium/Firefox lowercase it.
 	await expect(picker).toHaveValue(/^#3add8a$/i)
-	await expect(page.locator('pre code')).toContainText(
+	await expect(await previewCode(page, 'CSS')).toContainText(
 		'--elevation-1: 0px 1px 2px 0px rgba(58, 221, 138'
 	)
 
@@ -244,8 +249,10 @@ test('export section merges every layer into one CSS file', async ({
 	page,
 }) => {
 	await page.goto(BASE)
-	const code = page.locator('pre code')
-	// Default CSS format carries every layer.
+	// No preview until asked for: the list is what you take away.
+	await awaitHydrated(page)
+	await expect(page.locator('#export pre')).toHaveCount(0)
+	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('/* ===== Color ===== */')
 	await expect(code).toContainText(
 		'--step-0: clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem)'
@@ -265,56 +272,47 @@ const FIGMA_FILES = {
 	Base: ['Default'],
 }
 
-test('For Figma shows each collection with a download per mode, and no JSON', async ({
+test('the export is a list of files, each with its own actions', async ({
 	page,
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const section = page.locator('#export')
-	for (const [collection, modes] of Object.entries(FIGMA_FILES)) {
-		await expect(
-			section.getByRole('heading', { name: collection, exact: true })
-		).toBeVisible()
-		for (const mode of modes) {
-			await expect(
-				section.getByRole('button', {
-					name: `Download ${collection}-${mode}.json`,
-				})
-			).toBeVisible()
-		}
-	}
-	// The one preview on the page is the code format's.
-	await expect(page.locator('pre code')).toHaveCount(1)
-	await expect(page.locator('pre code')).not.toContainText('"$type"')
+	// Figma: the variables say which collections and modes they hold.
+	await expect(
+		section.getByText(
+			'Color (Light, Dark), Responsive (Mobile, Desktop), Base (Default)'
+		)
+	).toBeVisible()
 	await expect(
 		section.getByText(
 			'Figma has no variables for elevation shadows or easing curves'
 		)
 	).toBeVisible()
+	// Code: every file has Preview, Copy, and Download — no format picker.
+	for (const [title, filename] of [
+		['CSS', 'design-system.css'],
+		['Tailwind 4', 'design-system-tailwind.css'],
+		['Style guide', 'design-system.md'],
+	]) {
+		await expect(section.getByRole('button', { name: `Preview ${title}` })).toBeVisible()
+		await expect(section.getByRole('button', { name: `Copy ${title}` })).toBeVisible()
+		await expect(
+			section.getByRole('button', { name: `Download ${filename}` })
+		).toBeVisible()
+	}
+	await expect(section.getByRole('radiogroup')).toHaveCount(0)
+	await expect(section.getByRole('combobox')).toHaveCount(0)
 })
 
-test('a mode downloads as its own Figma-ready file', async ({ page }) => {
-	await page.goto(BASE)
-	await awaitHydrated(page)
-	const [download] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download Color-Light.json' }).click(),
-	])
-	expect(download.suggestedFilename()).toBe('Color-Light.json')
-	// Valid JSON on its own, with no mode wrapper.
-	const parsed = JSON.parse((await readDownload(download)).toString())
-	expect(Object.keys(parsed)).toEqual(['blue'])
-	expect(parsed.blue['500'].$value.colorSpace).toBe('srgb')
-})
-
-test('Download all saves one zip with a folder per collection', async ({
+test('the Figma variables download as one zip with a folder per collection', async ({
 	page,
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const [download] = await Promise.all([
 		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download all (.zip)' }).click(),
+		page.getByRole('button', { name: 'Download .zip' }).click(),
 	])
 	expect(download.suggestedFilename()).toBe('design-system-figma.zip')
 	const bytes = await readDownload(download)
@@ -338,52 +336,56 @@ test('the prefix reaches both the code and the Figma files', async ({
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	await page.getByRole('button', { name: 'Change variable prefix' }).click()
-	await page
-		.getByRole('dialog', { name: 'Settings' })
+	await page.getByRole('button', { name: 'Change export settings' }).click()
+	const settings = page.getByRole('dialog', { name: 'Settings' })
+	await settings
 		.getByRole('textbox', { name: /Variable prefix/ })
 		.fill('Brand Co')
+	await settings.getByLabel('Color values').selectOption('hsl')
 	await page.keyboard.press('Escape')
 	await expect(
 		page.locator('#export').getByText('brand-co', { exact: true })
 	).toBeVisible()
-	await expect(page.locator('pre code')).toContainText('--brand-co-blue-500')
+	await expect(page.locator('#export').getByText('Colors as HSL')).toBeVisible()
+	const code = await previewCode(page, 'CSS')
+	await expect(code).toContainText('--brand-co-blue-500: hsla(')
 	const [download] = await Promise.all([
 		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download Color-Light.json' }).click(),
+		page.getByRole('button', { name: 'Download .zip' }).click(),
 	])
-	const parsed = JSON.parse((await readDownload(download)).toString())
-	expect(Object.keys(parsed)).toEqual(['brand-co'])
+	expect((await readDownload(download)).toString('utf8')).toContain(
+		'"brand-co": {'
+	)
 })
 
-test('the code formats switch, and download with their real extensions', async ({
+test('each code file copies and downloads under its real name', async ({
 	page,
 }) => {
+	const clipboard = await recordClipboard(page)
 	await page.goto(BASE)
 	await awaitHydrated(page)
-	const [css] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download .css' }).click(),
-	])
-	expect(css.suggestedFilename()).toBe('design-system.css')
-
-	await selectCodeFormat(page, 'Tailwind 4')
-	await expect(page.locator('pre code')).toContainText('@custom-variant dark')
-
-	// Markdown has no color-value choice (it lists Hex and HSL).
-	await selectCodeFormat(page, 'Markdown guide')
-	await expect(page.getByLabel('Color values')).toHaveCount(0)
-	const [markdown] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download .md' }).click(),
-	])
-	expect(markdown.suggestedFilename()).toBe('design-system.md')
+	for (const [title, filename, marker] of [
+		['CSS', 'design-system.css', '@media (prefers-color-scheme: dark)'],
+		['Tailwind 4', 'design-system-tailwind.css', '@custom-variant dark'],
+		['Style guide', 'design-system.md', '| Shade |'],
+	]) {
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			page.getByRole('button', { name: `Download ${filename}` }).click(),
+		])
+		expect(download.suggestedFilename()).toBe(filename)
+		expect((await readDownload(download)).toString()).toContain(marker)
+		await page.getByRole('button', { name: `Copy ${title}` }).click()
+	}
+	const copied = await clipboard()
+	expect(copied).toHaveLength(3)
+	expect(copied[1]).toContain('@custom-variant dark')
 })
 
-test('the code preview starts short and opens in full', async ({ page }) => {
+test('a preview starts short and opens in full', async ({ page }) => {
 	await page.goto(BASE)
-	await awaitHydrated(page)
-	const pre = page.locator('pre#code-preview')
+	await previewCode(page, 'CSS')
+	const pre = page.locator('pre#preview-css')
 	const toggle = page.getByRole('button', { name: /^Show all \d+ lines$/ })
 	await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 	const short = (await pre.boundingBox())!.height

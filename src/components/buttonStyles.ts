@@ -47,11 +47,23 @@ const VARIANTS: Record<ButtonVariant, string> = {
 	active: 'bg-accent text-accent-ink',
 }
 
+// Two control heights for the whole page, shared with the inputs and
+// selects (CONTROL_HEIGHT): 32px for inline and row actions, 36px for a
+// section's main action and for form fields. One label size at both, so a
+// bigger button never reads as louder type. Mixed heights and sizes side by
+// side were most of what made the export look uneven.
 const SIZES: Record<ButtonSize, string> = {
-	sm: 'px-xs py-3xs text-step--2',
-	md: 'px-xs py-2xs text-step--1',
-	icon: 'p-3xs',
+	sm: 'h-8 px-xs text-step--2',
+	md: 'h-9 px-s text-step--2',
+	icon: 'h-8 w-8',
 }
+
+// Inputs and selects match the md button height.
+export const CONTROL_HEIGHT = 'h-9'
+
+// A select or single-line text input: the same height, border, fill, and
+// focus ring as Field's number inputs.
+export const INPUT_CLASS = `${CONTROL_HEIGHT} px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600`
 
 export const buttonClass = (
 	variant: ButtonVariant,

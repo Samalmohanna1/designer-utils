@@ -3,6 +3,7 @@ import Field from './Field'
 import MoreInfo from './MoreInfo'
 import SectionHeading from './SectionHeading'
 import SubHeading from './SubHeading'
+import { INPUT_CLASS } from './buttonStyles'
 import {
 	generateTypeScale,
 	pxToRem,
@@ -88,7 +89,7 @@ const RatioField: React.FC<{
 					const v = parseFloat(e.target.value)
 					if (!Number.isNaN(v)) onChange(v)
 				}}
-				className='w-full rounded-sm border border-black-100 bg-cream-50 px-2xs py-3xs text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600'
+				className={`${INPUT_CLASS} w-full`}
 			>
 				<option value=''>{name || 'Custom'}</option>
 				{NAMED_RATIOS.map((r) => (

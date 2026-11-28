@@ -26,18 +26,18 @@ Tailwind 4 / W3C Design Tokens file:
   border widths (grow the ladder as needed), a 5-level elevation ramp where
   light and dark each take their own shadow color, from any shade of your
   palette, and motion (durations + replayable easings).
-- **Export** — your whole system, live as you edit, by destination. **For
-  Figma:** variable files for Figma's native importer, one `.json` per mode,
-  in one `.zip`. **For code:** CSS + dark mode, Tailwind 4 `@theme`, or a
-  Markdown style guide, with hex/HSL/RGB values. One optional variable
-  prefix covers both (e.g. `--brand-blue-500`).
+- **Export** — your whole system, live as you edit, as a list of files.
+  **For Figma:** variable files for Figma's native importer, one `.json` per
+  mode, in one `.zip`. **For code:** CSS + dark mode, Tailwind 4 `@theme`,
+  and a Markdown style guide, each with Preview / Copy / Download.
 
 Everything you set lives in the URL hash
 (`#p=<palette>&t=<type>&s=<space>&f=<foundations>`), so a shared link reopens
 your exact system; old per-tool links (`/type#t=…`) still redirect and load.
-A bar along the bottom holds what isn't any one section's: undo/redo, the
-saved state, vision simulation, Settings (screen widths and variable prefix),
-Share, and Export. The site follows your OS light/dark preference.
+The nav along the top jumps between sections; a bar along the bottom holds
+the tools that aren't any one section's: undo/redo, the saved state, vision
+simulation, Settings (screen widths, variable prefix, color values), and
+Share. The site follows your OS light/dark preference.
 
 ## ✨ Features
 
@@ -71,8 +71,9 @@ Share, and Export. The site follows your OS light/dark preference.
 ### 📋 Export
 
 One **Export** section for the whole suite, live from everything you set
-above it, split by where the system is going. One optional variable prefix
-covers both halves.
+above it: a list of files, grouped by where they're going. The variable
+prefix (e.g. `--brand-blue-500`) and color values are set once in the
+bar's Settings.
 
 **For Figma** — W3C Design Tokens (DTCG 2025.10) shaped for Figma's native
 variable importer. Figma reads one file per mode, so the system ships as
@@ -84,8 +85,8 @@ three collections:
 | Responsive | Mobile, Desktop | type sizes, space, the grid |
 | Base | Default | radii, border widths, durations |
 
-**Download all (.zip)** saves one archive with a folder per collection
-(`Color/Color-Light.json`, …); each mode also downloads on its own. In
+**Download .zip** saves one archive with a folder per collection
+(`Color/Color-Light.json`, …). In
 Figma, create a collection with the folder's name and drag its files in —
 each file becomes a mode — or right-click an existing mode and choose
 *Import mode*. Values are shaped for the importer (px dimensions, durations
@@ -96,16 +97,17 @@ left out of the files. **Copy shadows & easings** puts them on your
 clipboard as named layers instead: paste, select an elevation card, and
 *Create style from selection* gives you a matching effect style.
 
-**For code** — copy with one click, or download under the real extension:
+**For code** — each file can be previewed, copied, or downloaded under its
+real extension:
 
 -   **CSS** — `:root` variables plus a `prefers-color-scheme: dark` block
     with the ramp mirrored.
 -   **Tailwind 4** — `@theme` tokens, plus a `.dark` override and the
     `@custom-variant dark` line that puts Tailwind's `dark:` on the same class.
--   **Markdown guide** — a Hex + HSL table per color with WCAG
+-   **Style guide** — Markdown: a Hex + HSL table per color with WCAG
     text-on-white/black notes and a Dark column.
 
-CSS and Tailwind also let you pick the color values: **Hex**, **HSL**, or
+CSS and Tailwind take the **Color values** setting: **Hex**, **HSL**, or
 **RGB**.
 
 ### 🔗 Share, save & undo

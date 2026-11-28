@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { colorUtils } from '../utils/colorUtils'
+import { colorUtils, type ColorValueFormat } from '../utils/colorUtils'
 import {
 	DEFAULT_TYPE_CONFIG,
 	encodeConfig,
@@ -101,8 +101,10 @@ const DesignSystemApp = () => {
 	const [foundations, setFoundations] =
 		useState<FoundationsConfig>(DEFAULT_FOUNDATIONS)
 
-	// Global, not part of the shared state: it only shapes the export.
+	// Global, set in the bar's Settings, and not part of the shared state:
+	// they only shape the export.
 	const [prefix, setPrefix] = useState('')
+	const [colorFormat, setColorFormat] = useState<ColorValueFormat>('hex')
 
 	const applySnapshot = useCallback((s: Snapshot) => {
 		setScales(s.scales)
@@ -337,7 +339,11 @@ const DesignSystemApp = () => {
 			</div>
 
 			<div id='export' className={SECTION_CLASS}>
-				<ExportSection system={system} prefix={prefix} />
+				<ExportSection
+					system={system}
+					prefix={prefix}
+					colorFormat={colorFormat}
+				/>
 			</div>
 
 			{barHost &&
@@ -353,6 +359,8 @@ const DesignSystemApp = () => {
 						maxViewport={typeConfig.maxViewport}
 						onViewportChange={setViewport}
 						onPrefixChange={setPrefix}
+						colorFormat={colorFormat}
+						onColorFormatChange={setColorFormat}
 					/>,
 					barHost
 				)}

@@ -293,7 +293,7 @@ const FoundationsSection: React.FC<{
 													[m.mode]: !o[m.mode],
 												}))
 											}
-											className={`h-9 ${buttonClass('secondary')}`}
+											className={buttonClass('secondary', 'md')}
 										>
 											Pick from palette
 											<svg

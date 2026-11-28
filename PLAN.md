@@ -170,6 +170,15 @@ look is over the top, and the bottom bar could do more.
 - [ ] Follow-up: the prefix isn't saved anywhere (not in the hash, not
       autosaved), so it's lost on reload. Fold it into the versioned
       encodings in phase 3.
+- [x] Review round (2026-11-28): "inputs are different sizes", "the export
+      can be simpler", "the top and bottom nav have similar buttons".
+      Every control is 32px or 36px with one label size; the export is a
+      list of files (Figma .zip, shadows & easings, CSS, Tailwind, style
+      guide), each with its own actions and an opt-in preview, with no
+      format picker, per-mode buttons, or cards; color values joined the
+      prefix in Settings; the nav became tabs and the bar lost Export.
+- [ ] A full visual pass over the page (asked for in the same review) —
+      needs screenshots of every section in both schemes first.
 
 #### Phase 3 — customizable ladders (`feature`)
 

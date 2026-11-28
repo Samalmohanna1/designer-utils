@@ -127,7 +127,7 @@ src/
     SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). Icons from utils/sectionIcons.
     SectionHeading.tsx    A section's h2: the nav's icon for that section + title + optional right-hand `actions` slot.
     SubHeading.tsx        A sub-section's h3 (sentence case, a step below the h2).
-    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal × sm / md / icon.
+    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and INPUT_CLASS, so selects and text inputs match the md height.
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations, plus the export prefix), the undo history, the combined hash sync + per-key autosaves (and their saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
     GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the vision-simulation chip, and the Vision + Settings popovers, Share, Export.
@@ -139,9 +139,10 @@ src/
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
     FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation/motion; shadow tint pickable from every shade of the live palette prop.
-    ExportSection.tsx     Export section (was SystemExport.tsx), split by destination: the variable prefix (shown, set in Settings), then For Figma (FigmaExport) and For code (format radio group + color values + ExportBlock). All from the LIVE SystemState prop — no localStorage indirection.
-    FigmaExport.tsx       For Figma: one card per variable collection (FIGMA_COLLECTIONS) with a download per mode, Download all (.zip), Copy shadows & easings, and the import how-to. No JSON preview.
-    ExportBlock.tsx       The code terminal: a scoped Prism preview of one file, folded past 14 lines (Show all), with Copy code + Download.
+    ExportSection.tsx     Export section (was SystemExport.tsx): a list of what you take away, grouped For Figma (variables .zip, shadows & easings, the import how-to) and For code (CSS, Tailwind 4, style guide — each Preview / Copy / Download). Prefix and color values show at the top, set in Settings. All from the LIVE SystemState prop — no localStorage indirection.
+    ExportRow.tsx         One row of that list: title, one-line description, actions, and (for code) its preview.
+    CopyButton.tsx        A Copy button with its own brief Copied! state; `onCopy(done)` does the writing, so text and SVG copies share it.
+    CodePreview.tsx       One code file, Prism-highlighted (scoped), folded past 14 lines with Show all. Opened from its row's Preview button.
     Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
     MoreInfo.tsx          The "How … works" disclosure (native <details>) for anything longer than a one-line intro or hint.
   hooks/
@@ -268,7 +269,7 @@ check; both must pass before a change is complete.
 `astro sync` first, which writes the gitignored `.astro/types.d.ts`. That file
 is the only thing referencing `astro/client`, and `astro/client` is what
 declares side-effect `*.css` imports — so without it `tsc` fails on
-`ExportBlock`'s Prism theme import with TS2882. A bare `tsc` only passes on a
+`CodePreview`'s Prism theme import with TS2882. A bare `tsc` only passes on a
 machine that has already built or run the dev server, which is exactly why CI
 went red on a clean checkout while every local run looked fine.
 
@@ -349,11 +350,22 @@ in the foreground and independent of any dev server the user is running.
   accent (primary/terminal); the old invert-to-black made every hover a
   flash. Containers: the page card is the only box — sections are separated
   by a rule and space, sub-sections by space alone. A surface that *is*
-  content (the contrast grid, the export terminal, the elevation preview
+  content (the contrast grid, the code preview, the elevation preview
   panels) keeps its own fill.
+- **Two control heights, one label size.** Every button, input, and select
+  is 32px (`sm`, `icon`; inline and row actions, the scale row's fields) or
+  36px (`md`, `CONTROL_HEIGHT`/`INPUT_CLASS`; a section's main action and
+  form fields), and every button label is `text-step--2`. Don't set a
+  height on a control by hand: a 48px segmented control beside a 36px
+  select, and big-type buttons beside small ones, were what made the export
+  look uneven.
+- **The nav navigates, the bar acts.** The top nav is tabs (no boxes, an
+  underline for the current section); the bottom bar is tools (undo,
+  status, vision, settings, share). Don't put a jump-to-section in the bar
+  or a tool in the nav — the two looked like one row of buttons twice.
 - **Accessibility beyond contrast:** semantic HTML first, ARIA only when needed.
   Every form control has a label (note `ColorInput` uses an `sr-only` label and
-  the selects in `ExportBlock` use `htmlFor`). Keyboard navigation and visible
+  the Settings selects use `htmlFor`). Keyboard navigation and visible
   focus on every interactive element; the contrast table is scrollable via
   `tabIndex`.
 - **Mobile-first / responsive.** Layout already switches at `sm:`/`md:`
@@ -472,7 +484,7 @@ the live page reflects the merged commit before calling anything fixed.
   unfiltered default.
 - **Global bar** — [GlobalBar](./src/components/GlobalBar.tsx), the strip
   along the bottom. It is part of the `DesignSystemApp` island (it needs the
-  history, the viewport, and the prefix) but renders through `createPortal`
+  history, the viewport, and the export settings) but renders through `createPortal`
   into `#app-bar` in [index.astro](./src/pages/index.astro), outside
   `<main>`: a fixed element inside a filtered one would be both tinted and
   positioned against `main`. The host is styled as the empty strip, so it
@@ -482,12 +494,14 @@ the live page reflects the merged commit before calling anything fixed.
   **status** line (`role='status'`: "Saved" once an autosave lands, "Not
   saved in this browser" if localStorage throws, or a 5s notice such as
   "Removed blue" / "Undone"), then the vision chip, **Vision**, **Settings**,
-  **Share** (copies the URL), and **Export** (scrolls to `#export`). Labels
-  show from `sm:`; below that the buttons are icons with the label as their
-  accessible name. Vision and Settings are native **popovers**
-  (`popover='auto'` + `popoverTarget`): top layer, Esc and click-outside to
-  close, no positioning library. Settings is also opened from the page —
-  the screen-widths line under the intro and the export prefix line each
+  and **Share** (copies the URL). No Export or other jump: navigating is
+  the top nav's job. Labels show from `sm:`; below that the buttons are
+  icons with the label as their accessible name. Vision and Settings are
+  native **popovers** (`popover='auto'` + `popoverTarget`): top layer, Esc
+  and click-outside to close, no positioning library. **Settings** holds
+  everything global: Screens (Mobile / Desktop width) and Export (variable
+  prefix, color values). It is also opened from the page — the
+  screen-widths line under the intro and the export settings line each
   have a **Change** button pointing at `SETTINGS_PANEL_ID`. **Never put a
   display utility (`flex`, `grid`, `block`) on a popover element itself**:
   it outranks the UA's `display: none` for a closed popover, so it would
@@ -507,12 +521,12 @@ the live page reflects the merged commit before calling anything fixed.
   than something to undo back past; the restore banner's Restore is a normal,
   undoable edit. **Remove** and **Reset palette** don't ask first — they post
   a bar notice (`ColorSection`'s `onNotice`) and Undo brings it back.
-- **Format vs. color format** — *format* is the For code output syntax
-  (`css`, `tailwind4`, `markdown`; `css` is the default — a radio group in
-  `ExportSection`); *color format* is the value encoding (`hex`, `hsl`,
-  `rgb`, labeled **Color values**), hidden for `markdown`, which is a fixed
-  Hex + HSL table. The Figma tokens are not a format any more but the For
-  Figma half, and they always use a fixed DTCG color object. Markdown and
+- **Format vs. color format** — *format* is which code file (`css`,
+  `tailwind4`, `markdown` — one row each in the export list, with no picker
+  between them); *color format* is the value encoding (`hex`, `hsl`, `rgb`,
+  **Color values** in the bar's Settings, held by `DesignSystemApp`), which
+  applies to the CSS and Tailwind files only — the style guide is a fixed
+  Hex + HSL table. The Figma tokens always use a fixed DTCG color object. Markdown and
   tokens build from raw-hex shade data, not the `convertColor` pipeline the
   code formats use. The tokens are W3C Design Tokens (**DTCG 2025.10**),
   keyed by the de-duped slug: each `$value` is a color *object*
@@ -563,15 +577,16 @@ the live page reflects the merged commit before calling anything fixed.
   `id`-named to match the tokens (`elevation-3-dark`, `ease-standard`).
 - **Snippet download** — everything downloads through
   `download.downloadFile` (a Blob URL + synthetic `<a download>`, no
-  backend; the MIME type comes from the extension). The code terminal pairs
-  **Copy code** with **Download .css / .md**, and each code format saves
-  under its real extension so the file drops straight into a codebase —
-  `design-system.css`, `design-system-tailwind.css`, `design-system.md`
-  (`ExportSection`'s `CODE_FORMATS`). For Figma, each mode has its own
-  download button (for "Import mode" on one mode), and **Download all
-  (.zip)** saves `design-system-figma.zip`: `zip.zipFiles`, a hand-rolled
-  store-only writer, because firing five downloads from one click made
-  Chrome ask to allow multiple files and left five loose files to sort.
+  backend; the MIME type comes from the extension). Each code row has
+  **Preview / Copy / Download**, and each file saves under its real
+  extension so it drops straight into a codebase — `design-system.css`,
+  `design-system-tailwind.css`, `design-system.md` (`ExportSection`'s
+  `CODE_FILES`). The Figma variables are one **Download .zip**,
+  `design-system-figma.zip`: `zip.zipFiles`, a hand-rolled store-only
+  writer, because firing five downloads from one click made Chrome ask to
+  allow multiple files and left five loose files to sort. (Per-mode buttons
+  came and went: five extra buttons for the rare "update one mode" case,
+  which the zip's files cover.)
   Token files are `.json` because Figma's importer filters its file picker
   to `.json` (this reverses the earlier `.txt`-only decision from issue
   #46, which predated the Figma-targeted shaping).

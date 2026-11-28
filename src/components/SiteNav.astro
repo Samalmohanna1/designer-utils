@@ -3,6 +3,8 @@
 // section. Clicks scroll via JS (not #hash navigation — the hash carries the
 // design-system state), and the current section is highlighted as you scroll.
 // The icons are shared with the section headings (utils/sectionIcons).
+// Styled as tabs (no boxes, an underline for where you are), so it reads as
+// navigation and not as a row of the same buttons the bottom bar has.
 import { SECTION_ICONS, type SectionId } from '../utils/sectionIcons'
 
 const links: { id: SectionId; label: string }[] = [
@@ -18,14 +20,14 @@ const links: { id: SectionId; label: string }[] = [
 	aria-label='Tools'
 	class='sticky top-0 z-40 mx-auto px-s py-2xs bg-cream-100 rounded-b-md shadow-xs container mb-m'
 >
-	<ul class='flex flex-wrap gap-2xs'>
+	<ul class='flex flex-wrap gap-x-3xs gap-y-3xs'>
 		{
 			links.map(({ id, label }) => (
 				<li>
 					<a
 						href={`#${id}`}
 						data-section={id}
-						class='inline-flex items-center gap-2xs px-xs py-3xs rounded-sm font-roboto-condensed font-bold uppercase text-step--2 tracking-tight border border-black-100 hover:bg-black-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600'
+						class='inline-flex items-center gap-2xs h-8 px-xs rounded-sm font-roboto-condensed font-bold uppercase text-step--2 tracking-tight hover:bg-black-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600'
 					>
 						<svg
 							xmlns='http://www.w3.org/2000/svg'
@@ -44,12 +46,15 @@ const links: { id: SectionId; label: string }[] = [
 </nav>
 
 <style>
-	/* The highlighted (current-section) item — mirrors the old active-page
-	   styling; driven by aria-current from the scroll observer below. */
+	/* The current section: an underline in the ink color, like a tab — a
+	   filled block read as a pressed button. black-500 clears SC 1.4.11's
+	   3:1 against the nav's cream in both schemes (it's the heading pair).
+	   Driven by aria-current from the scroll observer below. */
 	nav a[aria-current='true'] {
-		background: var(--color-black-500);
-		color: var(--color-cream-100);
-		border-color: var(--color-black-500);
+		color: var(--color-black-500);
+		box-shadow: inset 0 -2px 0 var(--color-black-500);
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
 	}
 </style>
 
