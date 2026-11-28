@@ -1,19 +1,27 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Field from './Field'
 import LadderEditor from './LadderEditor'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
-import { buttonClass } from './buttonStyles'
+import { buttonClass, inputClass } from './buttonStyles'
+import { CLOSE_PATH } from './icons'
 import { pxToRem } from '../utils/typeScale'
+import type { Ladder } from '../utils/ladder'
 import {
+	MAX_CUSTOM_PAIRS,
 	SPACE_PRESETS,
 	generateSpaceSizes,
 	generateSpacePairs,
 	computeGrid,
+	pairLabel,
+	pairSpecs,
+	pairsAfterLadderChange,
 	px,
+	type PairSpec,
 	type SpaceConfig,
 	type GridConfig,
+	type SpacePair,
 	type SpaceSize,
 } from '../utils/spaceScale'
 
@@ -48,8 +56,46 @@ const SpaceSection: React.FC<{
 	const maxPreview = Math.max(1, ...sizes.map((s) => s.maxSize))
 	// The size the unit is: `s` in the T-shirt ladder, `4` when numbered.
 	const unitName = space.sizes.find((s) => s.multiplier === 1)?.name
-	// The pair bar's tapered middle.
-	const faded = `color-mix(in srgb, ${previewColor} 40%, transparent)`
+
+	// A changed ladder carries the custom pairs with it: renamed sizes keep
+	// their pairs, removed ones take theirs.
+	const setSizes = (next: Ladder) =>
+		onSpaceChange({
+			...space,
+			sizes: next,
+			customPairs: pairsAfterLadderChange(space.sizes, next, space.customPairs),
+		})
+	// A pair's variable is --space-from-to, so a size can't take a name a
+	// pair would have after the rename, and a pair can't take a size's.
+	const sizeNameCheck = (name: string, index: number): string | null => {
+		const sizes = space.sizes.map((s, i) => (i === index ? { ...s, name } : s))
+		const after = {
+			...space,
+			sizes,
+			customPairs: pairsAfterLadderChange(space.sizes, sizes, space.customPairs),
+		}
+		return pairSpecs(after).some((p) => pairLabel(p) === name)
+			? `${name} is a pair's name`
+			: null
+	}
+	const pairProblem = (pair: PairSpec): string | null => {
+		const label = pairLabel(pair)
+		if (pairSpecs(space).some((p) => pairLabel(p) === label)) {
+			return `${pair.from} → ${pair.to} is already a pair`
+		}
+		if (space.sizes.some((s) => s.name === label)) {
+			return `A size is already called ${label}`
+		}
+		if (space.customPairs.length >= MAX_CUSTOM_PAIRS) {
+			return `Up to ${MAX_CUSTOM_PAIRS} pairs of your own`
+		}
+		return null
+	}
+	const removePair = (pair: SpacePair) =>
+		setSpaceField(
+			'customPairs',
+			space.customPairs.filter((p) => pairLabel(p) !== pair.label)
+		)
 	// Both grid diagrams share one scale: the wider container is the full
 	// width, so mobile is drawn as much narrower as it really is.
 	const diagramScale = Math.max(
@@ -108,8 +154,9 @@ const SpaceSection: React.FC<{
 						label='Space sizes'
 						noun='size'
 						stops={space.sizes}
-						onChange={(next) => setSpaceField('sizes', next)}
+						onChange={setSizes}
 						presets={SPACE_PRESETS}
+						nameCheck={sizeNameCheck}
 						multiplierHeader={`× ${unitName ?? 'unit'}`}
 						valueHeaders={['Mobile', 'Desktop']}
 						renderValues={(_, i) => (
@@ -123,48 +170,44 @@ const SpaceSection: React.FC<{
 				</div>
 
 				<h3 className={CANVAS_LABEL}>Pairs</h3>
-				<p className='text-step--2 mb-s max-w-prose'>
-					Each pair grows from one size on mobile to the next size up on
+				<p className='text-step--2 mb-2xs max-w-prose'>
+					Each pair grows from one size on mobile to a larger one on
 					desktop — for spacing that should open up more than the scale
 					alone, like section padding.
 				</p>
-				<ul className='space-y-s'>
-					{pairs.map((p) => (
-						<li key={p.label} className='space-y-3xs'>
-							<div className='flex items-baseline justify-between text-step--2'>
-								<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
-									{p.from} → {p.to}
-								</span>
-								<span className='text-black-400 font-mono tabular-nums'>
-									{px(p.minSize)} → {px(p.maxSize)}
-								</span>
-							</div>
-							{/* gradient bar: min block, taper, max block. End-block
-							    widths are capped so the bar can't overflow on narrow
-							    screens or with large bases. */}
-							<div className='flex items-center overflow-hidden'>
-								<span
-									className='h-6 rounded-xs shrink-0'
-									style={{
-										width: `${Math.min(p.minSize, 96)}px`,
-										backgroundColor: previewColor,
-									}}
-								/>
-								<span
-									className='h-3 grow min-w-[12px]'
-									style={{ backgroundColor: faded }}
-								/>
-								<span
-									className='h-6 rounded-xs shrink-0'
-									style={{
-										width: `${Math.min(p.maxSize, 96)}px`,
-										backgroundColor: previewColor,
-									}}
-								/>
-							</div>
-						</li>
-					))}
-				</ul>
+				<label className='flex items-center gap-2xs mb-s text-step--2 font-roboto-condensed'>
+					<input
+						type='checkbox'
+						checked={space.oneUpPairs}
+						onChange={(e) => setSpaceField('oneUpPairs', e.target.checked)}
+						className='w-4 h-4 accent-black-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600'
+					/>
+					Pair each size with the next one up
+				</label>
+				{pairs.length > 0 ? (
+					<ul className='space-y-xs mb-s'>
+						{pairs.map((p) => (
+							<PairRow
+								key={p.label}
+								pair={p}
+								color={previewColor}
+								onRemove={p.custom ? () => removePair(p) : undefined}
+							/>
+						))}
+					</ul>
+				) : (
+					<p className='text-step--2 text-black-400 mb-s'>
+						No pairs yet. Pair each size with the next one up, or add
+						your own.
+					</p>
+				)}
+				<PairAdder
+					sizes={space.sizes}
+					problem={pairProblem}
+					onAdd={(pair) =>
+						setSpaceField('customPairs', [...space.customPairs, pair])
+					}
+				/>
 			</SplitLayout>
 
 			<div className='mt-l'>
@@ -358,6 +401,140 @@ const DiagramKey: React.FC<{ color: string }> = ({ color }) => (
 		</span>
 	</p>
 )
+
+// One pair: its two sizes and values, a remove button if it's one of the
+// user's own, and a bar from the mobile size to the desktop one (end
+// blocks capped so the bar can't overflow on narrow screens or large bases).
+const PairRow: React.FC<{
+	pair: SpacePair
+	color: string
+	onRemove?: () => void
+}> = ({ pair, color, onRemove }) => (
+	<li className='space-y-3xs'>
+		<div className='flex min-h-8 items-center justify-between gap-2xs text-step--2'>
+			<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
+				{pair.from} → {pair.to}
+			</span>
+			<span className='flex items-center gap-2xs'>
+				<span className='text-black-400 font-mono tabular-nums'>
+					{px(pair.minSize)} → {px(pair.maxSize)}
+				</span>
+				{onRemove && (
+					<button
+						type='button'
+						onClick={onRemove}
+						aria-label={`Remove pair ${pair.from} → ${pair.to}`}
+						title='Remove this pair'
+						className={buttonClass('ghost', 'icon')}
+					>
+						<svg
+							xmlns='http://www.w3.org/2000/svg'
+							viewBox='0 0 384 512'
+							aria-hidden='true'
+							className='w-3 h-3 fill-current'
+						>
+							<path d={CLOSE_PATH} />
+						</svg>
+					</button>
+				)}
+			</span>
+		</div>
+		<div className='flex items-center overflow-hidden'>
+			<span
+				className='h-6 rounded-xs shrink-0'
+				style={{
+					width: `${Math.min(pair.minSize, 96)}px`,
+					backgroundColor: color,
+				}}
+			/>
+			<span
+				className='h-3 grow min-w-[12px]'
+				style={{
+					backgroundColor: `color-mix(in srgb, ${color} 40%, transparent)`,
+				}}
+			/>
+			<span
+				className='h-6 rounded-xs shrink-0'
+				style={{
+					width: `${Math.min(pair.maxSize, 96)}px`,
+					backgroundColor: color,
+				}}
+			/>
+		</div>
+	</li>
+)
+
+const PICKER_LABEL = 'block text-step--2 font-roboto-condensed font-bold'
+
+// Add a pair of your own: From any size, To any size above it in the
+// ladder. The picks stay on sizes that exist as the ladder changes, and the
+// button says why when the pair can't be added.
+const PairAdder: React.FC<{
+	sizes: Ladder
+	problem: (pair: PairSpec) => string | null
+	onAdd: (pair: PairSpec) => void
+}> = ({ sizes, problem, onAdd }) => {
+	const names = sizes.map((s) => s.name)
+	const [from, setFrom] = useState(names[0] ?? '')
+	const [to, setTo] = useState('')
+	const fromName = names.includes(from) ? from : names[0]
+	const above = names.slice(names.indexOf(fromName) + 1)
+	// Two up by default: one up is usually a one-up pair already.
+	const toName = above.includes(to) ? to : above[Math.min(1, above.length - 1)]
+	const pair = fromName && toName ? { from: fromName, to: toName } : null
+	const why = pair ? problem(pair) : 'The largest size has nothing above it'
+	return (
+		<div className='space-y-3xs'>
+			<div className='flex flex-wrap items-end gap-2xs'>
+				<div className='space-y-3xs'>
+					<label htmlFor='pair-from' className={PICKER_LABEL}>
+						From
+					</label>
+					<select
+						id='pair-from'
+						value={fromName}
+						onChange={(e) => setFrom(e.target.value)}
+						className={`${inputClass('sm')} font-mono`}
+					>
+						{names.map((n) => (
+							<option key={n}>{n}</option>
+						))}
+					</select>
+				</div>
+				<div className='space-y-3xs'>
+					<label htmlFor='pair-to' className={PICKER_LABEL}>
+						To
+					</label>
+					<select
+						id='pair-to'
+						value={toName ?? ''}
+						disabled={above.length === 0}
+						onChange={(e) => setTo(e.target.value)}
+						className={`${inputClass('sm')} font-mono`}
+					>
+						{above.map((n) => (
+							<option key={n}>{n}</option>
+						))}
+					</select>
+				</div>
+				<button
+					type='button'
+					disabled={!!why}
+					aria-describedby={why ? 'pair-why' : undefined}
+					onClick={() => pair && onAdd(pair)}
+					className={buttonClass('secondary')}
+				>
+					Add pair
+				</button>
+			</div>
+			{why && (
+				<p id='pair-why' className='text-step--2 text-black-400'>
+					{why}
+				</p>
+			)}
+		</div>
+	)
+}
 
 // A size's mobile and desktop cells: the value, and a proportional swatch
 // (capped so the biggest size doesn't overflow, and shrinking with its

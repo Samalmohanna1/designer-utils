@@ -60,7 +60,8 @@ color (a `500`), auto-named via `colorUtils.nameFromHex`.
 ### 4. Clarity, customization & Figma depth (review 2026-11)
 
 **Status:** phases 0 (#60), 1 (#62, #63), and 2 (#64, #65) shipped;
-phase 3: versioned links (#66), ladders on `feature/ladder-editor` ·
+phase 3: versioned links (#66), ladders (#67), pairs on
+`feature/space-pairs` ·
 **Type:** `fix` / `style` / `feature`
 
 Main use case: set up a website's design system here, import it into Figma
@@ -226,8 +227,11 @@ look is over the top, and the bottom bar could do more.
       is gone, and `border-sizes` reads only. Radii keep fixed `none` and
       `full` ends. Stops are added at the ends, keeping the ladder's step
       and naming; there's no insert in the middle yet.)
-- [ ] Space pairs: auto one-up pairs as a toggle, plus custom pairs
-      (from → to).
+- [x] Space pairs: auto one-up pairs as a toggle, plus custom pairs
+      (from → to). (`oneUpPairs` and `customPairs` on `SpaceConfig`, link
+      fields `one-up-pairs` and `pairs`. Custom pairs follow a renamed
+      size and go with a removed one; a size can't take a pair's name, or
+      a pair a size's.)
 - [ ] Fluid on/off for type and space — off shows one value, and that layer
       exports to the Base collection instead of Mobile/Desktop modes.
 - [x] Versioned hash/autosave encodings; every legacy link still decodes.

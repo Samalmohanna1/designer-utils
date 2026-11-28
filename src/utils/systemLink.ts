@@ -23,7 +23,9 @@ import {
 	DEFAULT_GRID,
 	DEFAULT_SPACE,
 	ROUND_MODES,
+	decodePairs,
 	decodeSpaceGrid,
+	encodePairs,
 	saneGrid,
 } from './spaceScale.ts'
 import {
@@ -159,6 +161,23 @@ const FIELDS: Field[] = [
 		read: (raw, s) => {
 			const sizes = decodeLadder(raw)
 			return sizes && { ...s, space: { ...s.space, sizes } }
+		},
+	},
+	{
+		key: 'one-up-pairs',
+		write: (s) => (s.space.oneUpPairs ? 'on' : 'off'),
+		read: (raw, s) =>
+			raw === 'on' || raw === 'off'
+				? { ...s, space: { ...s.space, oneUpPairs: raw === 'on' } }
+				: null,
+	},
+	{
+		// Checked against the sizes, so it comes after space-sizes.
+		key: 'pairs',
+		write: (s) => encodePairs(s.space.customPairs),
+		read: (raw, s) => {
+			const customPairs = decodePairs(raw, s.space.sizes)
+			return customPairs && { ...s, space: { ...s.space, customPairs } }
 		},
 	},
 	{

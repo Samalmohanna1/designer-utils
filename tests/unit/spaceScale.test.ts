@@ -5,9 +5,14 @@ import {
 	DEFAULT_SPACE,
 	SPACE_PRESETS,
 	computeGrid,
+	decodePairs,
 	decodeSpaceGrid,
+	encodePairs,
 	generateSpacePairs,
 	generateSpaceSizes,
+	gutterClampFor,
+	pairsAfterLadderChange,
+	toCss,
 } from '../../src/utils/spaceScale.ts'
 
 test('the default @min base lands on a clean 4/8pt ramp', () => {
@@ -53,6 +58,94 @@ test('the sizes are the ladder, in its order and under its names', () => {
 		pairs.map((p) => p.label),
 		['tight-loose']
 	)
+})
+
+test('one-up pairs are a toggle, and custom pairs come after them', () => {
+	assert.deepEqual(generateSpacePairs({ ...DEFAULT_SPACE, oneUpPairs: false }), [])
+	const [sl] = generateSpacePairs({
+		...DEFAULT_SPACE,
+		oneUpPairs: false,
+		customPairs: [{ from: 's', to: 'l' }],
+	})
+	// From s on mobile (16px) to l on desktop (20 × 2).
+	assert.deepEqual(
+		[sl.label, sl.minSize, sl.maxSize, sl.custom],
+		['s-l', 16, 40, true]
+	)
+	const both = generateSpacePairs({
+		...DEFAULT_SPACE,
+		customPairs: [
+			{ from: 's', to: 'l' },
+			{ from: 's', to: 'm' },
+		],
+	})
+	// s-m is a one-up pair already, so it's listed once, as one.
+	assert.deepEqual(
+		both.filter((p) => p.label === 's-m').map((p) => p.custom),
+		[false]
+	)
+	assert.equal(both.at(-1)?.label, 's-l')
+})
+
+test('a pair whose name a size already has is left out', () => {
+	const pairs = generateSpacePairs({
+		...DEFAULT_SPACE,
+		sizes: [
+			{ name: 's', multiplier: 1 },
+			{ name: 'm', multiplier: 2 },
+			{ name: 's-m', multiplier: 3 },
+		],
+	})
+	// Both would be --space-s-m; the size keeps the name.
+	assert.deepEqual(
+		pairs.map((p) => p.label),
+		['m-s-m']
+	)
+})
+
+test('custom pairs follow a renamed size and go with a removed one', () => {
+	const before = SPACE_PRESETS[0].stops
+	const pair = [{ from: 's', to: 'l' }]
+	const renamed = before.map((s) => (s.name === 's' ? { ...s, name: 'base' } : s))
+	assert.deepEqual(pairsAfterLadderChange(before, renamed, pair), [
+		{ from: 'base', to: 'l' },
+	])
+	// A preset swap renames every size, position by position.
+	assert.deepEqual(pairsAfterLadderChange(before, SPACE_PRESETS[1].stops, pair), [
+		{ from: '4', to: '8' },
+	])
+	const removed = before.filter((s) => s.name !== 'l')
+	assert.deepEqual(
+		pairsAfterLadderChange(before, removed, [...pair, { from: 'm', to: 'xl' }]),
+		[{ from: 'm', to: 'xl' }]
+	)
+})
+
+test('custom pairs decode all or nothing, against the sizes', () => {
+	const sizes = SPACE_PRESETS[0].stops
+	const pairs = [
+		{ from: 's', to: 'l' },
+		{ from: 'xs', to: '2xl' },
+	]
+	assert.deepEqual(decodePairs(encodePairs(pairs), sizes), pairs)
+	for (const raw of ['s:s', 's:l,s:l', 's:huge', 's', 's:l:xl']) {
+		assert.equal(decodePairs(raw, sizes), null, raw)
+	}
+})
+
+test('the CSS heads the one-up and custom pairs separately', () => {
+	const css = (config: typeof DEFAULT_SPACE) =>
+		toCss(
+			generateSpaceSizes(config),
+			generateSpacePairs(config),
+			computeGrid(DEFAULT_GRID),
+			gutterClampFor(DEFAULT_GRID)
+		)
+	const mixed = css({ ...DEFAULT_SPACE, customPairs: [{ from: 's', to: 'l' }] })
+	assert.ok(mixed.indexOf('/* One-up pairs */') < mixed.indexOf('/* Custom pairs */'))
+	assert.match(mixed, /--space-s-l: clamp\(1rem, .+, 2\.5rem\);/)
+	// No pairs, no empty headings.
+	assert.ok(!css({ ...DEFAULT_SPACE, oneUpPairs: false }).includes('pairs */'))
 })
 
 test('the numbered preset is the T-shirt multipliers under other names', () => {

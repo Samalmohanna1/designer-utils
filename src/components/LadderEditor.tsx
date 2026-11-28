@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { buttonClass, inputClass } from './buttonStyles'
+import { CLOSE_PATH } from './icons'
 import { sanitizeName } from '../utils/typeScale'
 import {
 	addLarger,
@@ -103,6 +104,9 @@ const LadderEditor: React.FC<{
 	presets: readonly LadderPreset[]
 	// Names that a fixed row already uses.
 	reserved?: readonly string[]
+	// Any further reason stop `index` can't be called `name` (space: a
+	// pair already has it).
+	nameCheck?: (name: string, index: number) => string | null
 	multiplierHeader: string
 	valueHeaders: readonly string[]
 	// One <td> per value header.
@@ -117,6 +121,7 @@ const LadderEditor: React.FC<{
 	onChange,
 	presets,
 	reserved = [],
+	nameCheck,
 	multiplierHeader,
 	valueHeaders,
 	renderValues,
@@ -205,7 +210,11 @@ const LadderEditor: React.FC<{
 										id={`${id}-name-${i}`}
 										label={`${Noun} ${i + 1} name`}
 										value={stop.name}
-										problem={(name) => nameProblem(name, stops, i, reserved)}
+										problem={(name) =>
+											nameProblem(name, stops, i, reserved) ??
+											nameCheck?.(name, i) ??
+											null
+										}
 										onChange={(name) => setStop(i, { ...stop, name })}
 									/>
 								</td>
@@ -252,7 +261,7 @@ const LadderEditor: React.FC<{
 											aria-hidden='true'
 											className='w-3 h-3 fill-current'
 										>
-											<path d='M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3l105.4 105.3c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256l105.3-105.4z' />
+											<path d={CLOSE_PATH} />
 										</svg>
 									</button>
 								</td>

@@ -21,8 +21,8 @@ every section's state (see **Single-page architecture**):
   modular-scale ratio at each shared viewport anchor, preview every step.
   (Font picking was removed — see the **Type Scale** entry.)
 - **Space & Grid** (`#space`) — a fluid spacing scale (an editable ladder of
-  sizes, T-shirt 3xs–3xl on an 8pt grid by default, plus one-up pairs) and a
-  matching column grid. See the **Space & Grid** entry.
+  sizes, T-shirt 3xs–3xl on an 8pt grid by default, plus pairs: one-up as a
+  toggle, and your own) and a matching column grid. See the **Space & Grid** entry.
 - **Foundations** (`#foundations`) — the remaining token layers: corner radii
   and border widths (each an editable ladder), elevation shadows (tint
   pickable from ANY shade of the live palette). See the **Foundations**
@@ -128,7 +128,7 @@ src/
     SiteNav.astro         Sticky top nav; items scroll to sections via JS (never #hash nav — the hash is state) + IntersectionObserver current-section highlight (aria-current). The same static dark strip as the bottom bar; each item shows its step number (utils/sections).
     SectionHeading.tsx    A section's h2: its step number (aria-hidden, in a circle, the digit trimmed to its cap height with `trim-to-caps` so it centers) + its title, both from utils/sections, + an optional right-hand `actions` slot.
     SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
-    LadderEditor.tsx      A scale's named sizes as an editable table on its canvas: name + multiplier per row (with what it comes to, from the caller), remove, add smaller / larger at the ends, a preset menu, and optional fixed rows (a radius's none and full). Used by space sizes, radii, and border widths.
+    LadderEditor.tsx      A scale's named sizes as an editable table on its canvas: name + multiplier per row (with what it comes to, from the caller), remove, add smaller / larger at the ends, a preset menu, optional fixed rows (a radius's none and full), and an optional nameCheck for a section's own naming rule (space: a pair's name). Used by space sizes, radii, and border widths.
     SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
     buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height.
     SiteFooter.astro      Shared footer (the author credit link).
@@ -148,6 +148,7 @@ src/
     CodePreview.tsx       One code file, Prism-highlighted (scoped), folded past 14 lines with Show all. Opened from its row's Preview button.
     Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
     MoreInfo.tsx          A closed-by-default disclosure (native <details>), now only for the export's Figma import steps.
+    icons.ts              Icon paths used by more than one component (the × of remove/dismiss buttons).
   hooks/
     useHashSync.ts        URL-hash persistence (mount read → hydrated gate → replaceState live-sync; decode owns URI-decoding) + useAutosave (write-on-change localStorage, reporting each write). Used by DesignSystemApp.
     useUndoHistory.ts     Undo/redo over DesignSystemApp's snapshot (rules in utils/history); records every change it didn't write back itself.
@@ -171,7 +172,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), the step numbers centered in their circles (measured ink, within 0.4px), no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -657,7 +658,9 @@ the live page reflects the merged commit before calling anything fixed.
   matches the default: `colors` (`name:HEX,…`, via
   `colorUtils.encodePalette`), `screens`, `prefix`, `body`, `ratio`,
   `steps`, `space`, `container`, `gutter`, `columns`, `column-round`,
-  `space-sizes`, `radius`, `radii`, `border`, `borders`,
+  `space-sizes`, `one-up-pairs` (`on`/`off`), `pairs` (the custom ones,
+  `from:to,…`, checked against the link's own sizes, so it's read after
+  `space-sizes`), `radius`, `radii`, `border`, `borders`,
   `shadow-intensity`, `shadow-color` (light,dark); the ladders are
   `name:multiplier,…` (`ladder.encodeLadder`), all or nothing. A field
   can also be read-only, kept for links from before it was replaced:
@@ -745,9 +748,20 @@ the live page reflects the merged commit before calling anything fixed.
   way); `generateSpaceSizes` = `base × multiplier`, fluid between the
   viewports, in ladder order and under the ladder's names. With the
   default `@min` base 16 the ramp is a clean 4/8pt grid (4 8 12 16 24 32
-  48 64 96); `@max` base 20 makes it fluid. **Pairs:**
-  `generateSpacePairs` are one-up steps in ladder order (3xs-2xs, …) that
-  clamp from size N's `@min` to size N+1's `@max`. **Grid:** `columnWidth = (container − (cols+1)
+  48 64 96); `@max` base 20 makes it fluid. **Pairs:** each clamps from
+  one size's `@min` to another's `@max` and is named `from-to` (its
+  variable, `--space-s-l`). The one-up pairs (each size to the next, in
+  ladder order) are a toggle, `oneUpPairs`; `customPairs` are the user's
+  own `{ from, to }`, picked on the canvas (To from the sizes above From)
+  and listed after the one-up ones, each with a remove button — the CSS
+  heads the two groups separately. `pairSpecs` resolves both (dropping a
+  custom pair that repeats a one-up one); `generateSpacePairs` measures
+  them and leaves out any whose name a size already has, a safety net:
+  the size editor refuses a pair's name (`nameCheck`) and the adder a
+  size's. Custom pairs name their sizes, so `pairsAfterLadderChange`
+  carries them through a ladder edit: a rename (same position, new name —
+  a preset swap renames every size) is followed, a removed size takes its
+  pairs with it. **Grid:** `columnWidth = (container − (cols+1)
   gutters) / cols` (one gutter of inline padding each side + between columns);
   `computeGrid` returns the `@min`/`@max` container/gutter/column, with optional
   `@min`-column rounding (up/down). `gutterClampFor` is the fluid gutter.
