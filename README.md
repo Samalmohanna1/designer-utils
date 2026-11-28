@@ -17,11 +17,8 @@ every fluid scale, and the Export section turns the live state into one CSS /
 Tailwind 4 / W3C Design Tokens file:
 
 - **Color Scales** — everything below.
-- **Type Scales** — pick your fonts first (curated zero-download system
-  stacks from modernfontstacks.com, a curated Google Fonts list, your own
-  stack, or a custom `@font-face` stylesheet URL for self-hosted fonts), then
-  set a font size and modular-scale ratio at each viewport anchor and preview
-  every step live in your chosen font.
+- **Type Scales** — set a body size and modular-scale ratio for mobile and
+  desktop, and preview every step at any screen width in between.
 - **Space & Grid** — a fluid spacing scale (T-shirt sizes 3xs–3xl on an 8pt
   grid by default, plus one-up pairs) and a matching column grid, with px and
   rem readouts.
@@ -30,7 +27,7 @@ Tailwind 4 / W3C Design Tokens file:
   light and dark each take their own shadow color, from any shade of your
   palette, and motion (durations + replayable easings).
 - **Export** — your whole system in one file, live as you edit: CSS + dark
-  mode (with any font `@import`s hoisted on top), Tailwind 4 `@theme`, a
+  mode, Tailwind 4 `@theme`, a
   Markdown style guide, or W3C Design Tokens (DTCG 2025.10) shaped for
   Figma's variable importer — one `.json` per mode. One-click copy or
   download, hex/HSL/RGB color encoding, and an optional variable prefix
@@ -85,10 +82,10 @@ or `.json`):
 -   **Design Tokens (DTCG 2025.10) JSON** — built for Figma's variable
     importer. Figma reads one file per variable mode, so this saves five:
     `light` and `dark` (Color), `min` and `max` (Scale), and `static`
-    (radius, border, font, duration). Right-click a mode column in Figma's
+    (radius, border, duration). Right-click a mode column in Figma's
     Variables panel and choose *Import mode*. Values are shaped to match —
-    px dimensions, durations in seconds, one font family per token — while
-    the CSS and Tailwind formats keep the rem, ms, and full font stacks.
+    px dimensions, durations in seconds — while the CSS and Tailwind formats
+    keep rem and ms.
 
     Figma has no variable type for **shadows or easing curves**, so those are
     left out of the files and the export flags it. **Copy for Figma** puts

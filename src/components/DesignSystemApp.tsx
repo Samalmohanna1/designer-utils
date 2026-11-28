@@ -195,6 +195,10 @@ const DesignSystemApp = () => {
 	)
 	const slugs = colorUtils.uniqueSlugs(scales.map((s) => s.name))
 	const palette = scales.map((s, i) => ({ slug: slugs[i], color: s.color }))
+	// The previews (space, radii, motion) draw in the user's first color, so
+	// they show their system rather than this site's blue. There is always
+	// at least one scale — the last one can't be removed.
+	const previewColor = scales[0].color
 
 	return (
 		<>
@@ -202,10 +206,8 @@ const DesignSystemApp = () => {
 				Design System Foundations
 			</h1>
 			<p className='text-step--1 mb-s max-w-prose'>
-				Build your design system's foundations in one place — color
-				scales, a fluid type scale with your fonts, space &amp; grid,
-				radii, borders, elevation, and motion — then export everything
-				as one file.
+				Set up a design system's foundations, then export them as Figma
+				variables and code.
 			</p>
 
 			{restoreOpen && (
@@ -243,7 +245,7 @@ const DesignSystemApp = () => {
 					<div className='w-40'>
 						<Field
 							id='viewport-min'
-							label='Min viewport'
+							label='Mobile width'
 							unit='px'
 							min={0}
 							value={typeConfig.minViewport}
@@ -253,16 +255,16 @@ const DesignSystemApp = () => {
 					<div className='w-40'>
 						<Field
 							id='viewport-max'
-							label='Max viewport'
+							label='Desktop width'
 							unit='px'
 							min={0}
 							value={typeConfig.maxViewport}
 							onChange={(v) => setViewport('maxViewport', v)}
 						/>
 					</div>
-					<p className='text-step--2 text-black-300 max-w-prose'>
-						Set once, used everywhere: the type, space, and grid
-						scales all interpolate between these two anchors.
+					<p className='text-step--2 max-w-prose'>
+						Type, spacing, and the grid scale smoothly between these two
+						screen widths.
 					</p>
 				</div>
 			</section>
@@ -281,6 +283,7 @@ const DesignSystemApp = () => {
 				<SpaceSection
 					space={space}
 					grid={grid}
+					previewColor={previewColor}
 					onSpaceChange={setSpace}
 					onGridChange={setGrid}
 				/>
@@ -291,6 +294,7 @@ const DesignSystemApp = () => {
 					config={foundations}
 					onChange={setFoundations}
 					palette={palette}
+					previewColor={previewColor}
 				/>
 			</div>
 
