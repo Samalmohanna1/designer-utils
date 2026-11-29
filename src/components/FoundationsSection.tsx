@@ -122,17 +122,22 @@ const FoundationsSection: React.FC<{
 
 	return (
 		<>
-			<SplitLayout
+			<Part
+				title='Corner radii'
+				on={config.radiiOn}
+				onToggle={(on) => set('radiiOn', on)}
 				previewLabel='Corner radii preview'
+				lead={
+					<div>
+						<SectionHeading section='foundations' />
+						<p className='text-step--1 max-w-prose'>
+							Corner radii, border widths, and elevation. Each is
+							optional: leave out what your system doesn't use.
+						</p>
+					</div>
+				}
 				controls={
 					<>
-						<div>
-							<SectionHeading section='foundations' />
-							<p className='text-step--1 max-w-prose'>
-								Corner radii, border widths, and elevation.
-							</p>
-						</div>
-						<SubHeading>Corner radii</SubHeading>
 						<Field
 							id='radius-base'
 							label='Base radius'
@@ -171,14 +176,16 @@ const FoundationsSection: React.FC<{
 						cells: <RadiusCell px={9999} />,
 					}}
 				/>
-			</SplitLayout>
+			</Part>
 
 			<div className={PART_CLASS}>
-				<SplitLayout
+				<Part
+					title='Border widths'
+					on={config.bordersOn}
+					onToggle={(on) => set('bordersOn', on)}
 					previewLabel='Border widths preview'
 					controls={
 						<>
-							<SubHeading>Border widths</SubHeading>
 							<Field
 								id='border-base'
 								label='Base width'
@@ -220,21 +227,21 @@ const FoundationsSection: React.FC<{
 							</td>
 						)}
 					/>
-				</SplitLayout>
+				</Part>
 			</div>
 
 			<div className={PART_CLASS}>
-				<SplitLayout
+				<Part
+					title='Elevation'
+					on={config.elevationOn}
+					onToggle={(on) => set('elevationOn', on)}
 					previewLabel='Elevation preview'
 					controls={
 						<>
-							<div>
-								<SubHeading>Elevation</SubHeading>
-								<p className='text-step--2 max-w-prose'>
-									Five levels, with a shadow color for each theme. Dark
-									shadows are drawn stronger to read on dark surfaces.
-								</p>
-							</div>
+							<p className='text-step--2 max-w-prose'>
+								Five levels, with a shadow color for each theme. Dark
+								shadows are drawn stronger to read on dark surfaces.
+							</p>
 							{/* Intensity scales both modes; the tint is per mode. */}
 							<Field
 								id='shadow-intensity'
@@ -348,9 +355,62 @@ const FoundationsSection: React.FC<{
 							</div>
 						))}
 					</div>
-				</SplitLayout>
+				</Part>
 			</div>
 		</>
+	)
+}
+
+// One part of the section, and whether it's in the system. On, it's its
+// controls beside its preview; off, only its heading and the switch, since
+// there's nothing to set or show, and it's left out of every export.
+const Part: React.FC<{
+	title: string
+	on: boolean
+	onToggle: (on: boolean) => void
+	// What heads the part's rail before its own heading: the section's
+	// heading and intro, on the first part.
+	lead?: React.ReactNode
+	controls: React.ReactNode
+	previewLabel: string
+	children: React.ReactNode
+}> = ({ title, on, onToggle, lead, controls, previewLabel, children }) => {
+	const head = (
+		<>
+			{lead}
+			<div className='flex flex-wrap items-baseline justify-between gap-2xs'>
+				<SubHeading>{title}</SubHeading>
+				<label className='flex items-center gap-2xs text-step--2 font-roboto-condensed font-bold'>
+					<input
+						type='checkbox'
+						checked={on}
+						onChange={(e) => onToggle(e.target.checked)}
+						className='w-4 h-4 accent-black-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600'
+					/>
+					Include<span className='sr-only'> {title.toLowerCase()}</span>
+				</label>
+			</div>
+		</>
+	)
+	return on ? (
+		<SplitLayout
+			previewLabel={previewLabel}
+			controls={
+				<>
+					{head}
+					{controls}
+				</>
+			}
+		>
+			{children}
+		</SplitLayout>
+	) : (
+		<div className='space-y-s lg:max-w-[20rem]'>
+			{head}
+			<p className='text-step--2 text-black-400'>
+				Left out of the CSS, the Figma files, and the style guide.
+			</p>
+		</div>
 	)
 }
 

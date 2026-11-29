@@ -26,10 +26,12 @@ variables, a CSS file, and a Markdown style guide:
   end, renamed, re-sized, or removed right in the table. Pairs grow from one
   size on mobile to a larger one on desktop: every size to the next one up
   (a toggle), plus any pairs you add yourself.
-- **Foundations** — the rest of the token layers: corner radii and border
-  widths, each an editable ladder like the spacing (radii always keep
-  `none` and `full`), and a 5-level elevation ramp where light and dark
-  each take their own shadow color, from any shade of your palette.
+- **Details** — the rest of the token layers, each one optional (switch
+  off what your system doesn't use, and it leaves every export): corner
+  radii and border widths, each an editable ladder like the spacing (radii
+  always keep `none` and `full`), and a 5-level elevation ramp where light
+  and dark each take their own shadow color, from any shade of your
+  palette.
 - **Export** — your whole system, live as you edit, as a list of files.
   **For Figma:** variable files for Figma's native importer, one `.json` per
   mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style

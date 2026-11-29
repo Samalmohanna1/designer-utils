@@ -18,7 +18,22 @@ export interface FoundationsConfig {
 	shadowColor: string // hex — tint for every elevation shadow in light mode
 	shadowColorDark: string // hex — the dark-mode tint, picked independently
 	shadowIntensity: number // 0.5–2 multiplier on shadow opacity
+	// Each part is optional (the page calls the section "Details"): one
+	// that's off is left out of every export.
+	radiiOn: boolean
+	bordersOn: boolean
+	elevationOn: boolean
 }
+
+export const DETAIL_PARTS = ['radii', 'borders', 'elevation'] as const
+export type DetailPart = (typeof DETAIL_PARTS)[number]
+
+export const partOn = (config: FoundationsConfig, part: DetailPart): boolean =>
+	part === 'radii'
+		? config.radiiOn
+		: part === 'borders'
+			? config.bordersOn
+			: config.elevationOn
 
 // --- Corner radii ---
 // The ladder is everything between the two fixed ends: `none` (0) and
@@ -97,6 +112,9 @@ export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
+	radiiOn: true,
+	bordersOn: true,
+	elevationOn: true,
 }
 
 // The defaults before they moved to Material 3 (2026-11-28): an 8px base
@@ -221,29 +239,37 @@ export const elevationCss = (token: ElevationToken): string =>
 
 // --- Exports (CSS / Design Tokens) ---
 
+// The parts that are on, each its own block of lines; '' when none is.
 export const toCss = (config: FoundationsConfig, prefix = ''): string => {
 	const p = withPrefix(prefix)
-	const lines = [
-		'  /* Corner radii */',
-		...generateRadii(config).map(
-			(r) => `  --${p}radius-${r.label}: ${r.px}px;`
-		),
-		'',
-		'  /* Border widths */',
-		...generateBorders(config).map(
-			(b) => `  --${p}border-${b.label}: ${b.px}px;`
-		),
-		'',
-		'  /* Elevation */',
-		...generateElevation(config, 'light').map(
-			(e) => `  --${p}${e.label}: ${elevationCss(e)};`
-		),
-	]
+	const parts = [
+		config.radiiOn && [
+			'  /* Corner radii */',
+			...generateRadii(config).map(
+				(r) => `  --${p}radius-${r.label}: ${r.px}px;`
+			),
+		],
+		config.bordersOn && [
+			'  /* Border widths */',
+			...generateBorders(config).map(
+				(b) => `  --${p}border-${b.label}: ${b.px}px;`
+			),
+		],
+		config.elevationOn && [
+			'  /* Elevation */',
+			...generateElevation(config, 'light').map(
+				(e) => `  --${p}${e.label}: ${elevationCss(e)};`
+			),
+		],
+	].filter((lines) => lines !== false)
+	if (parts.length === 0) return ''
+	const root = `:root {\n${parts.map((lines) => lines.join('\n')).join('\n\n')}\n}`
+	if (!config.elevationOn) return root
 	const dark = generateElevation(config, 'dark')
 		.map((e) => `    --${p}${e.label}: ${elevationCss(e)};`)
 		.join('\n')
 	return [
-		`:root {\n${lines.join('\n')}\n}`,
+		root,
 		'',
 		'@media (prefers-color-scheme: dark) {',
 		'  :root {',
@@ -292,13 +318,20 @@ export const foundationsTokensObject = (
 		return group
 	}
 
-	const staticGroups: Record<string, unknown> = { radius, border }
+	const staticGroups: Record<string, unknown> = {
+		...(config.radiiOn ? { radius } : {}),
+		...(config.bordersOn ? { border } : {}),
+	}
 	const wrap = (g: Record<string, unknown>) =>
 		prefix ? { [prefix]: g } : g
 	return {
-		light: wrap({ elevation: elevation('light') }),
-		dark: wrap({ elevation: elevation('dark') }),
-		...(prefix ? { [prefix]: staticGroups } : staticGroups),
+		...(config.elevationOn
+			? {
+					light: wrap({ elevation: elevation('light') }),
+					dark: wrap({ elevation: elevation('dark') }),
+				}
+			: {}),
+		...(Object.keys(staticGroups).length > 0 ? wrap(staticGroups) : {}),
 	}
 }
 
@@ -323,22 +356,37 @@ export const foundationsMarkdown = (
 			? `tinted ${code(light)}`
 			: `tinted ${code(light)} in light mode and ${code(dark)} in dark`
 	return blocks(
-		'## Corner radii',
-		`Multiples of ${config.radiusBase}px, between ${code('none')} and ` +
-			`${code('full')} (9999px, for pills and circles).`,
-		sizes('radius', generateRadii(config)),
-		'## Border widths',
-		`Multiples of ${config.borderBase}px.`,
-		sizes('border', generateBorders(config)),
-		'## Elevation',
-		`Each of the ${levels.length} levels is a close key shadow over a ` +
-			`softer ambient one, ${tint}. In dark mode they’re stronger, since ` +
-			`a shadow shows less on a dark surface.`,
-		table(
-			['Level', 'Variable'],
-			levels.map((e) => [e.label.replace('elevation-', ''), code(`--${p}${e.label}`)]),
-			[0]
-		)
+		config.radiiOn
+			? blocks(
+					'## Corner radii',
+					`Multiples of ${config.radiusBase}px, between ${code('none')} and ` +
+						`${code('full')} (9999px, for pills and circles).`,
+					sizes('radius', generateRadii(config))
+				)
+			: '',
+		config.bordersOn
+			? blocks(
+					'## Border widths',
+					`Multiples of ${config.borderBase}px.`,
+					sizes('border', generateBorders(config))
+				)
+			: '',
+		config.elevationOn
+			? blocks(
+					'## Elevation',
+					`Each of the ${levels.length} levels is a close key shadow over a ` +
+						`softer ambient one, ${tint}. In dark mode they’re stronger, since ` +
+						`a shadow shows less on a dark surface.`,
+					table(
+						['Level', 'Variable'],
+						levels.map((e) => [
+							e.label.replace('elevation-', ''),
+							code(`--${p}${e.label}`),
+						]),
+						[0]
+					)
+				)
+			: ''
 	)
 }
 
@@ -498,5 +546,8 @@ export const decodeFoundations = (
 		shadowIntensity,
 		shadowColor: `#${format.hex.toUpperCase()}`,
 		shadowColorDark: `#${format.darkHex.toUpperCase()}`,
+		radiiOn: true,
+		bordersOn: true,
+		elevationOn: true,
 	})
 }

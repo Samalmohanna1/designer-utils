@@ -124,7 +124,7 @@ test('sticky nav jumps to sections without touching the hash', async ({
 	for (const [label, id] of [
 		['Type scale', 'type'],
 		['Space & grid', 'space'],
-		['Foundations', 'foundations'],
+		['Details', 'foundations'],
 		['Export', 'export'],
 		['Color scales', 'colors'],
 	] as const) {
@@ -328,6 +328,37 @@ test('radii and border widths are ladders too', async ({ page }) => {
 	await expect(code).toContainText('--border-xl: 8px;')
 })
 
+test('each detail is optional, and one that is off leaves every export', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const details = page.locator('#foundations')
+	await details.getByRole('checkbox', { name: 'Include elevation' }).uncheck()
+	await expect(page.getByRole('region', { name: 'Elevation preview' })).toHaveCount(0)
+	await expect(details.getByText('Left out of the CSS')).toBeVisible()
+	await expect(page).toHaveURL(/#v=3&details=radii,borders$/)
+	// No shadows to paste into Figma, and none in the CSS.
+	await expect(page.getByRole('button', { name: 'Copy shadows' })).toHaveCount(0)
+	const code = await previewCode(page, 'CSS')
+	await expect(code).toContainText('/* ===== Details ===== */')
+	await expect(code).not.toContainText('--elevation-')
+
+	// With every part off, Base has nothing left, so Figma gets two
+	// collections and the CSS no Details block.
+	await details.getByRole('checkbox', { name: 'Include corner radii' }).uncheck()
+	await details.getByRole('checkbox', { name: 'Include border widths' }).uncheck()
+	await expect(page).toHaveURL(/details=none$/)
+	await expect(code).not.toContainText('Details')
+	await expect(page.getByText(/^Two collections, one file per mode/)).toBeVisible()
+	// The section's heading stays, so a part can come back.
+	await expect(
+		page.getByRole('heading', { level: 2, name: 'Details', exact: true })
+	).toBeVisible()
+	await details.getByRole('checkbox', { name: 'Include elevation' }).check()
+	await expect(page.getByRole('region', { name: 'Elevation preview' })).toBeVisible()
+})
+
 test("a ladder can't be pushed past what makes sense", async ({ page }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
@@ -431,7 +462,7 @@ test('controls and their preview sit side by side on a desktop screen', async ({
 	for (const [heading, preview] of [
 		['Type scale', 'Type scale preview'],
 		['Space & grid', 'Space scale preview'],
-		['Foundations', 'Corner radii preview'],
+		['Details', 'Corner radii preview'],
 	]) {
 		const title = (await page
 			.getByRole('heading', { level: 2, name: heading, exact: true })
@@ -812,7 +843,7 @@ test('sections are numbered steps, in the nav and the headings alike', async ({
 		['1', 'Color scales'],
 		['2', 'Type scale'],
 		['3', 'Space & grid'],
-		['4', 'Foundations'],
+		['4', 'Details'],
 		['5', 'Export'],
 	]) {
 		await expect(nav.getByRole('link', { name: label })).toContainText(step)

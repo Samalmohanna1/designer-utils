@@ -38,9 +38,11 @@ import {
 import {
 	DEFAULT_FOUNDATIONS,
 	DEFAULT_FOUNDATIONS_BEFORE_M3,
+	DETAIL_PARTS,
 	RADIUS_ENDS,
 	bordersFromCount,
 	decodeFoundations,
+	partOn,
 	saneFoundations,
 } from './foundations.ts'
 import { decodeLadder, encodeLadder } from './ladder.ts'
@@ -230,6 +232,28 @@ const FIELDS: Field[] = [
 		read: (raw, s) => {
 			const mode = ROUND_MODES.find((m) => m === raw)
 			return mode ? { ...s, grid: { ...s.grid, roundMinColumn: mode } } : null
+		},
+	},
+	{
+		// The detail parts that are on, or none: each is optional.
+		key: 'details',
+		write: (s) =>
+			DETAIL_PARTS.filter((part) => partOn(s.foundations, part)).join(',') ||
+			'none',
+		read: (raw, s) => {
+			const on = raw === 'none' ? [] : raw.split(',')
+			if (!on.every((part) => DETAIL_PARTS.some((known) => known === part))) {
+				return null
+			}
+			return {
+				...s,
+				foundations: {
+					...s.foundations,
+					radiiOn: on.includes('radii'),
+					bordersOn: on.includes('borders'),
+					elevationOn: on.includes('elevation'),
+				},
+			}
 		},
 	},
 	{

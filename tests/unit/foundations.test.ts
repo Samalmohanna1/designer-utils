@@ -6,10 +6,13 @@ import {
 	DEFAULT_FOUNDATIONS_BEFORE_M3,
 	bordersFromCount,
 	decodeFoundations,
+	foundationsMarkdown,
 	foundationsToSvg,
+	foundationsTokensObject,
 	generateBorders,
 	generateElevation,
 	generateRadii,
+	toCss,
 } from '../../src/utils/foundations.ts'
 
 test("the default radii are Material 3's corners, with full as the pill case", () => {
@@ -142,7 +145,26 @@ test('a 9-part segment from when motion was picked still decodes', () => {
 		shadowIntensity: 1.5,
 		shadowColor: '#1E4D8C',
 		shadowColorDark: '#A51D1D',
+		radiiOn: true,
+		bordersOn: true,
+		elevationOn: true,
 	})
+})
+
+test('a part that is off is left out of the CSS, the tokens, and the guide', () => {
+	const noElevation = { ...DEFAULT_FOUNDATIONS, elevationOn: false }
+	const css = toCss(noElevation)
+	assert.ok(css.includes('--radius-md'))
+	assert.ok(!css.includes('--elevation-'))
+	assert.ok(!css.includes('prefers-color-scheme'), 'no dark block without elevation')
+	const tokens = foundationsTokensObject(noElevation)
+	assert.deepEqual(Object.keys(tokens), ['radius', 'border'])
+	assert.ok(!foundationsMarkdown(noElevation).includes('## Elevation'))
+	// All off: nothing at all, rather than empty blocks.
+	const none = { ...DEFAULT_FOUNDATIONS, radiiOn: false, bordersOn: false, elevationOn: false }
+	assert.equal(toCss(none), '')
+	assert.deepEqual(foundationsTokensObject(none, 'brand'), {})
+	assert.equal(foundationsMarkdown(none), '')
 })
 
 test('the 8-part segment predating the dark tint reuses the light hex', () => {

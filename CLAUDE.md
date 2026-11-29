@@ -23,8 +23,9 @@ every section's state (see **Single-page architecture**):
 - **Space & Grid** (`#space`) — a fluid spacing scale (an editable ladder of
   sizes, T-shirt 3xs–3xl on Material 3's 4px grid by default, plus pairs: one-up as a
   toggle, and your own) and a matching column grid. See the **Space & Grid** entry.
-- **Foundations** (`#foundations`) — the remaining token layers: corner radii
-  and border widths (each an editable ladder), elevation shadows (tint
+- **Details** (`#foundations`; it was "Foundations", and the code still
+  says so) — the remaining token layers, each optional: corner radii and
+  border widths (each an editable ladder), elevation shadows (tint
   pickable from ANY shade of the live palette). See the **Foundations**
   entry.
 - **Export** (`#export`) — THE export surface for the whole suite: every
@@ -143,7 +144,7 @@ src/
     ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards, laid out on the page (no card, no inner scroll); the whole grid copies as one SVG.
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
-    FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation; shadow tint pickable from every shade of the live palette prop.
+    FoundationsSection.tsx The Details section (was Foundations.tsx). Radii/borders/elevation, each a Part with an Include switch (off: just its heading and the switch); shadow tint pickable from every shade of the live palette prop.
     ExportSection.tsx     Export section (was SystemExport.tsx): a list of what you take away, grouped For Figma (variables .zip, shadows, the import how-to) and For code (CSS, style guide — each Preview / Copy / Download; the CSS row also has its color-values select). All from the LIVE SystemState prop — no localStorage indirection.
     ExportRow.tsx         One row of that list: title, one-line description, actions, and (for code) its preview.
     CopyButton.tsx        A Copy button with its own brief Copied! state; `onCopy(done)` does the writing, so text and SVG copies share it.
@@ -176,7 +177,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, the grid and screen widths refusing what can't be drawn, no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, the grid and screen widths refusing what can't be drawn, each detail part switching off and leaving the exports, no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -674,8 +675,9 @@ the live page reflects the merged commit before calling anything fixed.
   `steps`, `space`, `container`, `gutter`, `columns`, `column-round`,
   `space-sizes`, `one-up-pairs` (`on`/`off`), `pairs` (the custom ones,
   `from:to,…`, checked against the link's own sizes, so it's read after
-  `space-sizes`), `radius`, `radii`, `border`, `borders`,
-  `shadow-intensity`, `shadow-color` (light,dark); the ladders are
+  `space-sizes`), `details` (the detail parts that are on, `radii,borders`,
+  or `none`; left out while all three are), `radius`, `radii`, `border`,
+  `borders`, `shadow-intensity`, `shadow-color` (light,dark); the ladders are
   `name:multiplier,…` (`ladder.encodeLadder`), all or nothing. A field
   can also be read-only, kept for links from before it was replaced:
   `border-sizes` (a count of the seven border sizes, from the first
@@ -832,11 +834,19 @@ the live page reflects the merged commit before calling anything fixed.
   the grid never used — gone from `GridConfig`). Output matches utopia.fyi
   for the same inputs.
 
-- **Foundations** — the foundations section
-  ([FoundationsSection](./src/components/FoundationsSection.tsx) at
+- **Foundations** — the section the page calls **Details** (renamed at a
+  review; the id, the code, and the `/foundations` redirect keep the old
+  name) ([FoundationsSection](./src/components/FoundationsSection.tsx) at
   `#foundations`). Math lives in [foundations.ts](./src/utils/foundations.ts)
-  (the engine, mirroring the others). Four sub-sections, each with controls +
-  live preview: **corner radii** (`radii`, a ladder of multiples of the
+  (the engine, mirroring the others). **Every part is optional**: each has
+  an **Include** switch (`radiiOn` / `bordersOn` / `elevationOn`; the
+  link's `details` field), and a part that's off is left out of the CSS,
+  the tokens (Base loses it, and goes when all are off — the export's
+  Variables row then says two collections), the style guide and its
+  example, and the Figma shadows paste (the Shadows row goes with
+  elevation). Off, a part shows only its heading and the switch; the
+  section heading stays with the first part, on or off. Three parts,
+  each with controls + live preview: **corner radii** (`radii`, a ladder of multiples of the
   base radius between two fixed ends every system has, `none` = 0 and
   `full` = 9999px — `RADIUS_ENDS`, which a stop can't be named; presets
   **Material 3** xs–xl, the default — 1, 2, 3, 4, and 7 times a 4px base:
@@ -870,9 +880,10 @@ the live page reflects the merged commit before calling anything fixed.
   CSS, the tokens, and the Figma paste. Engine emitters (consumed by the
   Export section): `toCss` (`:root` plus a dark elevation override) and
   `foundationsTokensObject` (DTCG: px dimensions, `shadow` composites under
-  `light`/`dark`). In the link it's the `radius`, `radii`, `border`,
-  `borders`, `shadow-intensity`, and `shadow-color` fields (plus the
-  read-only `border-sizes`).
+  `light`/`dark`), each leaving out the parts that are off. In the link
+  it's the `details`, `radius`, `radii`, `border`, `borders`,
+  `shadow-intensity`, and `shadow-color` fields (plus the read-only
+  `border-sizes`).
   `decodeFoundations` still reads every pre-format-2 `f=` segment,
   ignoring what the system no longer has: 6 parts (four numbers, the light
   shadow hex, then the dark one — the last written), 9 parts (three

@@ -182,6 +182,25 @@ test('the pairs travel as a toggle and a from:to list', () => {
 	assert.equal(decodeSystem('v=3&one-up-pairs=maybe'), null)
 })
 
+test('the details that are on travel as a list', () => {
+	const s = defaultSharedSystem()
+	const off = (f: Partial<typeof s.foundations>) =>
+		encodeSystem({ ...s, foundations: { ...s.foundations, ...f } })
+	assert.equal(off({ elevationOn: false }), 'v=3&details=radii,borders')
+	assert.equal(
+		off({ radiiOn: false, bordersOn: false, elevationOn: false }),
+		'v=3&details=none'
+	)
+	const decoded = decodeSystem('v=3&details=borders')
+	assert.equal(decoded?.foundations.radiiOn, false)
+	assert.equal(decoded?.foundations.bordersOn, true)
+	assert.equal(decoded?.foundations.elevationOn, false)
+	// A link from before the switches has every part on; a part it doesn't
+	// know keeps the default.
+	assert.equal(decodeSystem('v=2&radius=6')?.foundations.elevationOn, true)
+	assert.equal(decodeSystem('v=3&details=radii,motion'), null)
+})
+
 test('a ladder with a bad stop keeps its default, whole', () => {
 	const d = defaultSharedSystem()
 	for (const raw of [

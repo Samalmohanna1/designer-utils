@@ -66,6 +66,8 @@ export const systemCss = (
 ): string => {
 	const data = colorUtils.paletteShadeData(state.palette)
 	const { sizes, pairs, grid, gutter } = spaceParts(state)
+	// The details (radii, borders, elevation) that are on; none can be.
+	const details = foundationsCss(state.foundations, prefix)
 	return [
 		'/* ===== Color ===== */',
 		colorUtils.paletteCss(data, colorFormat, prefix),
@@ -75,9 +77,7 @@ export const systemCss = (
 		'',
 		'/* ===== Space & Grid ===== */',
 		spaceCss(sizes, pairs, grid, gutter, prefix),
-		'',
-		'/* ===== Foundations ===== */',
-		foundationsCss(state.foundations, prefix),
+		...(details ? ['', '/* ===== Details ===== */', details] : []),
 	].join('\n')
 }
 
@@ -98,9 +98,11 @@ const usageMarkdown = (state: SystemState, prefix: string): string => {
 	const unit = Math.max(0, sizes.findIndex((s) => s.multiplier === 1))
 	const gap = sizes[unit]?.name
 	const padding = sizes[Math.min(unit + 1, sizes.length - 1)]?.name
-	const { radii, borders } = state.foundations
-	const radius = radii[Math.floor((radii.length - 1) / 2)]?.name ?? 'none'
-	const border = borders[0]?.name
+	const { radii, borders, radiiOn, bordersOn, elevationOn } = state.foundations
+	const radius = radiiOn
+		? (radii[Math.floor((radii.length - 1) / 2)]?.name ?? 'none')
+		: undefined
+	const border = bordersOn ? borders[0]?.name : undefined
 	const rule = (selector: string, lines: (string | false)[]) =>
 		`${selector} {\n${lines.filter(Boolean).map((l) => `  ${l}`).join('\n')}\n}`
 	return blocks(
@@ -112,10 +114,10 @@ const usageMarkdown = (state: SystemState, prefix: string): string => {
 			rule('.card', [
 				!!padding && `padding: ${v(`space-${padding}`)};`,
 				!!border && `border: ${v(`border-${border}`)} solid ${color(200)};`,
-				`border-radius: ${v(`radius-${radius}`)};`,
+				!!radius && `border-radius: ${v(`radius-${radius}`)};`,
 				`background: ${color(50)};`,
 				`color: ${color(900)};`,
-				`box-shadow: ${v('elevation-2')};`,
+				elevationOn && `box-shadow: ${v('elevation-2')};`,
 			]),
 			'',
 			rule('.card h2', [

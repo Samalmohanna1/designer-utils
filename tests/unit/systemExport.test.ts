@@ -162,13 +162,26 @@ test('every variable the style guide names is one the CSS defines', () => {
 			borders: [{ name: 'hairline', multiplier: 0.5 }],
 		},
 	}
-	for (const prefix of ['', 'ds']) {
-		const md = systemMarkdown(edited, prefix)
-		const css = systemCss(edited, 'hex', prefix)
+	const withoutDetails: SystemState = {
+		...edited,
+		foundations: { ...edited.foundations, radiiOn: false, elevationOn: false },
+	}
+	for (const [system, prefix] of [
+		[edited, ''],
+		[edited, 'ds'],
+		[withoutDetails, ''],
+	] as const) {
+		const md = systemMarkdown(system, prefix)
+		const css = systemCss(system, 'hex', prefix)
 		const named = new Set(
 			(md.match(/--[a-z0-9-]+/g) ?? []).filter((m) => /[a-z]/.test(m))
 		)
-		assert.ok(named.size > 40, `only ${named.size} variables named`)
+		assert.ok(named.size > 30, `only ${named.size} variables named`)
+		// A detail that's off isn't in the guide, the example included.
+		if (!system.foundations.radiiOn) assert.ok(!md.includes('radius-'), 'radii are off')
+		if (!system.foundations.elevationOn) {
+			assert.ok(!md.includes('elevation-'), 'elevation is off')
+		}
 		for (const name of named) {
 			assert.ok(css.includes(`${name}:`), `${name} isn't in the CSS (prefix '${prefix}')`)
 			if (prefix) assert.ok(name.startsWith(`--${prefix}-`), name)
