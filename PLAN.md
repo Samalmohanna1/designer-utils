@@ -97,6 +97,12 @@ look is over the top, and the bottom bar could do more.
   from the page and from every export (no `--font-*`, no `@import`, no
   `fontFamily` tokens); old links/autosaves with stacks still open. In git
   history (`feature/clarity-copy`) if it returns.
+- **Defaults follow Material 3 (2026-11-28)** — "match industry standard
+  … Google's Material 3 … the standard 4px system". Mobile is Material's
+  values (16px body; spacing 4–96px on its 4px grid; corners 4 8 12 16 28);
+  desktop grows to a 20px body and twice the spacing (8–192px, still on the
+  grid). Format 3 links carry them; format 2 links still open with the old
+  defaults they were written against.
 - **Fluid on/off dropped (2026-11-28)** — "the whole point of this system
   is to show how the system scales from mobile to desktop". Type and space
   always have a mobile and a desktop value, and always export as the

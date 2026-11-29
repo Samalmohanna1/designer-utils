@@ -21,7 +21,7 @@ every section's state (see **Single-page architecture**):
   modular-scale ratio at each shared viewport anchor, preview every step.
   (Font picking was removed — see the **Type Scale** entry.)
 - **Space & Grid** (`#space`) — a fluid spacing scale (an editable ladder of
-  sizes, T-shirt 3xs–3xl on an 8pt grid by default, plus pairs: one-up as a
+  sizes, T-shirt 3xs–3xl on Material 3's 4px grid by default, plus pairs: one-up as a
   toggle, and your own) and a matching column grid. See the **Space & Grid** entry.
 - **Foundations** (`#foundations`) — the remaining token layers: corner radii
   and border widths (each an editable ladder), elevation shadows (tint
@@ -66,7 +66,7 @@ What the color section does, top to bottom:
    (A Tailwind 4 `@theme` format was dropped 2026-11-28.) One optional variable prefix
    covers both (see **Variable prefix**).
 4. **Share.** The whole system — and the variable prefix — lives in the
-   URL hash as named fields (`#v=2&colors=blue:5799DB&prefix=brand&…`,
+   URL hash as named fields (`#v=3&colors=blue:5799DB&prefix=brand&…`,
    defaults omitted), so editing updates the link live and a shared link
    reopens the exact state; the bar's **Share** copies it. The same string
    is autosaved to `localStorage` (written, but not auto-restored — the URL
@@ -655,9 +655,16 @@ the live page reflects the merged commit before calling anything fixed.
   strips the query.
 - **State sharing** — the whole system (plus the variable prefix) is one
   string, [systemLink.ts](./src/utils/systemLink.ts)'s `encodeSystem` /
-  `decodeSystem`, held by both the URL hash and the autosave. **Format 2**
-  (since 2026-11-28) is `v=2` followed by named fields, each omitted while it
-  matches the default: `colors` (`name:HEX,…`, via
+  `decodeSystem`, held by both the URL hash and the autosave. **Format 3**
+  (since 2026-11-28) is `v=3` followed by named fields, each omitted while it
+  matches the default. A left-out field means its default, so **changing a
+  default is a new version**: format 3 is format 2's fields over the
+  Material 3 defaults (see **Defaults**), and a `v=2` link still reads over
+  the defaults it was written against (`DEFAULT_TYPE_BEFORE_M3`,
+  `DEFAULT_SPACE_BEFORE_M3`, `DEFAULT_FOUNDATIONS_BEFORE_M3`), as do links
+  and autosaves from before format 2. "Only the defaults" is judged against
+  a link's own version's defaults too, so an untouched old save still
+  doesn't raise the restore banner. The fields: `colors` (`name:HEX,…`, via
   `colorUtils.encodePalette`), `screens`, `prefix`, `body`, `ratio`,
   `steps`, `space`, `container`, `gutter`, `columns`, `column-round`,
   `space-sizes`, `one-up-pairs` (`on`/`off`), `pairs` (the custom ones,
@@ -681,7 +688,9 @@ the live page reflects the merged commit before calling anything fixed.
   (`decodePalette`, `decodeConfig`, `decodeSpaceGrid`, `decodeFoundations`
   — their encoders are gone), with each segment's own screen widths
   unified (type's win, then space's). An old link loads, then the URL
-  moves to format 2 on the next render. `decodeSystem` returns null for a
+  moves to format 3 on the next render, with the old defaults it relied on
+  spelled out as fields (`body=18,20&steps=5,2&space=16,20&radius=8&…`), so
+  it keeps opening the same. `decodeSystem` returns null for a
   string holding nothing valid *or only the defaults* — there's nothing to
   load, and nothing to offer to restore. The `useHashSync` hook does mount
   read → `hydrated` ref gate → `replaceState` live-sync, and **writes
@@ -697,6 +706,18 @@ the live page reflects the merged commit before calling anything fixed.
   key has never been written. Shared scales load with `nameEdited: false`
   (the shared name is shown, but recoloring re-derives it from the hue until
   the recipient types one).
+- **Defaults** — follow **Material 3** (2026-11-28) where the tool can
+  express it, read from Google's own token source (Jetpack Compose's
+  `TypeScaleTokens` and `ShapeTokens`). **Type:** a 16px body (Material's
+  body large) at ratio 1.2 on mobile, 7 steps up and 2 down — Material's
+  scale isn't one ratio, but this lands close to its 11–57px (13, 16, 23,
+  28, 33 … 57px against 14, 16, 24, 28, 32 … 57px); desktop grows to a
+  20px body at 1.25. **Space:** Material's 4px grid, the unit 16px on
+  mobile and 32px on desktop. **Corners:** Material's scale exactly (see
+  **Foundations**). Material keeps one size on every screen; this tool
+  always grows from mobile to desktop (see **Shared viewport**), so desktop
+  is the user's call, made here. Borders and elevation have no Material
+  scale to follow and are unchanged.
 - **Type Scale** — the type section
   ([TypeSection](./src/components/TypeSection.tsx) at `#type`). Math lives in
   [typeScale.ts](./src/utils/typeScale.ts) (the engine, mirroring
@@ -753,8 +774,10 @@ the live page reflects the merged commit before calling anything fixed.
   0.25–6), or the same multipliers numbered 1–24 (4px steps, Tailwind's
   way); `generateSpaceSizes` = `base × multiplier`, fluid between the
   viewports, in ladder order and under the ladder's names. With the
-  default `@min` base 16 the ramp is a clean 4/8pt grid (4 8 12 16 24 32
-  48 64 96); `@max` base 20 makes it fluid. **Pairs:** each clamps from
+  default `@min` base 16 the ramp is Material 3's 4px grid (4 8 12 16 24
+  32 48 64 96); `@max` base 32 doubles it (8 … 192), still on the grid
+  (with a 0.25× size, a desktop unit stays on it only at a multiple of 16,
+  so it's the mobile unit or twice it; the user chose twice). **Pairs:** each clamps from
   one size's `@min` to another's `@max` and is named `from-to` (its
   variable, `--space-s-l`). The one-up pairs (each size to the next, in
   ladder order) are a toggle, `oneUpPairs`; `customPairs` are the user's
@@ -799,7 +822,10 @@ the live page reflects the merged commit before calling anything fixed.
   live preview: **corner radii** (`radii`, a ladder of multiples of the
   base radius between two fixed ends every system has, `none` = 0 and
   `full` = 9999px — `RADIUS_ENDS`, which a stop can't be named; presets
-  T-shirt sm–xl and Extended xs–3xl), **border widths** (`borders`, a
+  **Material 3** xs–xl, the default — 1, 2, 3, 4, and 7 times a 4px base:
+  4 8 12 16 28 — and **Extended** xs–3xl, which adds Material 3
+  Expressive's two largest corners, 32 and 48; Expressive's 20px "large
+  increased" has no T-shirt name between lg and xl), **border widths** (`borders`, a
   ladder of multiples of the base width; presets Three s–l, the default,
   and Seven s–4xl — the old "How many sizes" count became the ladder's
   length, and `bordersFromCount` turns an old link's count into the first
@@ -849,7 +875,10 @@ the live page reflects the merged commit before calling anything fixed.
   what's typed, commits only a name that passes, says why in a note when
   it can't, and snaps back on blur. **Adding** happens at the ends only
   (`addSmaller` / `addLarger`): the new stop keeps the ladder's own step
-  (×1.5 at the top of the space scale, ×2 on radii) and takes the next
+  (×1.5 at the top of the space scale), rounded to a whole multiple when
+  the two stops it steps from are whole — so a ladder on a 4px base stays
+  on the 4px grid (Material 3's corners go 28 → 48, not the ×1.75 step's
+  49) — and takes the next
   T-shirt name (`3xl` → `4xl`, `sm` → `xs`), the next number on a
   numbered ladder (`24` → `36`), or a free `size-N`; nothing goes below a
   0× stop. There's no insert-in-the-middle; a multiplier that isn't larger

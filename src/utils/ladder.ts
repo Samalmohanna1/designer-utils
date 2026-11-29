@@ -151,10 +151,15 @@ export const addLarger = (
 ): LadderStop[] => {
 	const last = stops[stops.length - 1]
 	if (!last) return [{ name: 'm', multiplier: 1 }]
-	const multiplier =
-		last.multiplier > 0
-			? round3(last.multiplier * stepAt(stops[stops.length - 2], last))
-			: 1
+	const before = stops[stops.length - 2]
+	const stepped =
+		last.multiplier > 0 ? round3(last.multiplier * stepAt(before, last)) : 1
+	// A step between whole multiples stays whole, so a ladder on a 4px base
+	// stays on the 4px grid: Material 3's corners go from 28 to 48, not 49.
+	const whole = [before, last].every((s) => !s || Number.isInteger(s.multiplier))
+	const multiplier = whole
+		? Math.max(Math.round(stepped), last.multiplier + 1)
+		: stepped
 	return [
 		...stops,
 		{ name: nextName(last, multiplier, 'up', stops, reserved), multiplier },

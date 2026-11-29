@@ -26,26 +26,30 @@ export interface FoundationsConfig {
 // aren't multiples of anything.
 export const RADIUS_ENDS = ['none', 'full'] as const
 
+// Material 3's corner scale on a 4px base: 4 8 12 16 28. The extended one
+// adds Material 3 Expressive's two largest corners, 32 and 48 (its 20px
+// "large increased" has no T-shirt name between lg and xl).
 export const RADIUS_PRESETS: readonly LadderPreset[] = [
 	{
-		name: 'T-shirt (sm–xl)',
+		name: 'Material 3 (xs–xl)',
 		stops: [
-			{ name: 'sm', multiplier: 0.5 },
-			{ name: 'md', multiplier: 1 },
-			{ name: 'lg', multiplier: 2 },
-			{ name: 'xl', multiplier: 4 },
+			{ name: 'xs', multiplier: 1 },
+			{ name: 'sm', multiplier: 2 },
+			{ name: 'md', multiplier: 3 },
+			{ name: 'lg', multiplier: 4 },
+			{ name: 'xl', multiplier: 7 },
 		],
 	},
 	{
 		name: 'Extended (xs–3xl)',
 		stops: [
-			{ name: 'xs', multiplier: 0.25 },
-			{ name: 'sm', multiplier: 0.5 },
-			{ name: 'md', multiplier: 1 },
-			{ name: 'lg', multiplier: 2 },
-			{ name: 'xl', multiplier: 4 },
-			{ name: '2xl', multiplier: 6 },
-			{ name: '3xl', multiplier: 8 },
+			{ name: 'xs', multiplier: 1 },
+			{ name: 'sm', multiplier: 2 },
+			{ name: 'md', multiplier: 3 },
+			{ name: 'lg', multiplier: 4 },
+			{ name: 'xl', multiplier: 7 },
+			{ name: '2xl', multiplier: 8 },
+			{ name: '3xl', multiplier: 12 },
 		],
 	},
 ]
@@ -81,13 +85,28 @@ export const bordersFromCount = (count: number): Ladder => {
 }
 
 export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
-	radiusBase: 8,
+	radiusBase: 4,
 	radii: RADIUS_PRESETS[0].stops,
 	borderBase: 1,
 	borders: BORDER_PRESETS[0].stops,
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
+}
+
+// The defaults before they moved to Material 3 (2026-11-28): an 8px base
+// with sm–xl at ½, 1, 2, and 4 times it. What a link from then means when
+// it leaves the radii out, and the radii every link from before the
+// ladders had.
+export const DEFAULT_FOUNDATIONS_BEFORE_M3: FoundationsConfig = {
+	...DEFAULT_FOUNDATIONS,
+	radiusBase: 8,
+	radii: [
+		{ name: 'sm', multiplier: 0.5 },
+		{ name: 'md', multiplier: 1 },
+		{ name: 'lg', multiplier: 2 },
+		{ name: 'xl', multiplier: 4 },
+	],
 }
 
 export interface RadiusToken {
@@ -468,7 +487,7 @@ export const decodeFoundations = (
 	const [radiusBase, borderBase, borderSteps, shadowIntensity] = nums
 	return saneFoundations({
 		radiusBase,
-		radii: DEFAULT_FOUNDATIONS.radii,
+		radii: DEFAULT_FOUNDATIONS_BEFORE_M3.radii,
 		borderBase,
 		borders: bordersFromCount(borderSteps),
 		shadowIntensity,

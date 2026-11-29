@@ -53,8 +53,17 @@ test('a T-shirt ladder grows outward at both ends', () => {
 	const smaller = addSmaller(space)
 	assert.deepEqual(smaller[0], { name: '4xs', multiplier: 0.125 })
 	assert.deepEqual(names(addLarger(BORDER_PRESETS[0].stops)).at(-1), 'xl')
-	assert.deepEqual(names(addSmaller(RADIUS_PRESETS[0].stops))[0], 'xs')
+	assert.deepEqual(names(addSmaller(RADIUS_PRESETS[0].stops))[0], '2xs')
 	assert.deepEqual(names(addLarger(RADIUS_PRESETS[0].stops)).at(-1), '2xl')
+	// Whole multiples stay whole: Material 3's 28 (7× on a 4px base) steps
+	// on to 48, not the ×1.75 step's 49.
+	assert.equal(addLarger(RADIUS_PRESETS[0].stops).at(-1)?.multiplier, 12)
+	assert.equal(
+		addLarger(addSmaller(RADIUS_PRESETS[0].stops)).at(-1)?.multiplier,
+		12,
+		'a half stop at the small end changes nothing at the large one'
+	)
+	assert.equal(addLarger(BORDER_PRESETS[0].stops).at(-1)?.multiplier, 8)
 })
 
 test('a numbered ladder keeps counting', () => {

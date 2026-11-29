@@ -17,18 +17,30 @@ export interface TypeScaleConfig {
 	stepsDown: number // how many steps below 0
 }
 
-// The tool's default config — also the fallback the unified system export
-// uses when the type tool has no saved state. Viewport 320–1440 matches the
-// suite-wide default (same anchors as the space tool).
+// The defaults follow Material 3, whose body text is 16px. Its type scale
+// isn't one ratio, but 16px at 1.2 lands close to it (13, 16, 23, 28,
+// 33 … 57px against Material's 14, 16, 24, 28, 32 … 57px), and 7 steps up
+// and 2 down cover its 11–57px range. Material keeps one size on every
+// screen; here desktop grows to a 20px body at 1.25. Viewport 320–1440 is
+// the suite-wide default.
 export const DEFAULT_TYPE_CONFIG: TypeScaleConfig = {
 	minViewport: 320,
 	maxViewport: 1440,
-	minFontSize: 18,
+	minFontSize: 16,
 	maxFontSize: 20,
 	minRatio: 1.2,
 	maxRatio: 1.25,
-	stepsUp: 5,
+	stepsUp: 7,
 	stepsDown: 2,
+}
+
+// The defaults before they moved to Material 3 (2026-11-28). A link or
+// autosave written then left out whatever matched these, so that's what
+// its missing values mean.
+export const DEFAULT_TYPE_BEFORE_M3: TypeScaleConfig = {
+	...DEFAULT_TYPE_CONFIG,
+	minFontSize: 18,
+	stepsUp: 5,
 }
 
 export interface TypeStep {

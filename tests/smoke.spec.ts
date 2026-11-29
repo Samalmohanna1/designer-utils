@@ -155,10 +155,10 @@ test('the shared viewport control drives type, space, and grid', async ({
 	// The export below re-renders live off the same state.
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText(
-		'--step-0: clamp(1.125rem, 1.0795rem + 0.2273vw, 1.25rem)'
+		'--step-0: clamp(1rem, 0.9091rem + 0.4545vw, 1.25rem)'
 	)
 	await expect(code).toContainText(
-		'--space-s: clamp(1rem, 0.9091rem + 0.4545vw, 1.25rem)'
+		'--space-s: clamp(1rem, 0.6364rem + 1.8182vw, 2rem)'
 	)
 })
 
@@ -310,7 +310,7 @@ test('radii and border widths are ladders too', async ({ page }) => {
 	await foundations.getByRole('button', { name: 'Add larger radius' }).click()
 	// none and full stay fixed at the ends, and their names stay theirs.
 	const first = foundations.getByRole('textbox', { name: 'Radius 1 name' })
-	await expect(first).toHaveValue('xs')
+	await expect(first).toHaveValue('2xs')
 	await first.fill('full')
 	await expect(page.getByText('full is always included')).toBeVisible()
 	await first.press('Tab')
@@ -321,8 +321,9 @@ test('radii and border widths are ladders too', async ({ page }) => {
 
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('--radius-none: 0px;')
-	await expect(code).toContainText('--radius-xs: 2px;')
-	await expect(code).toContainText('--radius-2xl: 64px;')
+	// Material 3's corners on a 4px base, one step past each end.
+	await expect(code).toContainText('--radius-2xs: 2px;')
+	await expect(code).toContainText('--radius-2xl: 48px;')
 	await expect(code).toContainText('--radius-full: 9999px;')
 	await expect(code).toContainText('--border-xl: 8px;')
 })
@@ -436,13 +437,16 @@ test('export section merges every layer into one CSS file', async ({
 	await expect(page.locator('#export pre')).toHaveCount(0)
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('/* ===== Color ===== */')
+	// Material 3's defaults: a 16px body (20px on desktop), its 4px grid
+	// (doubled on desktop), and its corners.
 	await expect(code).toContainText(
-		'--step-0: clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem)'
+		'--step-0: clamp(1rem, 0.9286rem + 0.3571vw, 1.25rem)'
 	)
 	await expect(code).toContainText(
-		'--space-s: clamp(1rem, 0.9286rem + 0.3571vw, 1.25rem)'
+		'--space-s: clamp(1rem, 0.7143rem + 1.4286vw, 2rem)'
 	)
-	await expect(code).toContainText('--radius-md: 8px;')
+	await expect(code).toContainText('--radius-md: 12px;')
+	await expect(code).toContainText('--radius-xl: 28px;')
 	await expect(code).toContainText('--border-s: 1px;')
 	await expect(code).toContainText('--elevation-1:')
 	await expect(code).not.toContainText('--ease-')
@@ -590,8 +594,9 @@ test('legacy per-tool links redirect, keep their state, and unify the viewport',
 }) => {
 	await page.goto(`${BASE}/type#t=320,1200,18,20,1.2,1.25,5,2`)
 	// The stub replaces to /?go=type + hash; the island drops the query, loads
-	// the old segment, and writes the link back out in format 2.
-	await page.waitForURL(/\/#v=2&screens=320,1200$/)
+	// the old segment, and writes the link back out in format 3 — with the
+	// defaults it was made under spelled out, so it still opens the same.
+	await page.waitForURL(/\/#v=3&screens=320,1200&body=18,20&steps=5,2&/)
 	await expect(page.locator('#type')).toBeInViewport()
 	// The legacy segment's viewport anchors landed in the shared control…
 	await expect(page.getByLabel('Desktop width')).toHaveValue('1200')
@@ -607,7 +612,7 @@ test('the link carries the variable prefix, so a reload keeps it', async ({
 	const bar = page.locator('#app-bar')
 	const prefix = bar.getByRole('textbox', { name: 'Variable prefix' })
 	await prefix.fill('Brand Co')
-	await expect(page).toHaveURL(/#v=2&prefix=brand-co$/)
+	await expect(page).toHaveURL(/#v=3&prefix=brand-co$/)
 
 	await page.reload()
 	await awaitHydrated(page)

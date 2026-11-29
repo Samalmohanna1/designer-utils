@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
 	BORDER_PRESETS,
 	DEFAULT_FOUNDATIONS,
+	DEFAULT_FOUNDATIONS_BEFORE_M3,
 	bordersFromCount,
 	decodeFoundations,
 	foundationsToSvg,
@@ -11,10 +12,27 @@ import {
 	generateRadii,
 } from '../../src/utils/foundations.ts'
 
-test('radii scale off the base, with full as the pill case', () => {
-	const radii = generateRadii({ ...DEFAULT_FOUNDATIONS, radiusBase: 8 })
-	const px = Object.fromEntries(radii.map((r) => [r.label, r.px]))
-	assert.deepEqual(px, { none: 0, sm: 4, md: 8, lg: 16, xl: 32, full: 9999 })
+test("the default radii are Material 3's corners, with full as the pill case", () => {
+	const px = (config: typeof DEFAULT_FOUNDATIONS) =>
+		Object.fromEntries(generateRadii(config).map((r) => [r.label, r.px]))
+	assert.deepEqual(px(DEFAULT_FOUNDATIONS), {
+		none: 0,
+		xs: 4,
+		sm: 8,
+		md: 12,
+		lg: 16,
+		xl: 28,
+		full: 9999,
+	})
+	// What links from before Material 3 mean by the radii they leave out.
+	assert.deepEqual(px(DEFAULT_FOUNDATIONS_BEFORE_M3), {
+		none: 0,
+		sm: 4,
+		md: 8,
+		lg: 16,
+		xl: 32,
+		full: 9999,
+	})
 })
 
 test('a custom radius ladder sits between the fixed none and full', () => {
@@ -104,8 +122,9 @@ test('intensity scales both modes together', () => {
 })
 
 test('the 6-part segment, the last before format 2, still decodes', () => {
+	// Every link from before the ladders had the same four radii.
 	assert.deepEqual(decodeFoundations('12|1|3|1|1e4d8c|A51D1D'), {
-		...DEFAULT_FOUNDATIONS,
+		...DEFAULT_FOUNDATIONS_BEFORE_M3,
 		radiusBase: 12,
 		shadowColor: '#1E4D8C',
 		shadowColorDark: '#A51D1D',
@@ -117,7 +136,7 @@ test('a 9-part segment from when motion was picked still decodes', () => {
 	const decoded = decodeFoundations('12|2|4|1.5|150|250|400|1E4D8C|A51D1D')
 	assert.deepEqual(decoded, {
 		radiusBase: 12,
-		radii: DEFAULT_FOUNDATIONS.radii,
+		radii: DEFAULT_FOUNDATIONS_BEFORE_M3.radii,
 		borderBase: 2,
 		borders: bordersFromCount(4),
 		shadowIntensity: 1.5,

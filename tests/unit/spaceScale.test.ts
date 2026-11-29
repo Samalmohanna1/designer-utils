@@ -15,12 +15,20 @@ import {
 	toCss,
 } from '../../src/utils/spaceScale.ts'
 
-test('the default @min base lands on a clean 4/8pt ramp', () => {
+test("the defaults sit on Material 3's 4px grid on both screens", () => {
 	const sizes = generateSpaceSizes(DEFAULT_SPACE)
 	assert.deepEqual(
 		sizes.map((s) => s.minSize),
 		[4, 8, 12, 16, 24, 32, 48, 64, 96]
 	)
+	assert.deepEqual(
+		sizes.map((s) => s.maxSize),
+		[8, 16, 24, 32, 48, 64, 96, 128, 192]
+	)
+	for (const pair of generateSpacePairs(DEFAULT_SPACE)) {
+		assert.equal(pair.minSize % 4, 0, pair.label)
+		assert.equal(pair.maxSize % 4, 0, pair.label)
+	}
 	assert.deepEqual(
 		sizes.map((s) => s.label),
 		['3xs', '2xs', 'xs', 's', 'm', 'l', 'xl', '2xl', '3xl']
@@ -43,8 +51,8 @@ test('the sizes are the ladder, in its order and under its names', () => {
 	assert.deepEqual(
 		sizes.map((s) => [s.label, s.minSize, s.maxSize]),
 		[
-			['tight', 8, 10],
-			['loose', 32, 40],
+			['tight', 8, 16],
+			['loose', 32, 64],
 		]
 	)
 	const pairs = generateSpacePairs({
@@ -70,7 +78,7 @@ test('one-up pairs are a toggle, and custom pairs come after them', () => {
 	// From s on mobile (16px) to l on desktop (20 × 2).
 	assert.deepEqual(
 		[sl.label, sl.minSize, sl.maxSize, sl.custom],
-		['s-l', 16, 40, true]
+		['s-l', 16, 64, true]
 	)
 	const both = generateSpacePairs({
 		...DEFAULT_SPACE,
@@ -143,7 +151,7 @@ test('the CSS heads the one-up and custom pairs separately', () => {
 		)
 	const mixed = css({ ...DEFAULT_SPACE, customPairs: [{ from: 's', to: 'l' }] })
 	assert.ok(mixed.indexOf('/* One-up pairs */') < mixed.indexOf('/* Custom pairs */'))
-	assert.match(mixed, /--space-s-l: clamp\(1rem, .+, 2\.5rem\);/)
+	assert.match(mixed, /--space-s-l: clamp\(1rem, .+, 4rem\);/)
 	// No pairs, no empty headings.
 	assert.ok(!css({ ...DEFAULT_SPACE, oneUpPairs: false }).includes('pairs */'))
 })

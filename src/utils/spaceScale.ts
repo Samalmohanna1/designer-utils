@@ -65,16 +65,25 @@ export const SPACE_PRESETS: readonly LadderPreset[] = [
 	},
 ]
 
-// 8pt-grid defaults (viewport 320–1440 per the project default) — also the
-// fallback the unified system export uses when the tool has no saved state.
+// Material 3's 4px grid on both screens (viewport 320–1440, the project
+// default): 4 8 12 16 24 32 48 64 96 on mobile, and twice that on
+// desktop. With the 0.25× size, a desktop unit stays on the grid only at
+// a multiple of 16, so it's the mobile unit or double it.
 export const DEFAULT_SPACE: SpaceConfig = {
 	minViewport: 320,
 	maxViewport: 1440,
 	minBase: 16,
-	maxBase: 20,
+	maxBase: 32,
 	sizes: SPACE_PRESETS[0].stops,
 	oneUpPairs: true,
 	customPairs: [],
+}
+
+// The defaults before they moved to Material 3 (2026-11-28): what a link
+// from then means when it leaves the space unit out.
+export const DEFAULT_SPACE_BEFORE_M3: SpaceConfig = {
+	...DEFAULT_SPACE,
+	maxBase: 20,
 }
 
 export interface SpaceSize {

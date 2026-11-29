@@ -100,12 +100,12 @@ test('every field survives a round trip, under a name of its own', () => {
 
 test('the link carries the prefix, cleaned up', () => {
 	const s = defaultSharedSystem()
-	assert.equal(encodeSystem({ ...s, prefix: 'brand' }), 'v=2&prefix=brand')
-	assert.equal(decodeSystem('v=2&prefix=Brand%20Co')?.prefix, 'brand-co')
+	assert.equal(encodeSystem({ ...s, prefix: 'brand' }), 'v=3&prefix=brand')
+	assert.equal(decodeSystem('v=3&prefix=Brand%20Co')?.prefix, 'brand-co')
 })
 
 test('the screen widths set every fluid scale at once', () => {
-	const decoded = decodeSystem('v=2&screens=360,1280')
+	const decoded = decodeSystem('v=3&screens=360,1280')
 	assert.ok(decoded)
 	for (const config of [decoded.type, decoded.space, decoded.grid]) {
 		assert.equal(config.minViewport, 360)
@@ -115,7 +115,7 @@ test('the screen widths set every fluid scale at once', () => {
 
 test('a malformed field keeps its default and the rest still load', () => {
 	const decoded = decodeSystem(
-		'v=2&ratio=abc&steps=4,1&body=-1,20&column-round=sideways&gutter=8'
+		'v=3&ratio=abc&steps=4,1&body=-1,20&column-round=sideways&gutter=8'
 	)
 	assert.ok(decoded)
 	const d = defaultSharedSystem()
@@ -129,7 +129,7 @@ test('a malformed field keeps its default and the rest still load', () => {
 
 test('a field out of range is cleaned up by its engine', () => {
 	const decoded = decodeSystem(
-		'v=2&columns=0&shadow-intensity=9&ratio=0.5,1.25'
+		'v=3&columns=0&shadow-intensity=9&ratio=0.5,1.25'
 	)
 	assert.ok(decoded)
 	assert.equal(decoded.grid.columns, 1)
@@ -149,7 +149,7 @@ test('the ladders travel as name:multiplier lists', () => {
 			],
 		},
 	})
-	assert.equal(encoded, 'v=2&space-sizes=s:1,m:1.5')
+	assert.equal(encoded, 'v=3&space-sizes=s:1,m:1.5')
 	assert.deepEqual(decodeSystem(encoded)?.space.sizes, [
 		{ name: 's', multiplier: 1 },
 		{ name: 'm', multiplier: 1.5 },
@@ -169,17 +169,17 @@ test('the pairs travel as a toggle and a from:to list', () => {
 			],
 		},
 	})
-	assert.equal(encoded, 'v=2&one-up-pairs=off&pairs=s:l,m:2xl')
+	assert.equal(encoded, 'v=3&one-up-pairs=off&pairs=s:l,m:2xl')
 	assert.deepEqual(decodeSystem(encoded)?.space.customPairs, [
 		{ from: 's', to: 'l' },
 		{ from: 'm', to: '2xl' },
 	])
 	// Checked against the link's own sizes, wherever the fields sit in it.
-	const reordered = decodeSystem('v=2&pairs=tight:loose&space-sizes=tight:1,loose:2')
+	const reordered = decodeSystem('v=3&pairs=tight:loose&space-sizes=tight:1,loose:2')
 	assert.deepEqual(reordered?.space.customPairs, [{ from: 'tight', to: 'loose' }])
 	// A pair naming a size the link doesn't have is dropped, whole.
-	assert.equal(decodeSystem('v=2&pairs=s:l,s:huge'), null)
-	assert.equal(decodeSystem('v=2&one-up-pairs=maybe'), null)
+	assert.equal(decodeSystem('v=3&pairs=s:l,s:huge'), null)
+	assert.equal(decodeSystem('v=3&one-up-pairs=maybe'), null)
 })
 
 test('a ladder with a bad stop keeps its default, whole', () => {
@@ -190,7 +190,7 @@ test('a ladder with a bad stop keeps its default, whole', () => {
 		's:-1', // negative
 		'none:0,sm:1', // none is always there already
 	]) {
-		const decoded = decodeSystem(`v=2&radii=${raw}&radius=6`)
+		const decoded = decodeSystem(`v=3&radii=${raw}&radius=6`)
 		assert.ok(decoded, raw)
 		assert.deepEqual(decoded.foundations.radii, d.foundations.radii, raw)
 	}
@@ -204,7 +204,9 @@ test('an early format-2 border count still reads, and a ladder wins over it', ()
 		['s', 'm', 'l', 'xl', '2xl']
 	)
 	// And it is never written back: the ladder is.
-	assert.equal(encodeSystem(counted), 'v=2&borders=s:1,m:2,l:4,xl:6,2xl:8')
+	const written = encodeSystem(counted)
+	assert.ok(written.includes('&borders=s:1,m:2,l:4,xl:6,2xl:8'), written)
+	assert.ok(!written.includes('border-sizes'), written)
 	const both = decodeSystem('v=2&borders=s:1,m:3&border-sizes=5')
 	assert.deepEqual(
 		both?.foundations.borders.map((b) => b.name),
@@ -213,18 +215,47 @@ test('an early format-2 border count still reads, and a ladder wins over it', ()
 })
 
 test('percent-encoded commas and colons still read', () => {
-	const decoded = decodeSystem('v=2&body=17%2C21&colors=brand%3A1E4D8C')
+	const decoded = decodeSystem('v=3&body=17%2C21&colors=brand%3A1E4D8C')
 	assert.ok(decoded)
 	assert.equal(decoded.type.minFontSize, 17)
 	assert.deepEqual(decoded.palette, [{ name: 'brand', color: '#1E4D8C' }])
 })
 
 test('nothing valid, only defaults, or an unknown version decode to null', () => {
-	for (const encoded of ['', 'garbage', 'v=2', 'v=2&ratio=x', 'v=2&body=18,20']) {
+	for (const encoded of [
+		'',
+		'garbage',
+		'v=2',
+		'v=2&ratio=x',
+		// Each version's own defaults: format 2 was written before Material 3.
+		'v=2&body=18,20&space=16,20',
+		'v=3',
+		'v=3&body=16,20&space=16,32',
+	]) {
 		assert.equal(decodeSystem(encoded), null, encoded)
 	}
-	// Its fields can't be trusted to mean what they mean in format 2.
-	assert.equal(decodeSystem('v=3&ratio=1.5,1.5'), null)
+	// Its fields can't be trusted to mean what they mean in format 3.
+	assert.equal(decodeSystem('v=4&ratio=1.5,1.5'), null)
+})
+
+test('a format-2 link opens with the defaults it was written against', () => {
+	// Format 2 left out whatever matched the defaults before Material 3, so
+	// that's what its missing values mean: the link opens as it always did.
+	const decoded = decodeSystem('v=2&prefix=brand')
+	assert.ok(decoded)
+	assert.equal(decoded.type.minFontSize, 18)
+	assert.equal(decoded.type.stepsUp, 5)
+	assert.equal(decoded.space.maxBase, 20)
+	assert.equal(decoded.foundations.radiusBase, 8)
+	assert.deepEqual(
+		decoded.foundations.radii.map((r) => r.name),
+		['sm', 'md', 'lg', 'xl']
+	)
+	// It comes back out as format 3 with those values spelled out, so it
+	// keeps opening the same.
+	const written = encodeSystem(decoded)
+	assert.match(written, /^v=3&/)
+	assert.deepEqual(decodeSystem(written), decoded)
 })
 
 test('a link from before format 2 still opens', () => {
@@ -255,10 +286,13 @@ test('in an old link, the type segment sets the screen widths, then space', () =
 	}
 })
 
-test('an old link comes back out as format 2', () => {
+test('an old link comes back out as format 3, its defaults spelled out', () => {
 	const decoded = decodeSystem('t=320,1200,18,20,1.2,1.25,5,2')
 	assert.ok(decoded)
-	assert.equal(encodeSystem(decoded), 'v=2&screens=320,1200')
+	assert.equal(
+		encodeSystem(decoded),
+		'v=3&screens=320,1200&body=18,20&steps=5,2&space=16,20&radius=8&radii=sm:0.5,md:1,lg:2,xl:4'
+	)
 })
 
 test('the autosave is read from its one key', () => {
