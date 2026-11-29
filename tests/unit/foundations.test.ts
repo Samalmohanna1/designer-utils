@@ -152,37 +152,46 @@ test('a 9-part segment from when motion was picked still decodes', () => {
 	})
 })
 
-test('a palette shade is its mirror in dark mode, as the CSS has it', () => {
+test('a palette shade is that scale\'s shade', () => {
 	const palette = [{ color: '#5799DB' }, { color: '#E11D48' }]
 	const blue = colorUtils.generateShades('#5799DB')
-	assert.equal(shadeHex({ scale: 0, shade: 50 }, palette, 'light'), blue[0])
-	assert.equal(shadeHex({ scale: 0, shade: 50 }, palette, 'dark'), blue[9])
-	assert.equal(shadeHex({ scale: 0, shade: 900 }, palette, 'dark'), blue[0])
+	assert.equal(shadeHex({ scale: 0, shade: 50 }, palette), blue[0])
+	assert.equal(shadeHex({ scale: 0, shade: 900 }, palette), blue[9])
 	assert.equal(
-		shadeHex({ scale: 1, shade: 500 }, palette, 'light'),
+		shadeHex({ scale: 1, shade: 500 }, palette),
 		colorUtils.generateShades('#E11D48')[5]
 	)
 	// A scale that's gone falls back to the first.
-	assert.equal(shadeHex({ scale: 5, shade: 50 }, palette, 'light'), blue[0])
+	assert.equal(shadeHex({ scale: 5, shade: 50 }, palette), blue[0])
 })
 
 test("the preview's surface starts on the palette's most neutral scale", () => {
 	// A red brand first, a warm gray, a navy: the gray has the least color.
 	const palette = [{ color: '#E11D48' }, { color: '#A8A29E' }, { color: '#1E2A5A' }]
 	assert.equal(mostNeutralScale(palette), 1)
+	// Cards a step lighter than the background, in both modes.
 	assert.deepEqual(surfaceShades(DEFAULT_FOUNDATIONS, palette), {
-		elevationBackground: { scale: 1, shade: 50 },
-		elevationText: { scale: 1, shade: 900 },
+		elevationBackground: { scale: 1, shade: 100 },
+		elevationForeground: { scale: 1, shade: 50 },
+		elevationBackgroundDark: { scale: 1, shade: 900 },
+		elevationForegroundDark: { scale: 1, shade: 800 },
 	})
-	// A pick is kept; a pick whose scale is gone goes back to the neutral.
+	// A pick is kept, each mode on its own; a pick whose scale is gone goes
+	// back to the neutral.
 	assert.deepEqual(
 		surfaceShades(
-			{ elevationBackground: { scale: 2, shade: 100 }, elevationText: { scale: 3, shade: 800 } },
+			{
+				...DEFAULT_FOUNDATIONS,
+				elevationBackground: { scale: 2, shade: 100 },
+				elevationForegroundDark: { scale: 3, shade: 800 },
+			},
 			palette
 		),
 		{
 			elevationBackground: { scale: 2, shade: 100 },
-			elevationText: { scale: 1, shade: 900 },
+			elevationForeground: { scale: 1, shade: 50 },
+			elevationBackgroundDark: { scale: 1, shade: 900 },
+			elevationForegroundDark: { scale: 1, shade: 800 },
 		}
 	)
 	// One scale is its own most neutral.

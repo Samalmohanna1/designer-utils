@@ -7,6 +7,7 @@ import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
 import { PREVIEW_SHAPE } from './previewStyles'
+import { colorUtils } from '../utils/colorUtils'
 import { baseFloorProblem, stopFloorProblem } from '../utils/ladder'
 import {
 	BORDER_FLOOR,
@@ -22,6 +23,7 @@ import {
 	surfaceShades,
 	type ElevationToken,
 	type FoundationsConfig,
+	type SurfaceKey,
 } from '../utils/foundations'
 
 // Each sub-section after the first sits a rule's worth of space below.
@@ -29,13 +31,6 @@ const PART_CLASS = 'mt-l'
 
 const CELL = 'py-3xs pr-2xs align-middle'
 const READOUT = 'text-step--2 text-black-400 font-mono tabular-nums'
-
-// The elevation preview's surface: palette shades, one each for both modes
-// (dark mode shows its mirror, as the CSS does).
-const SURFACE_COLORS = [
-	{ key: 'elevationBackground', id: 'elevation-background', label: 'Background' },
-	{ key: 'elevationText', id: 'elevation-text', label: 'Text' },
-] as const
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the elevation preview's
@@ -65,18 +60,53 @@ const FoundationsSection: React.FC<{
 		() => surfaceShades(config, palette),
 		[config, palette]
 	)
-	const surfaceHex = (key: keyof typeof surface, mode: 'light' | 'dark') =>
-		shadeHex(surface[key], palette, mode)
 
-	// One entry per color mode: its levels.
+	// One entry per color mode: its levels, and the config keys of the
+	// colors it previews on.
 	const elevationModes: {
 		mode: 'light' | 'dark'
 		label: string
 		tokens: ElevationToken[]
+		background: SurfaceKey
+		foreground: SurfaceKey
+		shadow: 'shadowColor' | 'shadowColorDark'
 	}[] = [
-		{ mode: 'light', label: 'Light', tokens: elevationLight },
-		{ mode: 'dark', label: 'Dark', tokens: elevationDark },
+		{
+			mode: 'light',
+			label: 'Light',
+			tokens: elevationLight,
+			background: 'elevationBackground',
+			foreground: 'elevationForeground',
+			shadow: 'shadowColor',
+		},
+		{
+			mode: 'dark',
+			label: 'Dark',
+			tokens: elevationDark,
+			background: 'elevationBackgroundDark',
+			foreground: 'elevationForegroundDark',
+			shadow: 'shadowColorDark',
+		},
 	]
+
+	// One of a mode's preview colors, from the palette.
+	const surfacePicker = (key: SurfaceKey, label: string, mode: string) => {
+		const ref = surface[key]
+		return (
+			<PalettePicker
+				id={`elevation-${mode.toLowerCase()}-${label.toLowerCase()}`}
+				label={label}
+				name={`${mode} ${label.toLowerCase()}`}
+				palette={palette}
+				current={{
+					name: `${palette[ref.scale].slug}-${ref.shade}`,
+					hex: shadeHex(ref, palette),
+				}}
+				isSelected={(sw) => sw.scale === ref.scale && sw.shade === ref.shade}
+				onPick={(sw) => set(key, { scale: sw.scale, shade: sw.shade })}
+			/>
+		)
+	}
 
 	return (
 		<>
@@ -197,8 +227,9 @@ const FoundationsSection: React.FC<{
 					controls={
 						<>
 							<p className='text-step--2 max-w-prose'>
-								Five levels, with a shadow color for each theme. Dark
-								shadows are drawn stronger to read on dark surfaces.
+								Five shadow levels. Each theme previews them on its own
+								background and foreground from your palette, starting on
+								its most neutral color. Dark shadows are drawn stronger.
 							</p>
 							{/* Intensity scales both modes; the tint is per mode. */}
 							<Field
@@ -216,46 +247,17 @@ const FoundationsSection: React.FC<{
 						</>
 					}
 				>
-					{/* The surface first — a background and a text color from the
-					    palette, which the user's CSS uses in both modes (dark mode
-					    shows each shade's mirror) — then each mode: its shadow
-					    tint right over the panel it shows on. Each color opens
-					    its palette floating over the preview, so nothing moves.
-					    The cards are the background too, lifted by the shadow
-					    alone. Larger cards with room around them: at 8–25% alpha
-					    a tint only shows across a wide shadow. */}
+					{/* Each mode on its own: its background, its foreground (the
+					    cards the shadows lift), and its shadow tint, right over
+					    the panel they paint. Each opens its palette floating over
+					    the preview, so nothing moves. The cards' numbers take
+					    black or white, whichever reads, as the palette's swatches
+					    do. Larger cards with room around them: at 8–25% alpha a
+					    tint only shows across a wide shadow. */}
 					<div className='space-y-m'>
-						<div className='space-y-2xs'>
-							<div className='flex flex-wrap items-end gap-x-s gap-y-2xs'>
-								{SURFACE_COLORS.map(({ key, id, label }) => {
-									const ref = surface[key]
-									return (
-										<PalettePicker
-											key={key}
-											id={id}
-											label={label}
-											name={label}
-											palette={palette}
-											current={{
-												name: `${palette[ref.scale].slug}-${ref.shade}`,
-												hex: surfaceHex(key, 'light'),
-											}}
-											isSelected={(sw) =>
-												sw.scale === ref.scale && sw.shade === ref.shade
-											}
-											onPick={(sw) => set(key, { scale: sw.scale, shade: sw.shade })}
-										/>
-									)
-								})}
-							</div>
-							<p className='text-step--2 text-black-400 max-w-prose'>
-								From your palette, starting on its most neutral color. Dark
-								mode shows each shade's mirror, as your CSS does.
-							</p>
-						</div>
 						{elevationModes.map((m) => {
-							const shadowKey = m.mode === 'light' ? 'shadowColor' : 'shadowColorDark'
-							const background = surfaceHex('elevationBackground', m.mode)
+							const background = shadeHex(surface[m.background], palette)
+							const foreground = shadeHex(surface[m.foreground], palette)
 							return (
 								<div
 									key={m.mode}
@@ -263,29 +265,30 @@ const FoundationsSection: React.FC<{
 									aria-labelledby={`elevation-${m.mode}-label`}
 									className='space-y-2xs'
 								>
-									<div className='flex items-end justify-between gap-2xs'>
+									<div className='flex flex-wrap items-end justify-between gap-x-s gap-y-2xs'>
 										<h4
 											id={`elevation-${m.mode}-label`}
 											className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'
 										>
 											{m.label}
 										</h4>
-										<ColorPick
-											id={`elevation-${m.mode}-shadow`}
-											label='Shadow'
-											name={`${m.label} shadow color`}
-											palette={palette}
-											value={config[shadowKey]}
-											align='end'
-											onChange={(hex) => set(shadowKey, hex)}
-										/>
+										<div className='flex flex-wrap items-end gap-x-s gap-y-2xs'>
+											{surfacePicker(m.background, 'Background', m.label)}
+											{surfacePicker(m.foreground, 'Foreground', m.label)}
+											<ColorPick
+												id={`elevation-${m.mode}-shadow`}
+												label='Shadow'
+												name={`${m.label} shadow color`}
+												palette={palette}
+												value={config[m.shadow]}
+												align='end'
+												onChange={(hex) => set(m.shadow, hex)}
+											/>
+										</div>
 									</div>
 									<div
 										className='p-m rounded-lg border border-black-100'
-										style={{
-											backgroundColor: background,
-											color: surfaceHex('elevationText', m.mode),
-										}}
+										style={{ backgroundColor: background }}
 									>
 										<div className='flex flex-wrap gap-m'>
 											{m.tokens.map((e, i) => (
@@ -293,7 +296,8 @@ const FoundationsSection: React.FC<{
 													key={e.label}
 													className='w-24 h-24 rounded-md flex items-center justify-center text-step--2 font-bold'
 													style={{
-														backgroundColor: background,
+														backgroundColor: foreground,
+														color: colorUtils.readableTextColor(foreground),
 														boxShadow: elevationCss(e),
 													}}
 												>

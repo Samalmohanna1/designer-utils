@@ -17,20 +17,11 @@ export interface ShadeRef {
 	shade: number
 }
 
-// The color a palette shade is in one mode. Dark mode mirrors the ramp
-// (colorUtils.mirrorHexes), so the 50 of a scale is its light end in light
-// mode and its dark end in dark, as the exported CSS has it. A scale
-// that's gone falls back to the first.
-export const shadeHex = (
-	ref: ShadeRef,
-	palette: readonly { color: string }[],
-	mode: 'light' | 'dark'
-): string => {
+// A palette shade's hex. A scale that's gone falls back to the first.
+export const shadeHex = (ref: ShadeRef, palette: readonly { color: string }[]): string => {
 	const scale = palette[ref.scale] ?? palette[0]
-	const ramp = colorUtils.generateShades(scale.color)
-	const shades = mode === 'dark' ? colorUtils.mirrorHexes(ramp) : ramp
 	const at = (colorUtils.shadeNumbers as readonly number[]).indexOf(ref.shade)
-	return shades[Math.max(0, at)]
+	return colorUtils.generateShades(scale.color)[Math.max(0, at)]
 }
 
 // The scale with the least color in it, by its base's OKLCH chroma. A
@@ -45,19 +36,36 @@ export const mostNeutralScale = (palette: readonly { color: string }[]): number 
 		0
 	)
 
-// The elevation preview's background and text as shades: the user's pick,
-// or until there is one (null, or a scale that's gone), the most neutral
-// scale's lightest shade behind and its darkest as the text.
+// The elevation preview's colors, per mode, and the shade of the most
+// neutral scale each starts on: in light, cards a step lighter than what
+// they sit on; in dark, a step lighter too, the way a raised surface is
+// lit in a dark theme.
+export const SURFACE_DEFAULTS = {
+	elevationBackground: 100,
+	elevationForeground: 50,
+	elevationBackgroundDark: 900,
+	elevationForegroundDark: 800,
+} as const
+export type SurfaceKey = keyof typeof SURFACE_DEFAULTS
+
+// Each preview color as a shade: the user's pick, or until there is one
+// (null, or a scale that's gone), its default on the most neutral scale.
 export const surfaceShades = (
-	config: Pick<FoundationsConfig, 'elevationBackground' | 'elevationText'>,
+	config: Pick<FoundationsConfig, SurfaceKey>,
 	palette: readonly { color: string }[]
-): { elevationBackground: ShadeRef; elevationText: ShadeRef } => {
+): Record<SurfaceKey, ShadeRef> => {
 	const neutral = mostNeutralScale(palette)
-	const resolve = (ref: ShadeRef | null, shade: number): ShadeRef =>
-		ref && ref.scale < palette.length ? ref : { scale: neutral, shade }
+	const resolve = (key: SurfaceKey): ShadeRef => {
+		const ref = config[key]
+		return ref && ref.scale < palette.length
+			? ref
+			: { scale: neutral, shade: SURFACE_DEFAULTS[key] }
+	}
 	return {
-		elevationBackground: resolve(config.elevationBackground, 50),
-		elevationText: resolve(config.elevationText, 900),
+		elevationBackground: resolve('elevationBackground'),
+		elevationForeground: resolve('elevationForeground'),
+		elevationBackgroundDark: resolve('elevationBackgroundDark'),
+		elevationForegroundDark: resolve('elevationForegroundDark'),
 	}
 }
 
@@ -69,14 +77,15 @@ export interface FoundationsConfig {
 	shadowColor: string // hex — tint for every elevation shadow in light mode
 	shadowColorDark: string // hex — the dark-mode tint, picked independently
 	shadowIntensity: number // 0.5–2 multiplier on shadow opacity
-	// What the elevation preview draws its cards on, and their text: shades
-	// of the user's own palette, so a tint is judged against the colors it
-	// will really sit on. One variable each for both modes, as in the CSS —
-	// dark mode shows its mirror (see shadeHex). null until one is picked:
-	// the most neutral scale's ends (see surfaceShades). Preview only; not
+	// What the elevation preview paints, per mode: the background, and the
+	// foreground — the cards the shadows lift. Shades of the user's own
+	// palette, so a tint is judged against the colors it will really sit
+	// on. null until one is picked (see surfaceShades). Preview only; not
 	// exported.
 	elevationBackground: ShadeRef | null
-	elevationText: ShadeRef | null
+	elevationBackgroundDark: ShadeRef | null
+	elevationForeground: ShadeRef | null
+	elevationForegroundDark: ShadeRef | null
 	// Each part is optional (the page calls the section "Details"): one
 	// that's off is left out of every export.
 	radiiOn: boolean
@@ -172,7 +181,9 @@ export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
 	elevationBackground: null,
-	elevationText: null,
+	elevationBackgroundDark: null,
+	elevationForeground: null,
+	elevationForegroundDark: null,
 	radiiOn: true,
 	bordersOn: true,
 	elevationOn: true,
@@ -607,8 +618,10 @@ export const decodeFoundations = (
 		shadowIntensity,
 		shadowColor: `#${format.hex.toUpperCase()}`,
 		shadowColorDark: `#${format.darkHex.toUpperCase()}`,
-		elevationBackground: DEFAULT_FOUNDATIONS.elevationBackground,
-		elevationText: DEFAULT_FOUNDATIONS.elevationText,
+		elevationBackground: null,
+		elevationBackgroundDark: null,
+		elevationForeground: null,
+		elevationForegroundDark: null,
 		radiiOn: true,
 		bordersOn: true,
 		elevationOn: true,

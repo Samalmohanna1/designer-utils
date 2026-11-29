@@ -256,6 +256,14 @@ look is over the top, and the bottom bar could do more.
       (background, text, each shadow) opens one compact grid floating
       over the preview, a row per scale, closed by a pick, Esc, or a click
       away, with the shadow's custom hex under the swatches.
+- [x] Eighth review round (2026-11-29): "light and dark should be able to
+      have different bg and fg", "why are the cards the same color of the
+      bg? That should be fg", "text color should auto adapt", "mobile unit
+      should by default be 8px … same with the mobile gutter". Each mode
+      picks its own background and foreground (the cards), on the neutral
+      scale until picked (light 100/50, dark 900/800); the cards' numbers
+      take black or white as the palette swatches do; the mobile space
+      unit and gutter are 8px.
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 

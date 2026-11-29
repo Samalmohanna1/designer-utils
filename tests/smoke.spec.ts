@@ -411,44 +411,56 @@ test("a ladder can't be pushed past what makes sense", async ({ page }) => {
 	await expect(page).toHaveURL(/space-sizes=3xs:0\.25,2xs:0\.6,/)
 })
 
-test("the elevation preview draws on the palette's own shades, in both modes", async ({
-	page,
-}) => {
+test("each elevation mode draws on its own palette shades", async ({ page }) => {
 	// A saturated brand color first, then a gray.
 	await page.goto(`${BASE}/#v=3&colors=red:E11D48,stone:A8A29E`)
 	await awaitHydrated(page)
 	const canvas = page.getByRole('region', { name: 'Elevation preview' })
 	const rgb = (hex: string) =>
 		`rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
-	const swatches = page.getByRole('group', { name: 'Background from palette' })
-	const hexOf = async (label: RegExp) =>
-		(await swatches.getByLabel(label).getAttribute('aria-label'))!.split(', ')[1]
-	const panel = (mode: string) =>
-		canvas
-			.getByRole('group', { name: mode, exact: true })
-			.locator('div[style*="background-color"]')
-			.first()
+	const mode = (name: string) => canvas.getByRole('group', { name, exact: true })
+	const panel = (name: string) =>
+		mode(name).locator('div[style*="background-color"]').first()
+	const card = (name: string) => panel(name).locator('div[style*="box-shadow"]').first()
+	const BLACK = 'rgb(0, 0, 0)'
+	const WHITE = 'rgb(255, 255, 255)'
 
-	// The most neutral scale's two ends by default, not the first scale's:
-	// a red brand drew red panels. Its 50 behind, its 900 as text.
-	const background = canvas.getByRole('button', { name: 'Background stone-50' })
-	await expect(canvas.getByRole('button', { name: 'Text stone-900' })).toBeVisible()
-	await expect(page).not.toHaveURL(/elevation-preview/)
-	await background.click()
-	const light100 = await hexOf(/^red-100, /)
-	const light800 = await hexOf(/^red-800, /)
-	await swatches.getByLabel(/^red-100, /).click()
-	await expect(page).toHaveURL(/elevation-preview=0-100,auto/)
-	await expect(canvas.getByRole('button', { name: 'Background red-100' })).toBeVisible()
-	// One variable for both modes, as in the CSS: light mode shows the
-	// shade, dark mode its mirror.
-	await expect(panel('Light')).toHaveCSS('background-color', rgb(light100))
-	await expect(panel('Dark')).toHaveCSS('background-color', rgb(light800))
+	// Each mode starts on the most neutral scale, not the first: a red brand
+	// drew red panels. Its cards sit a step lighter than its background.
+	for (const [name, background, foreground] of [
+		['Light', 'stone-100', 'stone-50'],
+		['Dark', 'stone-900', 'stone-800'],
+	]) {
+		await expect(
+			mode(name).getByRole('button', { name: `${name} background ${background}` })
+		).toBeVisible()
+		await expect(
+			mode(name).getByRole('button', { name: `${name} foreground ${foreground}` })
+		).toBeVisible()
+	}
+	await expect(page).not.toHaveURL(/elevation-/)
+	// The cards' numbers take black or white, whichever reads.
+	await expect(card('Light')).toHaveCSS('color', BLACK)
+	await expect(card('Dark')).toHaveCSS('color', WHITE)
+
+	// The cards are the foreground; the panel keeps the background.
+	await mode('Light').getByRole('button', { name: /^Light foreground / }).click()
+	const swatches = page.getByRole('group', { name: 'Light foreground from palette' })
+	const red700 = (await swatches.getByLabel(/^red-700, /).getAttribute('aria-label'))!.split(
+		', '
+	)[1]
+	await swatches.getByLabel(/^red-700, /).click()
+	await expect(page).toHaveURL(/elevation-foreground=0-700,auto/)
+	await expect(card('Light')).toHaveCSS('background-color', rgb(red700))
+	await expect(card('Light')).toHaveCSS('color', WHITE)
+	await expect(panel('Light')).not.toHaveCSS('background-color', rgb(red700))
+	// Each mode is its own: the dark cards don't follow.
+	await expect(card('Dark')).not.toHaveCSS('background-color', rgb(red700))
 
 	// It's the palette's shade, not a copy: recolor the scale and the
 	// preview follows.
 	await page.getByLabel('Hex code').first().fill('#2E9E5B')
-	await expect(panel('Light')).not.toHaveCSS('background-color', rgb(light100))
+	await expect(card('Light')).not.toHaveCSS('background-color', rgb(red700))
 })
 
 test('the shadow color shows its current value and takes a typed hex', async ({
@@ -497,7 +509,7 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 })
 
 test('a palette opens over the preview, not into it', async ({ page }) => {
-	// A phone, where the Text button sits partway along its row.
+	// A phone, where a mode's three colors wrap along their row.
 	await page.setViewportSize({ width: 390, height: 844 })
 	await page.goto(BASE)
 	await awaitHydrated(page)
@@ -510,7 +522,7 @@ test('a palette opens over the preview, not into it', async ({ page }) => {
 	const top = () =>
 		lightPanel.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
 	const before = await top()
-	for (const name of ['Text', 'Background']) {
+	for (const name of ['Light background', 'Light foreground', 'Light shadow color']) {
 		await canvas.getByRole('button', { name: new RegExp(`^${name} `) }).click()
 		const swatches = page.getByRole('group', { name: `${name} from palette` })
 		await expect(swatches).toBeVisible()
@@ -522,7 +534,7 @@ test('a palette opens over the preview, not into it', async ({ page }) => {
 		expect(box.x, name).toBeGreaterThanOrEqual(0)
 		expect(box.x + box.width, name).toBeLessThanOrEqual(390)
 		// A press elsewhere closes it.
-		await page.locator('#foundations').getByText(/^Five levels/).click()
+		await page.locator('#foundations').getByText(/^Five shadow levels/).click()
 		await expect(swatches).toHaveCount(0)
 	}
 })

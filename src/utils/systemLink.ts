@@ -45,6 +45,7 @@ import {
 	decodeFoundations,
 	partOn,
 	type ShadeRef,
+	type SurfaceKey,
 	saneFoundations,
 } from './foundations.ts'
 import { decodeLadder, encodeLadder } from './ladder.ts'
@@ -126,6 +127,22 @@ const writeShadeRef = (ref: ShadeRef | null): string =>
 	ref ? `${ref.scale}-${ref.shade}` : 'auto'
 const readShadeRef = (raw: string, s: SharedSystem): ShadeRef | null | undefined =>
 	raw.trim() === 'auto' ? null : (shadeRef(raw, s) ?? undefined)
+
+// One of the elevation preview's colors, light then dark: palette shades,
+// checked against the link's own palette (so after colors), or `auto`.
+const shadePair = (key: string, light: SurfaceKey, dark: SurfaceKey): Field => ({
+	key,
+	write: (s) =>
+		list(writeShadeRef(s.foundations[light]), writeShadeRef(s.foundations[dark])),
+	read: (raw, s) => {
+		const parts = raw.split(',')
+		if (parts.length !== 2) return null
+		const [lightRef, darkRef] = parts.map((p) => readShadeRef(p, s))
+		return lightRef !== undefined && darkRef !== undefined
+			? { ...s, foundations: { ...s.foundations, [light]: lightRef, [dark]: darkRef } }
+			: null
+	},
+})
 
 // In table order, which is the order they're written in.
 const FIELDS: Field[] = [
@@ -352,31 +369,8 @@ const FIELDS: Field[] = [
 			}
 		},
 	},
-	{
-		// The preview's background, then its text: palette shades, checked
-		// against the link's own palette (so after colors), or `auto`.
-		key: 'elevation-preview',
-		write: (s) =>
-			list(
-				writeShadeRef(s.foundations.elevationBackground),
-				writeShadeRef(s.foundations.elevationText)
-			),
-		read: (raw, s) => {
-			const parts = raw.split(',')
-			if (parts.length !== 2) return null
-			const [background, text] = parts.map((p) => readShadeRef(p, s))
-			return background !== undefined && text !== undefined
-				? {
-						...s,
-						foundations: {
-							...s.foundations,
-							elevationBackground: background,
-							elevationText: text,
-						},
-					}
-				: null
-		},
-	},
+	shadePair('elevation-background', 'elevationBackground', 'elevationBackgroundDark'),
+	shadePair('elevation-foreground', 'elevationForeground', 'elevationForegroundDark'),
 ]
 
 // Every field whose value isn't the one in `defaults`, as `key=value`.

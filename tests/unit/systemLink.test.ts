@@ -64,7 +64,9 @@ const edited = (): SharedSystem => {
 			shadowColor: '#1E4D8C',
 			shadowColorDark: '#0A0A0A',
 			elevationBackground: { scale: 1, shade: 100 },
-			elevationText: { scale: 0, shade: 800 },
+			elevationBackgroundDark: null,
+			elevationForeground: { scale: 0, shade: 50 },
+			elevationForegroundDark: { scale: 0, shade: 800 },
 			elevationOn: false,
 		},
 		prefix: 'brand',
@@ -206,22 +208,24 @@ test('the details that are on travel as a list', () => {
 
 test('the elevation preview names palette shades, checked against the palette', () => {
 	const s = defaultSharedSystem()
-	// Unpicked, each is `auto`: the palette's most neutral scale.
+	// Light then dark; unpicked, each is `auto`: the palette's most
+	// neutral scale.
 	assert.equal(
 		encodeSystem({
 			...s,
-			foundations: { ...s.foundations, elevationBackground: { scale: 0, shade: 100 } },
+			foundations: { ...s.foundations, elevationForegroundDark: { scale: 0, shade: 700 } },
 		}),
-		'v=3&elevation-preview=0-100,auto'
+		'v=3&elevation-foreground=auto,0-700'
 	)
 	const two = 'colors=blue:5799DB,red:E11D48'
-	const decoded = decodeSystem(`v=3&${two}&elevation-preview=1-50,auto`)?.foundations
+	const decoded = decodeSystem(`v=3&${two}&elevation-background=1-50,auto`)?.foundations
 	assert.deepEqual(decoded?.elevationBackground, { scale: 1, shade: 50 })
-	assert.equal(decoded?.elevationText, null)
+	assert.equal(decoded?.elevationBackgroundDark, null)
 	// A scale the link's palette doesn't have, or a shade no scale has.
 	for (const bad of ['1-50,auto', '0-55,0-900', '0-50', 'x-50,0-900', 'auto']) {
 		assert.equal(
-			decodeSystem(`v=3&prefix=p&elevation-preview=${bad}`)?.foundations.elevationBackground,
+			decodeSystem(`v=3&prefix=p&elevation-background=${bad}`)?.foundations
+				.elevationBackground,
 			null,
 			bad
 		)
