@@ -21,10 +21,11 @@ every section's state (see **Single-page architecture**):
   modular-scale ratio at each shared viewport anchor, preview every step.
   (Font picking was removed — see the **Type Scale** entry.)
 - **Space & Grid** (`#space`) — a fluid spacing scale (an editable ladder of
-  sizes, T-shirt 3xs–3xl on an 8pt grid by default, plus pairs: one-up as a
+  sizes, T-shirt 3xs–3xl on an 8px mobile unit by default, plus pairs: one-up as a
   toggle, and your own) and a matching column grid. See the **Space & Grid** entry.
-- **Foundations** (`#foundations`) — the remaining token layers: corner radii
-  and border widths (each an editable ladder), elevation shadows (tint
+- **Details** (`#foundations`; it was "Foundations", and the code still
+  says so) — the remaining token layers, each optional: corner radii and
+  border widths (each an editable ladder), elevation shadows (tint
   pickable from ANY shade of the live palette). See the **Foundations**
   entry.
 - **Export** (`#export`) — THE export surface for the whole suite: every
@@ -66,7 +67,7 @@ What the color section does, top to bottom:
    (A Tailwind 4 `@theme` format was dropped 2026-11-28.) One optional variable prefix
    covers both (see **Variable prefix**).
 4. **Share.** The whole system — and the variable prefix — lives in the
-   URL hash as named fields (`#v=2&colors=blue:5799DB&prefix=brand&…`,
+   URL hash as named fields (`#v=3&colors=blue:5799DB&prefix=brand&…`,
    defaults omitted), so editing updates the link live and a shared link
    reopens the exact state; the bar's **Share** copies it. The same string
    is autosaved to `localStorage` (written, but not auto-restored — the URL
@@ -131,23 +132,27 @@ src/
     SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
     LadderEditor.tsx      A scale's named sizes as an editable table on its canvas: name + multiplier per row (with what it comes to, from the caller), remove, add smaller / larger at the ends, a preset menu, optional fixed rows (a radius's none and full), and an optional nameCheck for a section's own naming rule (space: a pair's name). Used by space sizes, radii, and border widths.
     SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
-    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height.
+    previewStyles.ts      How the previews draw a size, radius, or column: PREVIEW_SHAPE (the accent fill with a black-400 outline) and GUTTER_HATCH.
+    buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height, and NARROW_NUMBER / NO_SPIN for short number fields (no spin buttons, which clipped 0.25 to "0.2").
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations and the variable prefix, as one Snapshot), the undo history, the hash sync + autosave of that snapshot as one string (and its saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
     GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the screen widths and variable prefix as labelled fields (the prefix keeps a typed draft, committing the sanitized form), the vision-simulation chip + Vision popover, and Share.
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
     ColorInput.tsx        Name field + native color picker + HexInput for one scale.
-    HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
+    HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and ColorPick.
+    PalettePicker.tsx     A palette color picker: a button showing the current color, opening every shade of every scale as a compact grid floating over the page (a row per scale, 50 to 900, the hovered shade named under it). A pick, Esc, or a click or Tab away closes it; the arrow keys move. Used for each elevation mode's Background and Foreground, and by ColorPick.
+    ColorPick.tsx         A color kept as a hex (each mode's elevation shadow): a PalettePicker with a Custom row (a native picker and its HexInput) under the swatches, for a color the palette doesn't have — black, the default.
     ShadeRamp.tsx         Renders the 10 swatches (50–900) for one base color (renamed from ColorScale.tsx — collided with the ColorScale type).
     ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards, laid out on the page (no card, no inner scroll); the whole grid copies as one SVG.
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
     SpaceSection.tsx      Space & Grid section (was SpaceScale.tsx). Base sizes + size table + pairs + grid; no viewport fields (shared control).
-    FoundationsSection.tsx Foundations section (was Foundations.tsx). Radii/borders/elevation; shadow tint pickable from every shade of the live palette prop.
+    FoundationsSection.tsx The Details section (was Foundations.tsx). Radii/borders/elevation, each a Part with an Include switch (off: just its heading and the switch); shadow tint pickable from every shade of the live palette prop.
     ExportSection.tsx     Export section (was SystemExport.tsx): a list of what you take away, grouped For Figma (variables .zip, shadows, the import how-to) and For code (CSS, style guide — each Preview / Copy / Download; the CSS row also has its color-values select). All from the LIVE SystemState prop — no localStorage indirection.
     ExportRow.tsx         One row of that list: title, one-line description, actions, and (for code) its preview.
     CopyButton.tsx        A Copy button with its own brief Copied! state; `onCopy(done)` does the writing, so text and SVG copies share it.
     CodePreview.tsx       One code file, Prism-highlighted (scoped), folded past 14 lines with Show all. Opened from its row's Preview button.
-    Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
+    Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby). Shows what's typed but commits only a value within `min`/`max` that passes `check` (a section's own math), saying why in a FieldNote otherwise; blur puts the last good value back.
+    FieldNote.tsx         Why a field won't take what's typed: black-400 words beside a notice-colored icon. Used by Field and LadderEditor.
     MoreInfo.tsx          A closed-by-default disclosure (native <details>), now only for the export's Figma import steps.
     icons.ts              Icon paths used by more than one component (the × of remove/dismiss buttons).
   hooks/
@@ -174,7 +179,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, number fields showing their whole value, the grid and screen widths refusing what can't be drawn, each detail part switching off and leaving the exports, each elevation mode on its own palette shades (its most neutral scale by default, the cards in the foreground with black or white numbers, and following a recolored scale), its palettes opening over the preview rather than into it (on screen on a phone, by keyboard too), no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -347,8 +352,8 @@ in the foreground and independent of any dev server the user is running.
 - **The site has a dark mode** implemented purely as a token remap under
   `prefers-color-scheme: dark` in global.css (see **Site dark mode** in the
   glossary). New UI must work in both themes: pair tokens that flip together
-  (`bg-black-500` + `text-cream-100`), and use the static `code-*` /
-  `preview-*` tokens for surfaces that must not flip.
+  (`bg-black-500` + `text-cream-100`), and use the static `code-*`
+  tokens for surfaces that must not flip.
 - **This tool is itself an accessibility utility — hold its own UI to a high
   bar.** Target WCAG AAA contrast (7:1 normal text, 4.5:1 large) for the app's
   own chrome, and 3:1 for non-text UI (focus rings, control borders) per WCAG
@@ -384,7 +389,8 @@ in the foreground and independent of any dev server the user is running.
   part of the preview sits in the card with that part**, not in the rail:
   a scale's named sizes (the `LadderEditor` table is their preview, so
   listing them in the rail too would only repeat them), and each
-  elevation mode's shadow color, over the panel it tints. The rail keeps
+  elevation mode's background, foreground, and shadow color, over the
+  panel they paint. The rail keeps
   what applies to the whole preview (a base size, the shadow intensity). **The heading heads the rail**:
   the section's h2 (or a part's h3) and its one-line intro are the first
   thing in the controls column, so the canvas's top edge lines up with
@@ -538,7 +544,10 @@ the live page reflects the merged commit before calling anything fixed.
   saved in this browser" if localStorage throws, or a 5s notice such as
   "Removed blue" / "Undone"), the two **global fields** — **Screen
   widths** (Mobile / Desktop, accessible names "Mobile width" / "Desktop
-  width") and **Variable prefix** — then the vision chip, **Vision**, and
+  width"; each refuses a width that can't work — mobile at or past
+  desktop, or too narrow for the grid's columns, `screenWidthProblem` —
+  and says why in the status line while it's typed, since the bar has no
+  room for a note under each field) and **Variable prefix** — then the vision chip, **Vision**, and
   **Share** (copies the URL). No Export or other jump: navigating is the
   top nav's job. The fields sit in the bar, labelled in place: they used
   to live behind a **Settings** popover, and users couldn't tell what
@@ -655,15 +664,27 @@ the live page reflects the merged commit before calling anything fixed.
   strips the query.
 - **State sharing** — the whole system (plus the variable prefix) is one
   string, [systemLink.ts](./src/utils/systemLink.ts)'s `encodeSystem` /
-  `decodeSystem`, held by both the URL hash and the autosave. **Format 2**
-  (since 2026-11-28) is `v=2` followed by named fields, each omitted while it
-  matches the default: `colors` (`name:HEX,…`, via
+  `decodeSystem`, held by both the URL hash and the autosave. **Format 3**
+  (since 2026-11-28) is `v=3` followed by named fields, each omitted while it
+  matches the default. A left-out field means its default, so **changing a
+  default is a new version**: format 3 is format 2's fields over the
+  Material 3 defaults (see **Defaults**), and a `v=2` link still reads over
+  the defaults it was written against (`DEFAULT_TYPE_BEFORE_M3`,
+  `DEFAULT_SPACE_BEFORE_M3`, `DEFAULT_FOUNDATIONS_BEFORE_M3`), as do links
+  and autosaves from before format 2. "Only the defaults" is judged against
+  a link's own version's defaults too, so an untouched old save still
+  doesn't raise the restore banner. The fields: `colors` (`name:HEX,…`, via
   `colorUtils.encodePalette`), `screens`, `prefix`, `body`, `ratio`,
   `steps`, `space`, `container`, `gutter`, `columns`, `column-round`,
   `space-sizes`, `one-up-pairs` (`on`/`off`), `pairs` (the custom ones,
   `from:to,…`, checked against the link's own sizes, so it's read after
-  `space-sizes`), `radius`, `radii`, `border`, `borders`,
-  `shadow-intensity`, `shadow-color` (light,dark); the ladders are
+  `space-sizes`), `details` (the detail parts that are on, `radii,borders`,
+  or `none`; left out while all three are), `radius`, `radii`, `border`,
+  `borders`, `shadow-intensity`, `shadow-color` (light,dark),
+  `elevation-background`, `elevation-foreground` (the preview's colors,
+  light,dark, each a palette shade as `scale-shade` or `auto` — not
+  picked, so the most neutral scale — as in `0-700,auto`, checked against
+  the link's own palette, so read after `colors`); the ladders are
   `name:multiplier,…` (`ladder.encodeLadder`), all or nothing. A field
   can also be read-only, kept for links from before it was replaced:
   `border-sizes` (a count of the seven border sizes, from the first
@@ -681,7 +702,9 @@ the live page reflects the merged commit before calling anything fixed.
   (`decodePalette`, `decodeConfig`, `decodeSpaceGrid`, `decodeFoundations`
   — their encoders are gone), with each segment's own screen widths
   unified (type's win, then space's). An old link loads, then the URL
-  moves to format 2 on the next render. `decodeSystem` returns null for a
+  moves to format 3 on the next render, with the old defaults it relied on
+  spelled out as fields (`body=18,20&steps=5,2&space=16,20&radius=8&…`), so
+  it keeps opening the same. `decodeSystem` returns null for a
   string holding nothing valid *or only the defaults* — there's nothing to
   load, and nothing to offer to restore. The `useHashSync` hook does mount
   read → `hydrated` ref gate → `replaceState` live-sync, and **writes
@@ -697,6 +720,19 @@ the live page reflects the merged commit before calling anything fixed.
   key has never been written. Shared scales load with `nameEdited: false`
   (the shared name is shown, but recoloring re-derives it from the hue until
   the recipient types one).
+- **Defaults** — follow **Material 3** (2026-11-28) where the tool can
+  express it, read from Google's own token source (Jetpack Compose's
+  `TypeScaleTokens` and `ShapeTokens`). **Type:** a 16px body (Material's
+  body large) at ratio 1.2 on mobile, 7 steps up and 2 down — Material's
+  scale isn't one ratio, but this lands close to its 11–57px (13, 16, 23,
+  28, 33 … 57px against 14, 16, 24, 28, 32 … 57px); desktop grows to a
+  20px body at 1.25. **Space:** an 8px unit on mobile, 32px on desktop,
+  and an 8px mobile gutter (32px on desktop) — a review's call over
+  Material's 16px unit and 16px gutter (2026-11-29). **Corners:** Material's scale exactly (see
+  **Foundations**). Material keeps one size on every screen; this tool
+  always grows from mobile to desktop (see **Shared viewport**), so desktop
+  is the user's call, made here. Borders and elevation have no Material
+  scale to follow and are unchanged.
 - **Type Scale** — the type section
   ([TypeSection](./src/components/TypeSection.tsx) at `#type`). Math lives in
   [typeScale.ts](./src/utils/typeScale.ts) (the engine, mirroring
@@ -753,8 +789,11 @@ the live page reflects the merged commit before calling anything fixed.
   0.25–6), or the same multipliers numbered 1–24 (4px steps, Tailwind's
   way); `generateSpaceSizes` = `base × multiplier`, fluid between the
   viewports, in ladder order and under the ladder's names. With the
-  default `@min` base 16 the ramp is a clean 4/8pt grid (4 8 12 16 24 32
-  48 64 96); `@max` base 20 makes it fluid. **Pairs:** each clamps from
+  default `@min` base 8 mobile is 2 4 6 8 12 16 24 32 48 (the quarter
+  steps, 3xs and xs, fall off the 4px grid at 2px and 6px), and the
+  `@max` base 32 makes desktop 8 … 192, on Material 3's 4px grid. (The
+  mobile unit was 16px, Material's grid at every size, until a review set
+  it to 8px; the desktop unit was 32px, twice that, and stayed.) **Pairs:** each clamps from
   one size's `@min` to another's `@max` and is named `from-to` (its
   variable, `--space-s-l`). The one-up pairs (each size to the next, in
   ladder order) are a toggle, `oneUpPairs`; `customPairs` are the user's
@@ -770,7 +809,16 @@ the live page reflects the merged commit before calling anything fixed.
   pairs with it. **Grid:** `columnWidth = (container − (cols+1)
   gutters) / cols` (one gutter of inline padding each side + between columns);
   `computeGrid` returns the `@min`/`@max` container/gutter/column, with optional
-  `@min`-column rounding (up/down). `gutterClampFor` is the fluid gutter.
+  `@min`-column rounding (up/down). A container fills its screen up to the
+  max width, so on each screen it's the narrower of the two: it is never
+  drawn (or exported) wider than its screen. **The grid fields refuse what
+  can't be drawn** and say why (`Field`'s `check`): a max content width
+  wider than the desktop screen (`containerProblem`), and gutters or a
+  column count that leave less than a pixel per column on either screen
+  (`gridRoomProblem`). The screen widths can still leave such a grid (or
+  an old link can), so the rail shows that problem as a note too, and the
+  diagram draws empty columns rather than negative widths.
+  `gutterClampFor` is the fluid gutter.
   **Engine emitters** (consumed by the Export section): `toCss` → `--space-*`
   + the grid `:root` plus `.u-container`/`.u-grid` (all prefix-aware);
   `spaceTokensObject` → DTCG
@@ -783,23 +831,37 @@ the live page reflects the merged commit before calling anything fixed.
   solid columns as tall bars and hatched gutters at each edge and between
   columns, a key, and the numbers in each caption (`12 × 68.67px · gutter
   32px`) — which replaced the separate container/gutter/column table.
-  Preview swatches/bars draw in the user's first scale color (`previewColor` from
-  `DesignSystemApp`, also used by the radii preview — so the
-  previews show the user's system, not the site's blue); size rows show px
+  Preview swatches, bars, and columns (and the radii) draw in the site's
+  **accent** yellow, outlined in `black-400` with the gutters hatched in
+  it (`previewStyles`: `PREVIEW_SHAPE`, `GUTTER_HATCH`): yellow alone is
+  about 1.2:1 on the light canvas, and the outline clears 3:1 in both
+  schemes. They drew in the first color scale until a review asked for the
+  accent — a red brand scale turned every preview red. Size rows show px
   and rem. In the link it's the `space`, `container`, `gutter`, `columns`,
   and `column-round` fields; `decodeSpaceGrid` still reads the
   pre-format-2 `s=` segment (ten numbers, one of them a column max width
   the grid never used — gone from `GridConfig`). Output matches utopia.fyi
   for the same inputs.
 
-- **Foundations** — the foundations section
-  ([FoundationsSection](./src/components/FoundationsSection.tsx) at
+- **Foundations** — the section the page calls **Details** (renamed at a
+  review; the id, the code, and the `/foundations` redirect keep the old
+  name) ([FoundationsSection](./src/components/FoundationsSection.tsx) at
   `#foundations`). Math lives in [foundations.ts](./src/utils/foundations.ts)
-  (the engine, mirroring the others). Four sub-sections, each with controls +
-  live preview: **corner radii** (`radii`, a ladder of multiples of the
+  (the engine, mirroring the others). **Every part is optional**: each has
+  an **Include** switch (`radiiOn` / `bordersOn` / `elevationOn`; the
+  link's `details` field), and a part that's off is left out of the CSS,
+  the tokens (Base loses it, and goes when all are off — the export's
+  Variables row then says two collections), the style guide and its
+  example, and the Figma shadows paste (the Shadows row goes with
+  elevation). Off, a part shows only its heading and the switch; the
+  section heading stays with the first part, on or off. Three parts,
+  each with controls + live preview: **corner radii** (`radii`, a ladder of multiples of the
   base radius between two fixed ends every system has, `none` = 0 and
   `full` = 9999px — `RADIUS_ENDS`, which a stop can't be named; presets
-  T-shirt sm–xl and Extended xs–3xl), **border widths** (`borders`, a
+  **Material 3** xs–xl, the default — 1, 2, 3, 4, and 7 times a 4px base:
+  4 8 12 16 28 — and **Extended** xs–3xl, which adds Material 3
+  Expressive's two largest corners, 32 and 48; Expressive's 20px "large
+  increased" has no T-shirt name between lg and xl), **border widths** (`borders`, a
   ladder of multiples of the base width; presets Three s–l, the default,
   and Seven s–4xl — the old "How many sizes" count became the ladder's
   length, and `bordersFromCount` turns an old link's count into the first
@@ -807,29 +869,54 @@ the live page reflects the merged commit before calling anything fixed.
   ambient shadow pair; fixed geometry, opacity scaled by one shared intensity
   control, and **a shadow color per color mode** — `shadowColor` for light,
   `shadowColorDark` for dark — each pickable from **EVERY shade of every live
-  scale** (the `palette` prop from `DesignSystemApp`: one swatch row per
-  scale, all 10 shades, folded behind a per-mode **Pick from palette**
-  toggle because both modes' rows were most of the section's height — each
-  mode is a `role='group'` named by its Light/Dark h4 — plus a native picker
-  with a `HexInput` beside it; both always show the current tint. There is
-  deliberately no black swatch or preset beside them: users read it as the
-  current-color readout and reported it "didn't update"; type `000000` to
-  get back to the default). Larger preview cards with more room around them,
+  scale** (the `palette` prop from `DesignSystemApp`) through `ColorPick`:
+  a `PalettePicker` button showing the current tint (the shade it is, or
+  its hex) that opens a compact grid **floating over the preview**, a row
+  per scale from 50 to 900, the hovered shade named under it; below the
+  swatches a **Custom** row (a native picker and a `HexInput`) takes any
+  other color, black included — the default, and not a palette shade.
+  (The swatches first unfolded in place, a labeled row per scale, behind
+  a per-mode toggle; a review called that "too much space" and
+  "overwhelming": it pushed the preview down by most of its height. There
+  is deliberately no black swatch or preset among them: users read one as
+  the current-color readout and reported it "didn't update".) Each mode
+  is a `role='group'` named by its Light/Dark h4. Larger preview cards with more room around them,
   since a tint at 8–25% alpha only shows across a wide shadow. The two tints are
   independent (both default to black, so a system that wants one tint just
-  sets both the same); each mode is one group in the card — its label,
-  its shadow color (picker, hex, Pick from palette, and the swatches when
-  opened), then its fixed `preview-*` panel — while the rail keeps the
-  intensity, which applies to both. (The pickers sat in the rail, apart
-  from what they colored, until a review asked for them in the card.) The dark variant also raises opacity ×1.8 — shadows need more
+  sets both the same). Beside each mode's shadow sit its **Background**
+  (the panel) and **Foreground** (the five cards the shadows lift), each a
+  **palette shade** (`ShadeRef`, a scale's position and a shade number —
+  `elevationBackground` / `…Dark`, `elevationForeground` / `…Dark`),
+  picked from the same floating grid, each mode on its own; the cards'
+  numbers take black or white, whichever reads
+  (`colorUtils.readableTextColor`, as the palette's swatches do). **Until
+  one is picked (null), `surfaceShades` takes the palette's most neutral
+  scale** (`mostNeutralScale`: the least OKLCH chroma at its base) at
+  `SURFACE_DEFAULTS` — light: 100 behind, 50 cards; dark: 900 behind, 800
+  cards, a raised surface lit a step lighter — because a surface is
+  usually a neutral and the first scale is usually the brand color:
+  defaulting to the first scale drew a red brand's panels red. Being a
+  reference, a pick follows the palette — recolor the scale and the
+  preview follows; a scale that's gone goes back to the neutral. (They
+  were a hex per mode until a review asked that they come from the
+  palette, "that's the whole point"; then one pick for both modes shown
+  as its dark-mode mirror, with a Text color and cards in the background,
+  until the next asked for each mode's own and for the cards to be the
+  foreground.) Each mode is one group — its label and its three colors,
+  then its panel — while the rail keeps the intensity, which applies to
+  both. The preview colors aren't exported, but the link keeps them; the
+  site's fixed `preview-*` panel tokens are gone. (The pickers sat in the
+  rail, apart from what they colored, until a review asked for them in
+  the card.) The dark variant also raises opacity ×1.8 — shadows need more
   contrast on dark surfaces). **Motion** (durations and easings) was
   dropped 2026-11-28, as not doing much good yet: gone from the page, the
   CSS, the tokens, and the Figma paste. Engine emitters (consumed by the
   Export section): `toCss` (`:root` plus a dark elevation override) and
   `foundationsTokensObject` (DTCG: px dimensions, `shadow` composites under
-  `light`/`dark`). In the link it's the `radius`, `radii`, `border`,
-  `borders`, `shadow-intensity`, and `shadow-color` fields (plus the
-  read-only `border-sizes`).
+  `light`/`dark`), each leaving out the parts that are off. In the link
+  it's the `details`, `radius`, `radii`, `border`, `borders`,
+  `shadow-intensity`, and `shadow-color` fields (plus the read-only
+  `border-sizes`).
   `decodeFoundations` still reads every pre-format-2 `f=` segment,
   ignoring what the system no longer has: 6 parts (four numbers, the light
   shadow hex, then the dark one — the last written), 9 parts (three
@@ -849,12 +936,21 @@ the live page reflects the merged commit before calling anything fixed.
   what's typed, commits only a name that passes, says why in a note when
   it can't, and snaps back on blur. **Adding** happens at the ends only
   (`addSmaller` / `addLarger`): the new stop keeps the ladder's own step
-  (×1.5 at the top of the space scale, ×2 on radii) and takes the next
+  (×1.5 at the top of the space scale), rounded to a whole multiple when
+  the two stops it steps from are whole — so a ladder on a 4px base stays
+  on the 4px grid (Material 3's corners go 28 → 48, not the ×1.75 step's
+  49) — and takes the next
   T-shirt name (`3xl` → `4xl`, `sm` → `xs`), the next number on a
   numbered ladder (`24` → `36`), or a free `size-N`; nothing goes below a
-  0× stop. There's no insert-in-the-middle; a multiplier that isn't larger
-  than the one above gets a "Not larger than …" note rather than being
-  reordered under the cursor. Rows are keyed by position, so each field
+  0× stop. There's no insert-in-the-middle. **A ladder can't be pushed past
+  what makes sense**: a multiplier field (`StopMultiplier`) commits only a
+  value between its neighbours ("Not larger than …" / "Not smaller than
+  …") and not under the ladder's **floor** — the least a stop can come to
+  on its base (`stopFloorProblem`): `SPACE_FLOOR` and `RADIUS_FLOOR` 1px,
+  `BORDER_FLOOR` a 0.5px hairline. "Add smaller" stops before the floor
+  (it used to halve a border down to 0px), and a base field refuses a base
+  that would take the smallest stop under it (`baseFloorProblem`). The last
+  stop can't be removed. Rows are keyed by position, so each field
   resyncs to its row when a stop is added above it. **Presets** are a
   menu above the table, showing **Custom** once the ladder matches none.
   At most `MAX_STOPS` (16). The notes' words are `black-400` (the
@@ -912,8 +1008,8 @@ the live page reflects the merged commit before calling anything fixed.
   (`green-200/600/800`, `blue-100`, `red-700`) get dark-legible overrides.
   **Static tokens that never flip:** `accent`/`accent-ink` (see below), the
   brand `blue-*` ramp, `red-50/500`, `code-bg`/`code-fg` (the export
-  terminal), and the `preview-*` panels (the elevation preview needs an
-  always-light and an always-dark surface). No `.dark` class, no toggle — the
+  terminal). (The elevation preview's light and dark panels were fixed
+  `preview-*` tokens; they take the user's own colors now.) No `.dark` class, no toggle — the
   OS preference decides, so **both schemes are live for real visitors even
   though there's no in-app switch**. CVD filters apply on top unchanged.
 - **Interaction accent** — `--color-accent` (`#FFDA47`, the favicon's yellow)

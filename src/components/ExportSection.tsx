@@ -98,9 +98,17 @@ const ExportSection: React.FC<{
 			zipFiles(tokenFiles.map((f) => ({ path: f.path, contents: f.json })))
 		)
 
-	const collections = FIGMA_COLLECTIONS.map(
-		(c) => `${c.name} (${c.modes.map((m) => m.name).join(', ')})`
-	).join(', ')
+	// The collections the zip really holds: Base goes when every detail
+	// part is off.
+	const collections = FIGMA_COLLECTIONS.flatMap((c) => {
+		const modes = tokenFiles.filter((f) => f.collection === c.name)
+		return modes.length > 0
+			? [`${c.name} (${modes.map((f) => f.mode).join(', ')})`]
+			: []
+	})
+	const count = ['One collection', 'Two collections', 'Three collections'][
+		collections.length - 1
+	]
 	const unsupported = FIGMA_UNSUPPORTED.map((u) => u.label).join(' or ')
 
 	return (
@@ -114,7 +122,7 @@ const ExportSection: React.FC<{
 			<ul className='max-w-4xl divide-y divide-black-50 border-b border-black-50 mb-2xs'>
 				<ExportRow
 					title='Variables'
-					description={`Three collections, one file per mode: ${collections}.`}
+					description={`${count}, one file per mode: ${collections.join(', ')}.`}
 					actions={
 						<button
 							type='button'
@@ -126,18 +134,20 @@ const ExportSection: React.FC<{
 						</button>
 					}
 				/>
-				<ExportRow
-					title='Shadows'
-					description={`Figma has no variables for ${unsupported.toLowerCase()}. Paste these as layers, then make effect styles.`}
-					actions={
-						<CopyButton
-							label='Copy shadows'
-							onCopy={(done) =>
-								copySvg(foundationsToSvg(system.foundations), done)
-							}
-						/>
-					}
-				/>
+				{system.foundations.elevationOn && (
+					<ExportRow
+						title='Shadows'
+						description={`Figma has no variables for ${unsupported.toLowerCase()}. Paste these as layers, then make effect styles.`}
+						actions={
+							<CopyButton
+								label='Copy shadows'
+								onCopy={(done) =>
+									copySvg(foundationsToSvg(system.foundations), done)
+								}
+							/>
+						}
+					/>
+				)}
 			</ul>
 			<MoreInfo summary='How to import into Figma'>
 				<ol className='list-decimal pl-s space-y-3xs'>

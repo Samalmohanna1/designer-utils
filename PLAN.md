@@ -97,6 +97,14 @@ look is over the top, and the bottom bar could do more.
   from the page and from every export (no `--font-*`, no `@import`, no
   `fontFamily` tokens); old links/autosaves with stacks still open. In git
   history (`feature/clarity-copy`) if it returns.
+- **Defaults follow Material 3 (2026-11-28)** — "match industry standard
+  … Google's Material 3 … the standard 4px system". Mobile is Material's
+  values (16px body; spacing 4–96px on its 4px grid; corners 4 8 12 16 28);
+  desktop grows to a 20px body and twice the spacing (8–192px, still on the
+  grid). Format 3 links carry them; format 2 links still open with the old
+  defaults they were written against. Then (2026-11-29) "mobile unit
+  should by default be 8px … same with the mobile gutter": mobile spacing
+  is 2–48px and the mobile gutter 8px, desktop unchanged.
 - **Fluid on/off dropped (2026-11-28)** — "the whole point of this system
   is to show how the system scales from mobile to desktop". Type and space
   always have a mobile and a desktop value, and always export as the
@@ -139,7 +147,8 @@ look is over the top, and the bottom bar could do more.
       intro says mobile/desktop become Figma modes. Pairs explained in one
       line ("grows from one size on mobile to the next on desktop").
 - [x] Previews (space, radii, motion) in the user's own primary color, not
-      the site blue. (The first scale's base color.)
+      the site blue. (The first scale's base color. Reversed in the sixth
+      review round: they draw in the site's accent yellow, outlined.)
 - [x] Elevation: palette swatches move into a "Pick from palette" popover;
       larger preview cards so a tint is actually visible at 8–25% alpha.
       (A per-mode disclosure, folded by default.)
@@ -220,6 +229,41 @@ look is over the top, and the bottom bar could do more.
       the intensity); the step digits are trimmed to their cap height
       (`trim-to-caps`) with no letter-spacing, measured centered within
       0.4px in Chromium, Firefox, and WebKit.
+- [x] Fifth review round (2026-11-28): "there's no way the content width
+      can be 1456 with a 32 gutter and the max width is 1440 — there should
+      be a math check". `Field` now commits only values within its min/max
+      that pass a section's `check`, and says why otherwise; the grid
+      refuses a container wider than the desktop screen and gutters or
+      columns with no room left; the bar refuses a mobile width at or past
+      desktop. The grid math never draws a container wider than its screen.
+- [x] Sixth review round (2026-11-28): "the site's accent is yellow, what
+      if we keep it", "rename foundations to details, and make them all
+      optional", "I shouldn't be allowed to break border widths or any of
+      these steps", "elevation should let me change the bg and fg". The
+      previews draw in the accent, outlined; the section is Details, each
+      part with an Include switch that drops it from every export; a ladder
+      refuses an out-of-order multiple or a stop under its floor (1px, a
+      0.5px hairline for borders) and Add smaller stops there; each
+      elevation preview draws on a background and a text color picked from
+      the palette ("that's the whole point"), one shade each for both
+      modes, mirrored in dark as the CSS has it; short number fields drop
+      their spin buttons, which clipped 0.25 to "0.2".
+- [x] Seventh review round (2026-11-29): "the defaults are bad, and the
+      drop down that lists all colors takes up too much space and looks
+      overwhelming". The elevation preview starts on the palette's most
+      neutral scale (its 50 behind, its 900 as text) rather than the
+      first, which is usually the brand color; every elevation color
+      (background, text, each shadow) opens one compact grid floating
+      over the preview, a row per scale, closed by a pick, Esc, or a click
+      away, with the shadow's custom hex under the swatches.
+- [x] Eighth review round (2026-11-29): "light and dark should be able to
+      have different bg and fg", "why are the cards the same color of the
+      bg? That should be fg", "text color should auto adapt", "mobile unit
+      should by default be 8px … same with the mobile gutter". Each mode
+      picks its own background and foreground (the cards), on the neutral
+      scale until picked (light 100/50, dark 900/800); the cards' numbers
+      take black or white as the palette swatches do; the mobile space
+      unit and gutter are 8px.
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 

@@ -67,6 +67,16 @@ export const CONTROL_HEIGHT = 'h-9'
 export const inputClass = (size: 'sm' | 'md' = 'md'): string =>
 	`${size === 'sm' ? 'h-8' : CONTROL_HEIGHT} px-xs border border-black-100 rounded-sm bg-cream-50 text-step--2 focus:outline-hidden focus:ring-2 focus:ring-blue-600`
 
+// A number field without the browser's spin buttons, which take the room a
+// short field needs for its value (0.25 showed as "0.2"). The arrow keys
+// still step it.
+export const NO_SPIN =
+	'[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
+
+// A narrow number field (a ladder's multiplier): the sm input height, with
+// less padding than inputClass and no spin buttons.
+export const NARROW_NUMBER = `h-8 px-2xs border border-black-100 rounded-sm bg-cream-50 text-step--2 font-mono tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-600 ${NO_SPIN}`
+
 export const buttonClass = (
 	variant: ButtonVariant,
 	size: ButtonSize = 'sm'

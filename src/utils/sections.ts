@@ -7,7 +7,9 @@ export const SECTIONS = [
 	{ id: 'colors', label: 'Color scales' },
 	{ id: 'type', label: 'Type scale' },
 	{ id: 'space', label: 'Space & grid' },
-	{ id: 'foundations', label: 'Foundations' },
+	// "Foundations" until a review asked for "Details": the id stays, for
+	// the /foundations redirect and the link's state.
+	{ id: 'foundations', label: 'Details' },
 	{ id: 'export', label: 'Export' },
 ] as const
 

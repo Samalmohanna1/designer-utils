@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { buttonClass, inputClass } from './buttonStyles'
+import { NARROW_NUMBER, buttonClass, inputClass } from './buttonStyles'
+import FieldNote from './FieldNote'
 import { CLOSE_PATH } from './icons'
 import { sanitizeName } from '../utils/typeScale'
 import {
@@ -17,29 +18,9 @@ import {
 const HEAD =
 	'pb-3xs pr-2xs text-left align-bottom text-step--2 font-roboto-condensed font-normal uppercase tracking-tight text-black-400'
 const CELL = 'py-3xs pr-2xs align-middle'
-// A field's warning: the words in black-400 (the notice red only makes AA
-// as text on the canvas), the state in the notice-colored icon and border.
+// A field that won't take what's typed: its border in the notice color (the
+// words are in a FieldNote).
 const INVALID = 'aria-[invalid=true]:border-notice'
-
-const Note: React.FC<{ id: string; children: React.ReactNode }> = ({
-	id,
-	children,
-}) => (
-	<p
-		id={id}
-		className='mt-3xs flex items-start gap-3xs text-step--2 leading-snug text-black-400'
-	>
-		<svg
-			xmlns='http://www.w3.org/2000/svg'
-			viewBox='0 0 512 512'
-			aria-hidden='true'
-			className='w-3 h-3 mt-[0.2em] shrink-0 fill-notice'
-		>
-			<path d='M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24V264c0 13.3-10.7 24-24 24s-24-10.7-24-24V152c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z' />
-		</svg>
-		{children}
-	</p>
-)
 
 // A row every system has and nobody edits (a radius's none and full).
 export interface FixedRow {
@@ -81,7 +62,51 @@ const StopName: React.FC<{
 				onBlur={() => setDraft(value)}
 				className={`${inputClass('sm')} ${INVALID} w-20 font-mono`}
 			/>
-			{error && <Note id={`${id}-error`}>{error}</Note>}
+			{error && <FieldNote id={`${id}-error`}>{error}</FieldNote>}
+		</>
+	)
+}
+
+// One stop's multiple of the base. Like the name, the field shows what's
+// typed but commits only a multiple that makes sense — larger than the stop
+// above, smaller than the one below, and not under the ladder's floor — and
+// says why otherwise; leaving the field puts the last good one back. (It
+// used to commit anything and only note an out-of-order one, so a ladder
+// could be typed into an order, or a size, that meant nothing.)
+const StopMultiplier: React.FC<{
+	id: string
+	label: string
+	value: number
+	problem: (multiplier: number) => string | null
+	onChange: (multiplier: number) => void
+}> = ({ id, label, value, problem, onChange }) => {
+	const [draft, setDraft] = useState(String(value))
+	useEffect(() => {
+		setDraft((d) => (parseFloat(d) === value ? d : String(value)))
+	}, [value])
+	const typed = parseFloat(draft)
+	const error = Number.isNaN(typed) || typed === value ? null : problem(typed)
+	return (
+		<>
+			<input
+				id={id}
+				type='number'
+				inputMode='decimal'
+				min={0}
+				step='any'
+				value={draft}
+				aria-label={label}
+				aria-invalid={error ? true : undefined}
+				aria-describedby={error ? `${id}-note` : undefined}
+				onChange={(e) => {
+					setDraft(e.target.value)
+					const v = parseFloat(e.target.value)
+					if (!Number.isNaN(v) && v !== value && !problem(v)) onChange(v)
+				}}
+				onBlur={() => setDraft(String(value))}
+				className={`${NARROW_NUMBER} ${INVALID} w-20`}
+			/>
+			{error && <FieldNote id={`${id}-note`}>{error}</FieldNote>}
 		</>
 	)
 }
@@ -107,6 +132,10 @@ const LadderEditor: React.FC<{
 	// Any further reason stop `index` can't be called `name` (space: a
 	// pair already has it).
 	nameCheck?: (name: string, index: number) => string | null
+	// Why a stop can't be this multiple of the base beyond its order: too
+	// small to draw (ladder.stopFloorProblem). Also keeps "Add smaller" from
+	// adding one.
+	stopCheck?: (multiplier: number) => string | null
 	multiplierHeader: string
 	valueHeaders: readonly string[]
 	// One <td> per value header.
@@ -122,6 +151,7 @@ const LadderEditor: React.FC<{
 	presets,
 	reserved = [],
 	nameCheck,
+	stopCheck,
 	multiplierHeader,
 	valueHeaders,
 	renderValues,
@@ -132,6 +162,17 @@ const LadderEditor: React.FC<{
 	const Noun = noun.charAt(0).toUpperCase() + noun.slice(1)
 	const setStop = (index: number, next: LadderStop) =>
 		onChange(stops.map((s, i) => (i === index ? next : s)))
+	const multiplierProblem = (index: number, v: number): string | null => {
+		const above = stops[index - 1]
+		const below = stops[index + 1]
+		if (above && v <= above.multiplier) return `Not larger than ${above.name}`
+		if (below && v >= below.multiplier) return `Not smaller than ${below.name}`
+		return v <= 0 ? 'Larger than 0' : (stopCheck?.(v) ?? null)
+	}
+	const smaller = addSmaller(stops, reserved)
+	const larger = addLarger(stops, reserved)
+	const canSmaller = canAddSmaller(stops) && !stopCheck?.(smaller[0].multiplier)
+	const canLarger = canAddLarger(stops) && !stopCheck?.(larger[larger.length - 1].multiplier)
 
 	const fixed = (row: FixedRow) => (
 		<tr>
@@ -181,7 +222,7 @@ const LadderEditor: React.FC<{
 						<th scope='col' className={`${HEAD} w-[5.75rem]`}>
 							Name
 						</th>
-						<th scope='col' className={`${HEAD} w-[5.25rem]`}>
+						<th scope='col' className={`${HEAD} w-[5.75rem]`}>
 							{multiplierHeader}
 						</th>
 						{valueHeaders.map((h) => (
@@ -199,75 +240,52 @@ const LadderEditor: React.FC<{
 					{/* Keyed by position: a stop's name is what's being edited, so
 					    it can't be the key; each field resyncs to its row's value
 					    when a stop is added above it. */}
-					{stops.map((stop, i) => {
-						const above = stops[i - 1]
-						const outOfOrder = !!above && stop.multiplier <= above.multiplier
-						const multiplierId = `${id}-multiplier-${i}`
-						return (
-							<tr key={i}>
-								<td className={CELL}>
-									<StopName
-										id={`${id}-name-${i}`}
-										label={`${Noun} ${i + 1} name`}
-										value={stop.name}
-										problem={(name) =>
-											nameProblem(name, stops, i, reserved) ??
-											nameCheck?.(name, i) ??
-											null
-										}
-										onChange={(name) => setStop(i, { ...stop, name })}
-									/>
-								</td>
-								<td className={CELL}>
-									<input
-										id={multiplierId}
-										type='number'
-										inputMode='decimal'
-										min={0}
-										step='any'
-										value={stop.multiplier}
-										aria-label={`${Noun} ${i + 1} multiplier`}
-										aria-invalid={outOfOrder ? true : undefined}
-										aria-describedby={
-											outOfOrder ? `${multiplierId}-note` : undefined
-										}
-										onChange={(e) => {
-											const v = parseFloat(e.target.value)
-											if (Number.isFinite(v) && v >= 0) {
-												setStop(i, { ...stop, multiplier: v })
-											}
-										}}
-										className={`${inputClass('sm')} ${INVALID} w-18 font-mono tabular-nums`}
-									/>
-									{outOfOrder && (
-										<Note id={`${multiplierId}-note`}>
-											Not larger than {above.name}
-										</Note>
-									)}
-								</td>
-								{renderValues(stop, i)}
-								<td className={CELL}>
-									<button
-										type='button'
-										onClick={() => onChange(stops.filter((_, j) => j !== i))}
-										disabled={stops.length === 1}
-										aria-label={`Remove ${stop.name}`}
-										title={`Remove ${stop.name}`}
-										className={buttonClass('ghost', 'icon')}
+					{stops.map((stop, i) => (
+						<tr key={i}>
+							<td className={CELL}>
+								<StopName
+									id={`${id}-name-${i}`}
+									label={`${Noun} ${i + 1} name`}
+									value={stop.name}
+									problem={(name) =>
+										nameProblem(name, stops, i, reserved) ??
+										nameCheck?.(name, i) ??
+										null
+									}
+									onChange={(name) => setStop(i, { ...stop, name })}
+								/>
+							</td>
+							<td className={CELL}>
+								<StopMultiplier
+									id={`${id}-multiplier-${i}`}
+									label={`${Noun} ${i + 1} multiplier`}
+									value={stop.multiplier}
+									problem={(v) => multiplierProblem(i, v)}
+									onChange={(multiplier) => setStop(i, { ...stop, multiplier })}
+								/>
+							</td>
+							{renderValues(stop, i)}
+							<td className={CELL}>
+								<button
+									type='button'
+									onClick={() => onChange(stops.filter((_, j) => j !== i))}
+									disabled={stops.length === 1}
+									aria-label={`Remove ${stop.name}`}
+									title={`Remove ${stop.name}`}
+									className={buttonClass('ghost', 'icon')}
+								>
+									<svg
+										xmlns='http://www.w3.org/2000/svg'
+										viewBox='0 0 384 512'
+										aria-hidden='true'
+										className='w-3 h-3 fill-current'
 									>
-										<svg
-											xmlns='http://www.w3.org/2000/svg'
-											viewBox='0 0 384 512'
-											aria-hidden='true'
-											className='w-3 h-3 fill-current'
-										>
-											<path d={CLOSE_PATH} />
-										</svg>
-									</button>
-								</td>
-							</tr>
-						)
-					})}
+										<path d={CLOSE_PATH} />
+									</svg>
+								</button>
+							</td>
+						</tr>
+					))}
 					{fixedEnd && fixed(fixedEnd)}
 				</tbody>
 			</table>
@@ -275,16 +293,16 @@ const LadderEditor: React.FC<{
 			<div className='flex flex-wrap gap-2xs'>
 				<button
 					type='button'
-					onClick={() => onChange(addSmaller(stops, reserved))}
-					disabled={!canAddSmaller(stops)}
+					onClick={() => onChange(smaller)}
+					disabled={!canSmaller}
 					className={buttonClass('secondary')}
 				>
 					Add smaller<span className='sr-only'> {noun}</span>
 				</button>
 				<button
 					type='button'
-					onClick={() => onChange(addLarger(stops, reserved))}
-					disabled={!canAddLarger(stops)}
+					onClick={() => onChange(larger)}
+					disabled={!canLarger}
 					className={buttonClass('secondary')}
 				>
 					Add larger<span className='sr-only'> {noun}</span>

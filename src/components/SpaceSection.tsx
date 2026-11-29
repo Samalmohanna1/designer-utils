@@ -1,19 +1,28 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
+import FieldNote from './FieldNote'
 import LadderEditor from './LadderEditor'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
 import { buttonClass, inputClass } from './buttonStyles'
 import { CLOSE_PATH } from './icons'
+import { GUTTER_HATCH, PREVIEW_SHAPE } from './previewStyles'
 import { pxToRem } from '../utils/typeScale'
-import type { Ladder } from '../utils/ladder'
+import {
+	baseFloorProblem,
+	stopFloorProblem,
+	type Ladder,
+} from '../utils/ladder'
 import {
 	MAX_CUSTOM_PAIRS,
+	SPACE_FLOOR,
 	SPACE_PRESETS,
 	generateSpaceSizes,
 	generateSpacePairs,
 	computeGrid,
+	containerProblem,
+	gridRoomProblem,
 	pairLabel,
 	pairSpecs,
 	pairsAfterLadderChange,
@@ -30,15 +39,13 @@ const CANVAS_LABEL =
 	'text-step--2 font-roboto-condensed font-bold uppercase tracking-tight mb-2xs'
 
 // The space & grid section: state lives in DesignSystemApp; viewport anchors
-// come from the shared viewport control. `previewColor` is the user's first
-// scale, so the previews show their system rather than the site's blue.
+// come from the shared viewport control.
 const SpaceSection: React.FC<{
 	space: SpaceConfig
 	grid: GridConfig
-	previewColor: string
 	onSpaceChange: (next: SpaceConfig) => void
 	onGridChange: (next: GridConfig) => void
-}> = ({ space, grid, previewColor, onSpaceChange, onGridChange }) => {
+}> = ({ space, grid, onSpaceChange, onGridChange }) => {
 	const setSpaceField = <K extends keyof SpaceConfig>(
 		key: K,
 		value: SpaceConfig[K]
@@ -51,6 +58,7 @@ const SpaceSection: React.FC<{
 	const sizes = useMemo(() => generateSpaceSizes(space), [space])
 	const pairs = useMemo(() => generateSpacePairs(space), [space])
 	const gridResult = useMemo(() => computeGrid(grid), [grid])
+	const roomProblem = gridRoomProblem(grid)
 
 	// Largest size's max, to scale the preview swatches proportionally.
 	const maxPreview = Math.max(1, ...sizes.map((s) => s.maxSize))
@@ -133,6 +141,9 @@ const SpaceSection: React.FC<{
 									`The 1× size at ${space.minViewport}px. Every size is a multiple of it.`
 								)
 							}
+							check={(v) =>
+								baseFloorProblem(space.sizes, Math.min(v, space.maxBase), SPACE_FLOOR)
+							}
 							onChange={(v) => setSpaceField('minBase', v)}
 						/>
 						<Field
@@ -142,6 +153,9 @@ const SpaceSection: React.FC<{
 							min={1}
 							value={space.maxBase}
 							hint={`Grows to this by ${space.maxViewport}px. Match mobile for fixed spacing.`}
+							check={(v) =>
+								baseFloorProblem(space.sizes, Math.min(space.minBase, v), SPACE_FLOOR)
+							}
 							onChange={(v) => setSpaceField('maxBase', v)}
 						/>
 					</>
@@ -157,13 +171,15 @@ const SpaceSection: React.FC<{
 						onChange={setSizes}
 						presets={SPACE_PRESETS}
 						nameCheck={sizeNameCheck}
+						stopCheck={(m) =>
+							stopFloorProblem(m, Math.min(space.minBase, space.maxBase), SPACE_FLOOR)
+						}
 						multiplierHeader={`× ${unitName ?? 'unit'}`}
 						valueHeaders={['Mobile', 'Desktop']}
 						renderValues={(_, i) => (
 							<SizeCells
 								size={sizes[i]}
 								maxPreview={maxPreview}
-								color={previewColor}
 							/>
 						)}
 					/>
@@ -190,7 +206,6 @@ const SpaceSection: React.FC<{
 							<PairRow
 								key={p.label}
 								pair={p}
-								color={previewColor}
 								onRemove={p.custom ? () => removePair(p) : undefined}
 							/>
 						))}
@@ -222,7 +237,12 @@ const SpaceSection: React.FC<{
 								unit='px'
 								min={0}
 								value={grid.containerMax}
-								hint='The container stops growing here.'
+								hint={
+									grid.containerMax > grid.maxViewport
+										? `Wider than the desktop screen, so there it fills the ${grid.maxViewport}px.`
+										: 'The container stops growing here.'
+								}
+								check={(v) => containerProblem(grid, v)}
 								onChange={(v) => setGridField('containerMax', v)}
 							/>
 							<div className='grid grid-cols-2 gap-2xs'>
@@ -232,6 +252,7 @@ const SpaceSection: React.FC<{
 									unit='px'
 									min={0}
 									value={grid.minGutter}
+									check={(v) => gridRoomProblem({ ...grid, minGutter: v })}
 									onChange={(v) => setGridField('minGutter', v)}
 								/>
 								<Field
@@ -240,6 +261,7 @@ const SpaceSection: React.FC<{
 									unit='px'
 									min={0}
 									value={grid.maxGutter}
+									check={(v) => gridRoomProblem({ ...grid, maxGutter: v })}
 									onChange={(v) => setGridField('maxGutter', v)}
 								/>
 							</div>
@@ -253,11 +275,22 @@ const SpaceSection: React.FC<{
 									min={1}
 									step={1}
 									value={grid.columns}
+									check={(v) =>
+										gridRoomProblem({ ...grid, columns: Math.round(v) })
+									}
 									onChange={(v) =>
 										setGridField('columns', Math.max(1, Math.round(v)))
 									}
 								/>
 							</div>
+							{/* The fields refuse a grid with no room for its columns,
+							    but the screen widths, or an old link, can still
+							    leave one. */}
+							{roomProblem && (
+								<FieldNote id='grid-problem'>
+									{roomProblem}. Narrow the gutters, or use fewer columns.
+								</FieldNote>
+							)}
 							<fieldset>
 								<legend className='text-step--2 font-roboto-condensed font-bold mb-3xs'>
 									Round the mobile column to whole pixels
@@ -294,7 +327,6 @@ const SpaceSection: React.FC<{
 							}
 							columns={gridResult.columns}
 							scaleTo={diagramScale}
-							color={previewColor}
 						/>
 						<ColumnDiagram
 							screen='Desktop'
@@ -303,20 +335,14 @@ const SpaceSection: React.FC<{
 							column={gridResult.maxColumn}
 							columns={gridResult.columns}
 							scaleTo={diagramScale}
-							color={previewColor}
 						/>
-						<DiagramKey color={previewColor} />
+						<DiagramKey />
 					</div>
 				</SplitLayout>
 			</div>
 		</>
 	)
 }
-
-// The gutter's fill: a hatch of the preview color, so gutters read as space
-// between the solid columns rather than as more columns.
-const gutterFill = (color: string): string =>
-	`repeating-linear-gradient(135deg, color-mix(in srgb, ${color} 45%, transparent) 0 2px, transparent 2px 6px)`
 
 // One screen's grid, drawn to the shared scale: a hatched gutter at each
 // edge and between columns, and solid columns as tall as a page section,
@@ -330,7 +356,6 @@ const ColumnDiagram: React.FC<{
 	roundedColumn?: number
 	columns: number
 	scaleTo: number
-	color: string
 }> = ({
 	screen,
 	container,
@@ -339,14 +364,15 @@ const ColumnDiagram: React.FC<{
 	roundedColumn,
 	columns,
 	scaleTo,
-	color,
 }) => {
-	const share = (n: number) => `${(n / Math.max(container, 1)) * 100}%`
+	// A grid with no room (see gridRoomProblem) draws empty columns rather
+	// than negative widths.
+	const share = (n: number) => `${(Math.max(0, n) / Math.max(container, 1)) * 100}%`
 	const gutterBox = (key: string) => (
 		<span
 			key={key}
 			className='h-full shrink-0'
-			style={{ width: share(gutter), backgroundImage: gutterFill(color) }}
+			style={{ width: share(gutter), backgroundImage: GUTTER_HATCH }}
 		/>
 	)
 	return (
@@ -370,8 +396,8 @@ const ColumnDiagram: React.FC<{
 				{Array.from({ length: columns }, (_, i) => [
 					<span
 						key={`col-${i}`}
-						className='h-full min-w-px'
-						style={{ width: share(column), backgroundColor: color }}
+						className='h-full min-w-px bg-accent'
+						style={{ width: share(column) }}
 					/>,
 					gutterBox(`gutter-${i}`),
 				])}
@@ -381,21 +407,17 @@ const ColumnDiagram: React.FC<{
 }
 
 // What the two fills mean.
-const DiagramKey: React.FC<{ color: string }> = ({ color }) => (
+const DiagramKey: React.FC = () => (
 	<p className='flex flex-wrap gap-s text-step--2'>
 		<span className='inline-flex items-center gap-3xs'>
-			<span
-				aria-hidden='true'
-				className='w-3 h-3 rounded-xs'
-				style={{ backgroundColor: color }}
-			/>
+			<span aria-hidden='true' className={`w-3 h-3 rounded-xs ${PREVIEW_SHAPE}`} />
 			Column
 		</span>
 		<span className='inline-flex items-center gap-3xs'>
 			<span
 				aria-hidden='true'
-				className='w-3 h-3 rounded-xs border border-black-100'
-				style={{ backgroundImage: gutterFill(color) }}
+				className='w-3 h-3 rounded-xs border border-black-400'
+				style={{ backgroundImage: GUTTER_HATCH }}
 			/>
 			Gutter
 		</span>
@@ -407,9 +429,8 @@ const DiagramKey: React.FC<{ color: string }> = ({ color }) => (
 // blocks capped so the bar can't overflow on narrow screens or large bases).
 const PairRow: React.FC<{
 	pair: SpacePair
-	color: string
 	onRemove?: () => void
-}> = ({ pair, color, onRemove }) => (
+}> = ({ pair, onRemove }) => (
 	<li className='space-y-3xs'>
 		<div className='flex min-h-8 items-center justify-between gap-2xs text-step--2'>
 			<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
@@ -441,24 +462,13 @@ const PairRow: React.FC<{
 		</div>
 		<div className='flex items-center overflow-hidden'>
 			<span
-				className='h-6 rounded-xs shrink-0'
-				style={{
-					width: `${Math.min(pair.minSize, 96)}px`,
-					backgroundColor: color,
-				}}
+				className={`h-6 rounded-xs shrink-0 ${PREVIEW_SHAPE}`}
+				style={{ width: `${Math.min(pair.minSize, 96)}px` }}
 			/>
+			<span className='h-0.5 grow min-w-[12px] bg-black-400' />
 			<span
-				className='h-3 grow min-w-[12px]'
-				style={{
-					backgroundColor: `color-mix(in srgb, ${color} 40%, transparent)`,
-				}}
-			/>
-			<span
-				className='h-6 rounded-xs shrink-0'
-				style={{
-					width: `${Math.min(pair.maxSize, 96)}px`,
-					backgroundColor: color,
-				}}
+				className={`h-6 rounded-xs shrink-0 ${PREVIEW_SHAPE}`}
+				style={{ width: `${Math.min(pair.maxSize, 96)}px` }}
 			/>
 		</div>
 	</li>
@@ -542,8 +552,7 @@ const PairAdder: React.FC<{
 const SizeCells: React.FC<{
 	size: SpaceSize
 	maxPreview: number
-	color: string
-}> = ({ size, maxPreview, color }) => {
+}> = ({ size, maxPreview }) => {
 	const cap = 120 // px ceiling for the largest swatch
 	const scale = (n: number) => Math.min(n, (n / maxPreview) * cap)
 	return (
@@ -556,8 +565,8 @@ const SizeCells: React.FC<{
 							<span className='hidden sm:inline'> · {pxToRem(n)}</span>
 						</span>
 						<span
-							className='block max-w-full aspect-square rounded-xs'
-							style={{ width: `${scale(n)}px`, backgroundColor: color }}
+							className={`block max-w-full aspect-square rounded-xs ${PREVIEW_SHAPE}`}
+							style={{ width: `${scale(n)}px` }}
 						/>
 					</div>
 				</td>

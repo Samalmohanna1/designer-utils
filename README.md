@@ -18,24 +18,28 @@ variables, a CSS file, and a Markdown style guide:
 
 - **Color Scales** — everything below.
 - **Type Scales** — set a body size and modular-scale ratio for mobile and
-  desktop, and preview every step at any screen width in between.
+  desktop, and preview every step at any screen width in between. The
+  defaults start from Material 3: a 16px body on mobile, 20px on desktop.
 - **Space & Grid** — a fluid spacing scale and a matching column grid, with
   px and rem readouts. The sizes are yours to name and size: T-shirt 3xs–3xl
-  on an 8pt grid by default (or numbered 1–24), with sizes added at either
+  on an 8px mobile unit and 32px desktop one by default (or numbered 1–24), with sizes added at either
   end, renamed, re-sized, or removed right in the table. Pairs grow from one
   size on mobile to a larger one on desktop: every size to the next one up
   (a toggle), plus any pairs you add yourself.
-- **Foundations** — the rest of the token layers: corner radii and border
-  widths, each an editable ladder like the spacing (radii always keep
-  `none` and `full`), and a 5-level elevation ramp where light and dark
-  each take their own shadow color, from any shade of your palette.
+- **Details** — the rest of the token layers, each one optional (switch
+  off what your system doesn't use, and it leaves every export): corner
+  radii and border widths, each an editable ladder like the spacing (radii
+  always keep `none` and `full`), and a 5-level elevation ramp where light
+  and dark each take their own shadow color from any shade of your
+  palette (or any hex), previewed per mode on a background and cards
+  from your palette (its most neutral colors until you pick).
 - **Export** — your whole system, live as you edit, as a list of files.
   **For Figma:** variable files for Figma's native importer, one `.json` per
   mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style
   guide of the whole system, each with Preview / Copy / Download.
 
 Everything you set, the variable prefix included, lives in the URL hash
-(`#v=2&colors=…&screens=…&prefix=…`: named fields, defaults left out), so a
+(`#v=3&colors=…&screens=…&prefix=…`: named fields, defaults left out), so a
 shared link reopens your exact system; older links (`#p=…&t=…`, and the
 per-tool `/type#t=…`) still open.
 The nav along the top jumps between sections; a bar along the bottom holds
@@ -116,7 +120,7 @@ The CSS row also picks how colors are written: **Hex**, **HSL**, or **RGB**.
 ### 🔗 Share, save & undo
 
 -   Your whole system, and the variable prefix, lives in the URL hash
-    (`#v=2&colors=…&prefix=…&ratio=…`: one named field per setting you
+    (`#v=3&colors=…&prefix=…&ratio=…`: one named field per setting you
     changed), so editing updates the link live and a shared link reopens
     the exact state, names included. **Share** in the bar copies it. The
     same string is autosaved to `localStorage` (the bar says **Saved**) —

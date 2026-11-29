@@ -1,19 +1,25 @@
 // The share link and the autosave: the whole system as one string, which
 // the URL hash and localStorage both hold.
 //
-// Format 2 is named fields, each omitted while it matches the default:
+// Format 2 and on are named fields, each omitted while it matches the
+// default:
 //
-//   v=2&colors=blue:5799DB,red:E11D48&screens=360,1280&prefix=brand&ratio=1.2,1.333
+//   v=3&colors=blue:5799DB,red:E11D48&screens=360,1280&prefix=brand&ratio=1.2,1.333
 //
 // So an untouched system is the empty string, a small edit is a short link,
 // and a later field (a custom ladder, say) is one more name that older links
-// simply lack. `v` changes only when a field's meaning does. Anything
-// without a `v` is the format before it — one positional segment per
-// section (`p=…&t=…&s=…&f=…`), and one autosave key per section — which
-// still decodes through the engines' legacy decoders.
+// simply lack. `v` changes only when a field's meaning does — and a field
+// that's left out means its default, so changing a default is a new
+// version too. Version 3 (2026-11-28) is version 2's fields over the
+// Material 3 defaults; a version 2 link still reads over the defaults it
+// was written against. Anything without a `v` is the format before both —
+// one positional segment per section (`p=…&t=…&s=…&f=…`), and one autosave
+// key per section — which still decodes through the engines' legacy
+// decoders.
 
 import { colorUtils } from './colorUtils.ts'
 import {
+	DEFAULT_TYPE_BEFORE_M3,
 	DEFAULT_TYPE_CONFIG,
 	decodeConfig,
 	sanitizeName,
@@ -21,7 +27,9 @@ import {
 } from './typeScale.ts'
 import {
 	DEFAULT_GRID,
+	DEFAULT_GRID_BEFORE_M3,
 	DEFAULT_SPACE,
+	DEFAULT_SPACE_BEFORE_M3,
 	ROUND_MODES,
 	decodePairs,
 	decodeSpaceGrid,
@@ -30,15 +38,20 @@ import {
 } from './spaceScale.ts'
 import {
 	DEFAULT_FOUNDATIONS,
+	DEFAULT_FOUNDATIONS_BEFORE_M3,
+	DETAIL_PARTS,
 	RADIUS_ENDS,
 	bordersFromCount,
 	decodeFoundations,
+	partOn,
+	type ShadeRef,
+	type SurfaceKey,
 	saneFoundations,
 } from './foundations.ts'
 import { decodeLadder, encodeLadder } from './ladder.ts'
 import { defaultPalette, type SystemState } from './systemExport.ts'
 
-export const FORMAT_VERSION = 2
+export const FORMAT_VERSION = 3
 
 // What a link carries: the system, plus the variable prefix (so a teammate
 // who opens it exports the same names).
@@ -53,6 +66,16 @@ export const defaultSharedSystem = (): SharedSystem => ({
 	grid: DEFAULT_GRID,
 	foundations: DEFAULT_FOUNDATIONS,
 	prefix: '',
+})
+
+// The defaults that version 2, and the format before it, were written
+// against: what a value they leave out means.
+const defaultsBeforeM3 = (): SharedSystem => ({
+	...defaultSharedSystem(),
+	type: DEFAULT_TYPE_BEFORE_M3,
+	space: DEFAULT_SPACE_BEFORE_M3,
+	grid: DEFAULT_GRID_BEFORE_M3,
+	foundations: DEFAULT_FOUNDATIONS_BEFORE_M3,
 })
 
 // The one localStorage key the autosave writes.
@@ -87,6 +110,39 @@ const list = (...values: (number | string)[]): string => values.join(',')
 
 const HEX = /^[0-9A-F]{6}$/
 const bareHex = (hex: string): string => hex.replace('#', '').toUpperCase()
+
+// A palette shade as `scale-shade` (`0-50`): null unless the scale is one
+// the link's palette has and the shade is one every scale has.
+const shadeRef = (raw: string, s: SharedSystem): ShadeRef | null => {
+	const match = /^(\d+)-(\d+)$/.exec(raw.trim())
+	if (!match) return null
+	const scale = Number(match[1])
+	const shade = Number(match[2])
+	const shades: readonly number[] = colorUtils.shadeNumbers
+	return scale < s.palette.length && shades.includes(shade) ? { scale, shade } : null
+}
+// A preview color left on its default (null) is `auto`; undefined is a
+// value that can't be read.
+const writeShadeRef = (ref: ShadeRef | null): string =>
+	ref ? `${ref.scale}-${ref.shade}` : 'auto'
+const readShadeRef = (raw: string, s: SharedSystem): ShadeRef | null | undefined =>
+	raw.trim() === 'auto' ? null : (shadeRef(raw, s) ?? undefined)
+
+// One of the elevation preview's colors, light then dark: palette shades,
+// checked against the link's own palette (so after colors), or `auto`.
+const shadePair = (key: string, light: SurfaceKey, dark: SurfaceKey): Field => ({
+	key,
+	write: (s) =>
+		list(writeShadeRef(s.foundations[light]), writeShadeRef(s.foundations[dark])),
+	read: (raw, s) => {
+		const parts = raw.split(',')
+		if (parts.length !== 2) return null
+		const [lightRef, darkRef] = parts.map((p) => readShadeRef(p, s))
+		return lightRef !== undefined && darkRef !== undefined
+			? { ...s, foundations: { ...s.foundations, [light]: lightRef, [dark]: darkRef } }
+			: null
+	},
+})
 
 // In table order, which is the order they're written in.
 const FIELDS: Field[] = [
@@ -216,6 +272,28 @@ const FIELDS: Field[] = [
 		},
 	},
 	{
+		// The detail parts that are on, or none: each is optional.
+		key: 'details',
+		write: (s) =>
+			DETAIL_PARTS.filter((part) => partOn(s.foundations, part)).join(',') ||
+			'none',
+		read: (raw, s) => {
+			const on = raw === 'none' ? [] : raw.split(',')
+			if (!on.every((part) => DETAIL_PARTS.some((known) => known === part))) {
+				return null
+			}
+			return {
+				...s,
+				foundations: {
+					...s.foundations,
+					radiiOn: on.includes('radii'),
+					bordersOn: on.includes('borders'),
+					elevationOn: on.includes('elevation'),
+				},
+			}
+		},
+	},
+	{
 		key: 'radius',
 		write: (s) => list(s.foundations.radiusBase),
 		read: (raw, s) =>
@@ -291,19 +369,21 @@ const FIELDS: Field[] = [
 			}
 		},
 	},
+	shadePair('elevation-background', 'elevationBackground', 'elevationBackgroundDark'),
+	shadePair('elevation-foreground', 'elevationForeground', 'elevationForegroundDark'),
 ]
 
-const DEFAULT_VALUES = new Map(
-	FIELDS.map((f) => [f.key, f.write?.(defaultSharedSystem())])
-)
-
-export const encodeSystem = (state: SharedSystem): string => {
-	const fields = FIELDS.flatMap((f) => {
+// Every field whose value isn't the one in `defaults`, as `key=value`.
+const changedFields = (state: SharedSystem, defaults: SharedSystem): string[] =>
+	FIELDS.flatMap((f) => {
 		const value = f.write?.(state)
-		return value === undefined || value === DEFAULT_VALUES.get(f.key)
+		return value === undefined || value === f.write?.(defaults)
 			? []
 			: [`${f.key}=${value}`]
 	})
+
+export const encodeSystem = (state: SharedSystem): string => {
+	const fields = changedFields(state, defaultSharedSystem())
 	return fields.length > 0
 		? [`v=${FORMAT_VERSION}`, ...fields].join('&')
 		: ''
@@ -319,11 +399,15 @@ const uriDecoded = (raw: string): string => {
 	}
 }
 
-const fromFields = (params: Map<string, string>): SharedSystem =>
+// Each field in the link over the defaults it was written against.
+const fromFields = (
+	params: Map<string, string>,
+	defaults: SharedSystem
+): SharedSystem =>
 	FIELDS.reduce((s, f) => {
 		const raw = params.get(f.key)
 		return (raw !== undefined && f.read(uriDecoded(raw), s)) || s
-	}, defaultSharedSystem())
+	}, defaults)
 
 // --- Before format 2 ---
 // One positional segment per section, each the engine's legacy encoding.
@@ -339,21 +423,27 @@ const fromLegacy = (segments: Map<string, string>): SharedSystem | null => {
 	const spaceGrid = s ? decodeSpaceGrid(s) : null
 	const foundations = f ? decodeFoundations(f) : null
 	if (palette.length === 0 && !type && !spaceGrid && !foundations) return null
-	const { minViewport, maxViewport } = type ?? spaceGrid?.space ?? DEFAULT_TYPE_CONFIG
+	const d = defaultsBeforeM3()
+	const { minViewport, maxViewport } = type ?? spaceGrid?.space ?? d.type
 	return {
-		palette: palette.length > 0 ? palette : defaultPalette(),
-		type: { ...(type ?? DEFAULT_TYPE_CONFIG), minViewport, maxViewport },
-		space: { ...(spaceGrid?.space ?? DEFAULT_SPACE), minViewport, maxViewport },
-		grid: { ...(spaceGrid?.grid ?? DEFAULT_GRID), minViewport, maxViewport },
-		foundations: foundations ?? DEFAULT_FOUNDATIONS,
+		palette: palette.length > 0 ? palette : d.palette,
+		type: { ...(type ?? d.type), minViewport, maxViewport },
+		space: { ...(spaceGrid?.space ?? d.space), minViewport, maxViewport },
+		grid: { ...(spaceGrid?.grid ?? d.grid), minViewport, maxViewport },
+		foundations: foundations ?? d.foundations,
 		prefix: '',
 	}
 }
 
 // A link that holds only defaults holds nothing, as far as the page cares:
-// there's nothing to load, and nothing to offer to restore.
-const unlessDefault = (state: SharedSystem | null): SharedSystem | null =>
-	state && encodeSystem(state) !== '' ? state : null
+// there's nothing to load, and nothing to offer to restore. Only the
+// defaults it was written against, that is: an untouched save from before
+// Material 3 holds the old defaults, which aren't today's.
+const unlessDefault = (
+	state: SharedSystem | null,
+	defaults: SharedSystem
+): SharedSystem | null =>
+	state && changedFields(state, defaults).length > 0 ? state : null
 
 const params = (encoded: string): Map<string, string> => {
 	const out = new Map<string, string>()
@@ -372,8 +462,13 @@ const params = (encoded: string): Map<string, string> => {
 export const decodeSystem = (encoded: string): SharedSystem | null => {
 	const fields = params(encoded)
 	const version = fields.get('v')
-	if (version === undefined) return unlessDefault(fromLegacy(fields))
-	if (version === String(FORMAT_VERSION)) return unlessDefault(fromFields(fields))
+	const before = defaultsBeforeM3()
+	if (version === undefined) return unlessDefault(fromLegacy(fields), before)
+	if (version === '2') return unlessDefault(fromFields(fields, before), before)
+	if (version === String(FORMAT_VERSION)) {
+		const now = defaultSharedSystem()
+		return unlessDefault(fromFields(fields, now), now)
+	}
 	return null
 }
 
@@ -405,5 +500,5 @@ export const readSavedSystem = (): SharedSystem | null => {
 		const value = read(key)
 		if (value) legacy.set(segment, value)
 	}
-	return unlessDefault(fromLegacy(legacy))
+	return unlessDefault(fromLegacy(legacy), defaultsBeforeM3())
 }

@@ -10,6 +10,65 @@ import { withPrefix } from './typeScale.ts'
 import type { Ladder, LadderPreset } from './ladder.ts'
 import { blocks, code, table } from './markdown.ts'
 
+// A shade of one of the palette's scales, by the scale's position (the
+// order the link lists them in) and the shade's number.
+export interface ShadeRef {
+	scale: number
+	shade: number
+}
+
+// A palette shade's hex. A scale that's gone falls back to the first.
+export const shadeHex = (ref: ShadeRef, palette: readonly { color: string }[]): string => {
+	const scale = palette[ref.scale] ?? palette[0]
+	const at = (colorUtils.shadeNumbers as readonly number[]).indexOf(ref.shade)
+	return colorUtils.generateShades(scale.color)[Math.max(0, at)]
+}
+
+// The scale with the least color in it, by its base's OKLCH chroma. A
+// preview surface starts there, since a surface is usually a neutral and
+// the first scale is usually the brand color: a red brand drew red panels.
+export const mostNeutralScale = (palette: readonly { color: string }[]): number =>
+	palette.reduce(
+		(best, { color }, i) =>
+			colorUtils.hexToOklch(color).c < colorUtils.hexToOklch(palette[best].color).c
+				? i
+				: best,
+		0
+	)
+
+// The elevation preview's colors, per mode, and the shade of the most
+// neutral scale each starts on: in light, cards a step lighter than what
+// they sit on; in dark, a step lighter too, the way a raised surface is
+// lit in a dark theme.
+export const SURFACE_DEFAULTS = {
+	elevationBackground: 100,
+	elevationForeground: 50,
+	elevationBackgroundDark: 900,
+	elevationForegroundDark: 800,
+} as const
+export type SurfaceKey = keyof typeof SURFACE_DEFAULTS
+
+// Each preview color as a shade: the user's pick, or until there is one
+// (null, or a scale that's gone), its default on the most neutral scale.
+export const surfaceShades = (
+	config: Pick<FoundationsConfig, SurfaceKey>,
+	palette: readonly { color: string }[]
+): Record<SurfaceKey, ShadeRef> => {
+	const neutral = mostNeutralScale(palette)
+	const resolve = (key: SurfaceKey): ShadeRef => {
+		const ref = config[key]
+		return ref && ref.scale < palette.length
+			? ref
+			: { scale: neutral, shade: SURFACE_DEFAULTS[key] }
+	}
+	return {
+		elevationBackground: resolve('elevationBackground'),
+		elevationForeground: resolve('elevationForeground'),
+		elevationBackgroundDark: resolve('elevationBackgroundDark'),
+		elevationForegroundDark: resolve('elevationForegroundDark'),
+	}
+}
+
 export interface FoundationsConfig {
 	radiusBase: number // px — the 1× radius; every radius is a multiple of it
 	radii: Ladder // the radii between none and full
@@ -18,7 +77,31 @@ export interface FoundationsConfig {
 	shadowColor: string // hex — tint for every elevation shadow in light mode
 	shadowColorDark: string // hex — the dark-mode tint, picked independently
 	shadowIntensity: number // 0.5–2 multiplier on shadow opacity
+	// What the elevation preview paints, per mode: the background, and the
+	// foreground — the cards the shadows lift. Shades of the user's own
+	// palette, so a tint is judged against the colors it will really sit
+	// on. null until one is picked (see surfaceShades). Preview only; not
+	// exported.
+	elevationBackground: ShadeRef | null
+	elevationBackgroundDark: ShadeRef | null
+	elevationForeground: ShadeRef | null
+	elevationForegroundDark: ShadeRef | null
+	// Each part is optional (the page calls the section "Details"): one
+	// that's off is left out of every export.
+	radiiOn: boolean
+	bordersOn: boolean
+	elevationOn: boolean
 }
+
+export const DETAIL_PARTS = ['radii', 'borders', 'elevation'] as const
+export type DetailPart = (typeof DETAIL_PARTS)[number]
+
+export const partOn = (config: FoundationsConfig, part: DetailPart): boolean =>
+	part === 'radii'
+		? config.radiiOn
+		: part === 'borders'
+			? config.bordersOn
+			: config.elevationOn
 
 // --- Corner radii ---
 // The ladder is everything between the two fixed ends: `none` (0) and
@@ -26,29 +109,38 @@ export interface FoundationsConfig {
 // aren't multiples of anything.
 export const RADIUS_ENDS = ['none', 'full'] as const
 
+// Material 3's corner scale on a 4px base: 4 8 12 16 28. The extended one
+// adds Material 3 Expressive's two largest corners, 32 and 48 (its 20px
+// "large increased" has no T-shirt name between lg and xl).
 export const RADIUS_PRESETS: readonly LadderPreset[] = [
 	{
-		name: 'T-shirt (sm–xl)',
+		name: 'Material 3 (xs–xl)',
 		stops: [
-			{ name: 'sm', multiplier: 0.5 },
-			{ name: 'md', multiplier: 1 },
-			{ name: 'lg', multiplier: 2 },
-			{ name: 'xl', multiplier: 4 },
+			{ name: 'xs', multiplier: 1 },
+			{ name: 'sm', multiplier: 2 },
+			{ name: 'md', multiplier: 3 },
+			{ name: 'lg', multiplier: 4 },
+			{ name: 'xl', multiplier: 7 },
 		],
 	},
 	{
 		name: 'Extended (xs–3xl)',
 		stops: [
-			{ name: 'xs', multiplier: 0.25 },
-			{ name: 'sm', multiplier: 0.5 },
-			{ name: 'md', multiplier: 1 },
-			{ name: 'lg', multiplier: 2 },
-			{ name: 'xl', multiplier: 4 },
-			{ name: '2xl', multiplier: 6 },
-			{ name: '3xl', multiplier: 8 },
+			{ name: 'xs', multiplier: 1 },
+			{ name: 'sm', multiplier: 2 },
+			{ name: 'md', multiplier: 3 },
+			{ name: 'lg', multiplier: 4 },
+			{ name: 'xl', multiplier: 7 },
+			{ name: '2xl', multiplier: 8 },
+			{ name: '3xl', multiplier: 12 },
 		],
 	},
 ]
+
+// The smallest a radius or a border can come to: a radius under a pixel is
+// square, and a border thinner than a hairline isn't drawn.
+export const RADIUS_FLOOR = 1
+export const BORDER_FLOOR = 0.5
 
 // --- Border widths ---
 export const BORDER_PRESETS: readonly LadderPreset[] = [
@@ -81,13 +173,35 @@ export const bordersFromCount = (count: number): Ladder => {
 }
 
 export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
-	radiusBase: 8,
+	radiusBase: 4,
 	radii: RADIUS_PRESETS[0].stops,
 	borderBase: 1,
 	borders: BORDER_PRESETS[0].stops,
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
+	elevationBackground: null,
+	elevationBackgroundDark: null,
+	elevationForeground: null,
+	elevationForegroundDark: null,
+	radiiOn: true,
+	bordersOn: true,
+	elevationOn: true,
+}
+
+// The defaults before they moved to Material 3 (2026-11-28): an 8px base
+// with sm–xl at ½, 1, 2, and 4 times it. What a link from then means when
+// it leaves the radii out, and the radii every link from before the
+// ladders had.
+export const DEFAULT_FOUNDATIONS_BEFORE_M3: FoundationsConfig = {
+	...DEFAULT_FOUNDATIONS,
+	radiusBase: 8,
+	radii: [
+		{ name: 'sm', multiplier: 0.5 },
+		{ name: 'md', multiplier: 1 },
+		{ name: 'lg', multiplier: 2 },
+		{ name: 'xl', multiplier: 4 },
+	],
 }
 
 export interface RadiusToken {
@@ -197,29 +311,37 @@ export const elevationCss = (token: ElevationToken): string =>
 
 // --- Exports (CSS / Design Tokens) ---
 
+// The parts that are on, each its own block of lines; '' when none is.
 export const toCss = (config: FoundationsConfig, prefix = ''): string => {
 	const p = withPrefix(prefix)
-	const lines = [
-		'  /* Corner radii */',
-		...generateRadii(config).map(
-			(r) => `  --${p}radius-${r.label}: ${r.px}px;`
-		),
-		'',
-		'  /* Border widths */',
-		...generateBorders(config).map(
-			(b) => `  --${p}border-${b.label}: ${b.px}px;`
-		),
-		'',
-		'  /* Elevation */',
-		...generateElevation(config, 'light').map(
-			(e) => `  --${p}${e.label}: ${elevationCss(e)};`
-		),
-	]
+	const parts = [
+		config.radiiOn && [
+			'  /* Corner radii */',
+			...generateRadii(config).map(
+				(r) => `  --${p}radius-${r.label}: ${r.px}px;`
+			),
+		],
+		config.bordersOn && [
+			'  /* Border widths */',
+			...generateBorders(config).map(
+				(b) => `  --${p}border-${b.label}: ${b.px}px;`
+			),
+		],
+		config.elevationOn && [
+			'  /* Elevation */',
+			...generateElevation(config, 'light').map(
+				(e) => `  --${p}${e.label}: ${elevationCss(e)};`
+			),
+		],
+	].filter((lines) => lines !== false)
+	if (parts.length === 0) return ''
+	const root = `:root {\n${parts.map((lines) => lines.join('\n')).join('\n\n')}\n}`
+	if (!config.elevationOn) return root
 	const dark = generateElevation(config, 'dark')
 		.map((e) => `    --${p}${e.label}: ${elevationCss(e)};`)
 		.join('\n')
 	return [
-		`:root {\n${lines.join('\n')}\n}`,
+		root,
 		'',
 		'@media (prefers-color-scheme: dark) {',
 		'  :root {',
@@ -268,13 +390,20 @@ export const foundationsTokensObject = (
 		return group
 	}
 
-	const staticGroups: Record<string, unknown> = { radius, border }
+	const staticGroups: Record<string, unknown> = {
+		...(config.radiiOn ? { radius } : {}),
+		...(config.bordersOn ? { border } : {}),
+	}
 	const wrap = (g: Record<string, unknown>) =>
 		prefix ? { [prefix]: g } : g
 	return {
-		light: wrap({ elevation: elevation('light') }),
-		dark: wrap({ elevation: elevation('dark') }),
-		...(prefix ? { [prefix]: staticGroups } : staticGroups),
+		...(config.elevationOn
+			? {
+					light: wrap({ elevation: elevation('light') }),
+					dark: wrap({ elevation: elevation('dark') }),
+				}
+			: {}),
+		...(Object.keys(staticGroups).length > 0 ? wrap(staticGroups) : {}),
 	}
 }
 
@@ -299,22 +428,37 @@ export const foundationsMarkdown = (
 			? `tinted ${code(light)}`
 			: `tinted ${code(light)} in light mode and ${code(dark)} in dark`
 	return blocks(
-		'## Corner radii',
-		`Multiples of ${config.radiusBase}px, between ${code('none')} and ` +
-			`${code('full')} (9999px, for pills and circles).`,
-		sizes('radius', generateRadii(config)),
-		'## Border widths',
-		`Multiples of ${config.borderBase}px.`,
-		sizes('border', generateBorders(config)),
-		'## Elevation',
-		`Each of the ${levels.length} levels is a close key shadow over a ` +
-			`softer ambient one, ${tint}. In dark mode they’re stronger, since ` +
-			`a shadow shows less on a dark surface.`,
-		table(
-			['Level', 'Variable'],
-			levels.map((e) => [e.label.replace('elevation-', ''), code(`--${p}${e.label}`)]),
-			[0]
-		)
+		config.radiiOn
+			? blocks(
+					'## Corner radii',
+					`Multiples of ${config.radiusBase}px, between ${code('none')} and ` +
+						`${code('full')} (9999px, for pills and circles).`,
+					sizes('radius', generateRadii(config))
+				)
+			: '',
+		config.bordersOn
+			? blocks(
+					'## Border widths',
+					`Multiples of ${config.borderBase}px.`,
+					sizes('border', generateBorders(config))
+				)
+			: '',
+		config.elevationOn
+			? blocks(
+					'## Elevation',
+					`Each of the ${levels.length} levels is a close key shadow over a ` +
+						`softer ambient one, ${tint}. In dark mode they’re stronger, since ` +
+						`a shadow shows less on a dark surface.`,
+					table(
+						['Level', 'Variable'],
+						levels.map((e) => [
+							e.label.replace('elevation-', ''),
+							code(`--${p}${e.label}`),
+						]),
+						[0]
+					)
+				)
+			: ''
 	)
 }
 
@@ -468,11 +612,18 @@ export const decodeFoundations = (
 	const [radiusBase, borderBase, borderSteps, shadowIntensity] = nums
 	return saneFoundations({
 		radiusBase,
-		radii: DEFAULT_FOUNDATIONS.radii,
+		radii: DEFAULT_FOUNDATIONS_BEFORE_M3.radii,
 		borderBase,
 		borders: bordersFromCount(borderSteps),
 		shadowIntensity,
 		shadowColor: `#${format.hex.toUpperCase()}`,
 		shadowColorDark: `#${format.darkHex.toUpperCase()}`,
+		elevationBackground: null,
+		elevationBackgroundDark: null,
+		elevationForeground: null,
+		elevationForegroundDark: null,
+		radiiOn: true,
+		bordersOn: true,
+		elevationOn: true,
 	})
 }

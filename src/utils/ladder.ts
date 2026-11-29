@@ -145,16 +145,46 @@ export const canAddLarger = (stops: Ladder): boolean => stops.length < MAX_STOPS
 export const canAddSmaller = (stops: Ladder): boolean =>
 	stops.length < MAX_STOPS && (stops[0]?.multiplier ?? 1) > 0
 
+// --- The smallest a stop can be ---
+// A stop has to come to at least `floor` px on its base: a space or a radius
+// under a pixel, or a border thinner than a hairline, draws as nothing (and
+// "Add smaller" could otherwise halve its way to 0.01px).
+
+// Why a stop can't be this multiple, or null.
+export const stopFloorProblem = (
+	multiplier: number,
+	base: number,
+	floor: number
+): string | null => (multiplier * base < floor ? `Under ${floor}px` : null)
+
+// Why the ladder can't sit on this base, or null: its smallest stop would
+// come to less than the floor.
+export const baseFloorProblem = (
+	stops: Ladder,
+	base: number,
+	floor: number
+): string | null => {
+	const smallest = stops[0]
+	return smallest && smallest.multiplier * base < floor
+		? `${smallest.name} would be under ${floor}px`
+		: null
+}
+
 export const addLarger = (
 	stops: Ladder,
 	reserved: readonly string[] = []
 ): LadderStop[] => {
 	const last = stops[stops.length - 1]
 	if (!last) return [{ name: 'm', multiplier: 1 }]
-	const multiplier =
-		last.multiplier > 0
-			? round3(last.multiplier * stepAt(stops[stops.length - 2], last))
-			: 1
+	const before = stops[stops.length - 2]
+	const stepped =
+		last.multiplier > 0 ? round3(last.multiplier * stepAt(before, last)) : 1
+	// A step between whole multiples stays whole, so a ladder on a 4px base
+	// stays on the 4px grid: Material 3's corners go from 28 to 48, not 49.
+	const whole = [before, last].every((s) => !s || Number.isInteger(s.multiplier))
+	const multiplier = whole
+		? Math.max(Math.round(stepped), last.multiplier + 1)
+		: stepped
 	return [
 		...stops,
 		{ name: nextName(last, multiplier, 'up', stops, reserved), multiplier },

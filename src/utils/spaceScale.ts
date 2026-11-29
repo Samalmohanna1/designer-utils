@@ -65,17 +65,30 @@ export const SPACE_PRESETS: readonly LadderPreset[] = [
 	},
 ]
 
-// 8pt-grid defaults (viewport 320–1440 per the project default) — also the
-// fallback the unified system export uses when the tool has no saved state.
+// Material 3's 4px grid on both screens (viewport 320–1440, the project
+// default): 4 8 12 16 24 32 48 64 96 on mobile, and twice that on
+// desktop. With the 0.25× size, a desktop unit stays on the grid only at
+// a multiple of 16, so it's the mobile unit or double it.
 export const DEFAULT_SPACE: SpaceConfig = {
 	minViewport: 320,
 	maxViewport: 1440,
-	minBase: 16,
-	maxBase: 20,
+	minBase: 8,
+	maxBase: 32,
 	sizes: SPACE_PRESETS[0].stops,
 	oneUpPairs: true,
 	customPairs: [],
 }
+
+// The defaults before they moved to Material 3 (2026-11-28): what a link
+// from then means when it leaves the space unit out.
+export const DEFAULT_SPACE_BEFORE_M3: SpaceConfig = {
+	...DEFAULT_SPACE,
+	minBase: 16,
+	maxBase: 20,
+}
+
+// The smallest a space size can come to: under a pixel draws as nothing.
+export const SPACE_FLOOR = 1
 
 export interface SpaceSize {
 	label: string
@@ -232,10 +245,17 @@ export const DEFAULT_GRID: GridConfig = {
 	minViewport: 320,
 	maxViewport: 1440,
 	containerMax: 1240,
-	minGutter: 16,
+	minGutter: 8,
 	maxGutter: 32,
 	columns: 12,
 	roundMinColumn: 'none',
+}
+
+// The grid's defaults before format 3, which moved the mobile gutter from
+// 16px to 8px: what a format-2 link means when it leaves the gutter out.
+export const DEFAULT_GRID_BEFORE_M3: GridConfig = {
+	...DEFAULT_GRID,
+	minGutter: 16,
 }
 
 // A column's width at a viewport: (container - (cols+1) gutters) / cols. The
@@ -262,15 +282,17 @@ export interface GridResult {
 export const computeGrid = (config: GridConfig): GridResult => {
 	const {
 		minViewport,
+		maxViewport,
 		containerMax,
 		minGutter,
 		maxGutter,
 		columns,
 		roundMinColumn,
 	} = config
-	// At @min the container is the min viewport; at @max it's the container max.
-	const minContainer = minViewport
-	const maxContainer = containerMax
+	// The container fills the screen up to its max width, so on each screen
+	// it's whichever is narrower: a 1456px max on a 1440px desktop is 1440.
+	const minContainer = Math.min(minViewport, containerMax)
+	const maxContainer = Math.min(maxViewport, containerMax)
 	const minColumn = columnWidth(minContainer, minGutter, columns)
 	const maxColumn = columnWidth(maxContainer, maxGutter, columns)
 	const minColumnRounded =
@@ -457,6 +479,46 @@ export const gridMarkdown = (config: GridConfig, prefix = ''): string => {
 			`of padding each side) and ${code('.u-grid')} (a grid with the ` +
 			`gutter as its gap).`
 	)
+}
+
+// --- What the grid fields won't take ---
+// A value that can't be drawn: the fields refuse it and say why, rather
+// than committing a container wider than its screen or columns with no
+// width left.
+
+// Why a grid can't hold its columns, or null: the gutters (one at each edge
+// and one between each pair of columns) leave less than a pixel per column.
+export const gridRoomProblem = (grid: GridConfig): string | null => {
+	const r = computeGrid(grid)
+	if (r.minColumn < 1) {
+		return `No room for ${grid.columns} columns on mobile (${px(r.minContainer)})`
+	}
+	if (r.maxColumn < 1) {
+		return `No room for ${grid.columns} columns on desktop (${px(r.maxContainer)})`
+	}
+	return null
+}
+
+// Why the container can't take this max width, or null.
+export const containerProblem = (grid: GridConfig, containerMax: number): string | null =>
+	containerMax > grid.maxViewport
+		? `Wider than the desktop screen (${px(grid.maxViewport)})`
+		: gridRoomProblem({ ...grid, containerMax })
+
+// Why a screen width can't be this, or null: mobile has to be narrower
+// than desktop, and both have to leave the grid room for its columns.
+export const screenWidthProblem = (
+	grid: GridConfig,
+	key: 'minViewport' | 'maxViewport',
+	value: number
+): string | null => {
+	const next = { ...grid, [key]: value }
+	if (next.minViewport >= next.maxViewport) {
+		return key === 'minViewport'
+			? `Mobile has to be narrower than desktop (${px(grid.maxViewport)})`
+			: `Desktop has to be wider than mobile (${px(grid.minViewport)})`
+	}
+	return gridRoomProblem(next)
 }
 
 // The gutter is itself a fluid value (min gutter -> max gutter), reused by the

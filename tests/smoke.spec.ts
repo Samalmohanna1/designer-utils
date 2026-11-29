@@ -1,4 +1,4 @@
-import { test, expect, type Download, type Page } from '@playwright/test'
+import { test, expect, type Download, type Locator, type Page } from '@playwright/test'
 
 // Matches playwright.config.ts, which reads the same override.
 const BASE = `http://localhost:${process.env.E2E_PORT ?? 4321}`
@@ -30,13 +30,15 @@ const readDownload = async (download: Download): Promise<Buffer> => {
 	return Buffer.concat(chunks)
 }
 
-// Unfold one elevation mode's palette swatches ('Light' or 'Dark').
-const openShadowPalette = async (page: Page, mode: string): Promise<void> => {
+// Open one elevation mode's shadow palette ('Light' or 'Dark'): the
+// swatches it floats over the preview.
+const openShadowPalette = async (page: Page, mode: string): Promise<Locator> => {
 	await page
 		.locator('#foundations')
 		.getByRole('group', { name: mode, exact: true })
-		.getByRole('button', { name: 'Pick from palette' })
+		.getByRole('button', { name: new RegExp(`^${mode} shadow color `) })
 		.click()
+	return page.getByRole('group', { name: `${mode} shadow color from palette` })
 }
 
 test('one page carries every section', async ({ page }) => {
@@ -124,7 +126,7 @@ test('sticky nav jumps to sections without touching the hash', async ({
 	for (const [label, id] of [
 		['Type scale', 'type'],
 		['Space & grid', 'space'],
-		['Foundations', 'foundations'],
+		['Details', 'foundations'],
 		['Export', 'export'],
 		['Color scales', 'colors'],
 	] as const) {
@@ -155,10 +157,10 @@ test('the shared viewport control drives type, space, and grid', async ({
 	// The export below re-renders live off the same state.
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText(
-		'--step-0: clamp(1.125rem, 1.0795rem + 0.2273vw, 1.25rem)'
+		'--step-0: clamp(1rem, 0.9091rem + 0.4545vw, 1.25rem)'
 	)
 	await expect(code).toContainText(
-		'--space-s: clamp(1rem, 0.9091rem + 0.4545vw, 1.25rem)'
+		'--space-s: clamp(0.5rem, -0.0455rem + 2.7273vw, 2rem)'
 	)
 })
 
@@ -180,28 +182,30 @@ test('foundations previews every layer and offers every palette shade for shadow
 	const canvas = page.getByRole('region', { name: 'Elevation preview' })
 	for (const mode of ['Light', 'Dark']) {
 		const group = canvas.getByRole('group', { name: mode, exact: true })
-		await expect(group.getByLabel('Shadow color', { exact: true })).toBeVisible()
+		await expect(
+			group.getByRole('button', { name: `${mode} shadow color #000000` })
+		).toBeVisible()
 		await expect(foundations.getByText(mode, { exact: true })).toHaveCount(1)
 	}
 	// Motion was dropped: no durations, no easing demos.
 	await expect(foundations.getByText(/cubic-bezier/)).toHaveCount(0)
-	// The palette swatches are folded away until asked for, per mode.
-	const light = foundations.getByLabel(/^Light shadow color blue-300,/)
-	const dark = foundations.getByLabel(/^Dark shadow color blue-700,/)
-	await expect(light).toHaveCount(0)
+	// The swatches stay closed until asked for, one palette at a time, and
+	// a pick closes them.
+	const lightPalette = page.getByRole('group', { name: 'Light shadow color from palette' })
+	await expect(lightPalette).toHaveCount(0)
 	await openShadowPalette(page, 'Light')
-	await expect(dark).toHaveCount(0)
-	await openShadowPalette(page, 'Dark')
-	// The default palette's full ramp is offered, not just 500/900, and each
-	// color mode tints independently.
-	await expect(light).toBeVisible()
-	await light.click()
-	await expect(light).toHaveAttribute('aria-pressed', 'true')
-	await expect(dark).toHaveAttribute('aria-pressed', 'false')
-	await dark.click()
-	await expect(dark).toHaveAttribute('aria-pressed', 'true')
-	// Picking the dark tint leaves the light one alone.
-	await expect(light).toHaveAttribute('aria-pressed', 'true')
+	// The default palette's full ramp is offered, not just 500/900.
+	await expect(lightPalette.getByRole('button')).toHaveCount(10)
+	await lightPalette.getByLabel(/^blue-300,/).click()
+	await expect(lightPalette).toHaveCount(0)
+	const lightPick = canvas.getByRole('button', { name: 'Light shadow color blue-300' })
+	await expect(lightPick).toBeVisible()
+	const darkPalette = await openShadowPalette(page, 'Dark')
+	await expect(lightPalette).toHaveCount(0)
+	await darkPalette.getByLabel(/^blue-700,/).click()
+	// Each color mode tints independently: the dark pick leaves the light one.
+	await expect(canvas.getByRole('button', { name: 'Dark shadow color blue-700' })).toBeVisible()
+	await expect(lightPick).toBeVisible()
 	// Both tints reach the export: elevation-1 appears once in :root and once
 	// in the dark block, and the two carry different rgb triples.
 	const code = await (await previewCode(page, 'CSS')).innerText()
@@ -233,16 +237,16 @@ test('space sizes rename, resize, grow, and shrink in place', async ({
 	await expect(preset).toHaveValue('')
 
 	const code = await previewCode(page, 'CSS')
-	await expect(code).toContainText('--space-base: clamp(1rem,')
-	await expect(code).toContainText('--space-3xl: clamp(8rem,')
-	await expect(code).toContainText('--space-4xl: clamp(16rem,')
+	await expect(code).toContainText('--space-base: clamp(0.5rem,')
+	await expect(code).toContainText('--space-3xl: clamp(4rem,')
+	await expect(code).toContainText('--space-4xl: clamp(8rem,')
 	await expect(code).not.toContainText('--space-3xs:')
 	await expect(page).toHaveURL(/space-sizes=2xs:0\.5,/)
 
 	// A preset swaps the whole ladder.
 	await preset.selectOption('Numbered (1–24)')
 	await expect(space.getByRole('textbox', { name: 'Size 1 name' })).toHaveValue('1')
-	await expect(code).toContainText('--space-4: clamp(1rem,')
+	await expect(code).toContainText('--space-4: clamp(0.5rem,')
 })
 
 test('a size name already in use is refused, and the field says why', async ({
@@ -281,13 +285,13 @@ test('one-up pairs are a toggle, and your own pairs add, follow, and go', async 
 	await expect(space.getByText('s → l is already a pair')).toBeVisible()
 
 	const code = await previewCode(page, 'CSS')
-	await expect(code).toContainText('--space-s-l: clamp(1rem,')
+	await expect(code).toContainText('--space-s-l: clamp(0.5rem,')
 	await expect(code).not.toContainText('--space-s-m:')
 	await expect(page).toHaveURL(/one-up-pairs=off&pairs=s:l$/)
 
 	// A pair follows its size's new name, and its × removes it.
 	await space.getByRole('textbox', { name: 'Size 4 name' }).fill('base')
-	await expect(code).toContainText('--space-base-l: clamp(1rem,')
+	await expect(code).toContainText('--space-base-l: clamp(0.5rem,')
 	await space.getByRole('button', { name: 'Remove pair base → l' }).click()
 	await expect(code).not.toContainText('--space-base-l')
 })
@@ -310,7 +314,7 @@ test('radii and border widths are ladders too', async ({ page }) => {
 	await foundations.getByRole('button', { name: 'Add larger radius' }).click()
 	// none and full stay fixed at the ends, and their names stay theirs.
 	const first = foundations.getByRole('textbox', { name: 'Radius 1 name' })
-	await expect(first).toHaveValue('xs')
+	await expect(first).toHaveValue('2xs')
 	await first.fill('full')
 	await expect(page.getByText('full is always included')).toBeVisible()
 	await first.press('Tab')
@@ -321,10 +325,142 @@ test('radii and border widths are ladders too', async ({ page }) => {
 
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('--radius-none: 0px;')
-	await expect(code).toContainText('--radius-xs: 2px;')
-	await expect(code).toContainText('--radius-2xl: 64px;')
+	// Material 3's corners on a 4px base, one step past each end.
+	await expect(code).toContainText('--radius-2xs: 2px;')
+	await expect(code).toContainText('--radius-2xl: 48px;')
 	await expect(code).toContainText('--radius-full: 9999px;')
 	await expect(code).toContainText('--border-xl: 8px;')
+})
+
+test('each detail is optional, and one that is off leaves every export', async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const details = page.locator('#foundations')
+	await details.getByRole('checkbox', { name: 'Include elevation' }).uncheck()
+	await expect(page.getByRole('region', { name: 'Elevation preview' })).toHaveCount(0)
+	await expect(details.getByText('Left out of the CSS')).toBeVisible()
+	await expect(page).toHaveURL(/#v=3&details=radii,borders$/)
+	// No shadows to paste into Figma, and none in the CSS.
+	await expect(page.getByRole('button', { name: 'Copy shadows' })).toHaveCount(0)
+	const code = await previewCode(page, 'CSS')
+	await expect(code).toContainText('/* ===== Details ===== */')
+	await expect(code).not.toContainText('--elevation-')
+
+	// With every part off, Base has nothing left, so Figma gets two
+	// collections and the CSS no Details block.
+	await details.getByRole('checkbox', { name: 'Include corner radii' }).uncheck()
+	await details.getByRole('checkbox', { name: 'Include border widths' }).uncheck()
+	await expect(page).toHaveURL(/details=none$/)
+	await expect(code).not.toContainText('Details')
+	await expect(page.getByText(/^Two collections, one file per mode/)).toBeVisible()
+	// The section's heading stays, so a part can come back.
+	await expect(
+		page.getByRole('heading', { level: 2, name: 'Details', exact: true })
+	).toBeVisible()
+	await details.getByRole('checkbox', { name: 'Include elevation' }).check()
+	await expect(page.getByRole('region', { name: 'Elevation preview' })).toBeVisible()
+})
+
+test('number fields show their whole value', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	// "0.25" used to show as "0.2": the multiplier fields lost their room to
+	// padding and the browser's spin buttons.
+	const clipped = await page
+		.locator('#space input[type="number"], #type input[type="number"]')
+		.evaluateAll((inputs) =>
+			(inputs as HTMLInputElement[])
+				.filter((el) => el.scrollWidth > el.clientWidth)
+				.map((el) => `${el.getAttribute('aria-label') ?? el.id} (${el.value})`)
+		)
+	expect(clipped).toEqual([])
+})
+
+test("a ladder can't be pushed past what makes sense", async ({ page }) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const foundations = page.locator('#foundations')
+	// Halving the 1px border once gives a 0.5px hairline; halving again
+	// would be a border too thin to draw, so the button stops there. (It
+	// used to halve its way down to 0px.)
+	const smaller = foundations.getByRole('button', { name: 'Add smaller width' })
+	await smaller.click()
+	await expect(foundations.getByText('0.5px', { exact: true })).toBeVisible()
+	await expect(smaller).toBeDisabled()
+	const hairline = foundations.getByRole('spinbutton', { name: 'Width 1 multiplier' })
+	await hairline.fill('0.1')
+	await expect(hairline).toHaveAttribute('aria-invalid', 'true')
+	await expect(foundations.getByText('Under 0.5px')).toBeVisible()
+	await hairline.press('Tab')
+	await expect(hairline).toHaveValue('0.5')
+
+	// A multiplier has to stay between its neighbours, and isn't taken
+	// until it does.
+	const space = page.locator('#space')
+	const twoXs = space.getByRole('spinbutton', { name: 'Size 2 multiplier' })
+	await twoXs.fill('0.2')
+	await expect(space.getByText('Not larger than 3xs')).toBeVisible()
+	await twoXs.fill('0.8')
+	await expect(space.getByText('Not smaller than xs')).toBeVisible()
+	await expect(page).not.toHaveURL(/space-sizes/)
+	await twoXs.fill('0.6')
+	await expect(twoXs).not.toHaveAttribute('aria-invalid', 'true')
+	await expect(page).toHaveURL(/space-sizes=3xs:0\.25,2xs:0\.6,/)
+})
+
+test("each elevation mode draws on its own palette shades", async ({ page }) => {
+	// A saturated brand color first, then a gray.
+	await page.goto(`${BASE}/#v=3&colors=red:E11D48,stone:A8A29E`)
+	await awaitHydrated(page)
+	const canvas = page.getByRole('region', { name: 'Elevation preview' })
+	const rgb = (hex: string) =>
+		`rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+	const mode = (name: string) => canvas.getByRole('group', { name, exact: true })
+	const panel = (name: string) =>
+		mode(name).locator('div[style*="background-color"]').first()
+	const card = (name: string) => panel(name).locator('div[style*="box-shadow"]').first()
+	const BLACK = 'rgb(0, 0, 0)'
+	const WHITE = 'rgb(255, 255, 255)'
+
+	// Each mode starts on the most neutral scale, not the first: a red brand
+	// drew red panels. Its cards sit a step lighter than its background.
+	for (const [name, background, foreground] of [
+		['Light', 'stone-100', 'stone-50'],
+		['Dark', 'stone-900', 'stone-800'],
+	]) {
+		await expect(
+			mode(name).getByRole('button', { name: `${name} background ${background}` })
+		).toBeVisible()
+		await expect(
+			mode(name).getByRole('button', { name: `${name} foreground ${foreground}` })
+		).toBeVisible()
+	}
+	await expect(page).not.toHaveURL(/elevation-/)
+	// The cards' numbers take black or white, whichever reads.
+	await expect(card('Light')).toHaveCSS('color', BLACK)
+	await expect(card('Dark')).toHaveCSS('color', WHITE)
+
+	// The cards are the foreground; the panel keeps the background.
+	await mode('Light').getByRole('button', { name: /^Light foreground / }).click()
+	const swatches = page.getByRole('group', { name: 'Light foreground from palette' })
+	const red700 = (await swatches.getByLabel(/^red-700, /).getAttribute('aria-label'))!.split(
+		', '
+	)[1]
+	await swatches.getByLabel(/^red-700, /).click()
+	await expect(page).toHaveURL(/elevation-foreground=0-700,auto/)
+	await expect(card('Light')).toHaveCSS('background-color', rgb(red700))
+	await expect(card('Light')).toHaveCSS('color', WHITE)
+	await expect(panel('Light')).not.toHaveCSS('background-color', rgb(red700))
+	// Each mode is its own: the dark cards don't follow.
+	await expect(card('Dark')).not.toHaveCSS('background-color', rgb(red700))
+
+	// It's the palette's shade, not a copy: recolor the scale and the
+	// preview follows.
+	await page.getByLabel('Hex code').first().fill('#2E9E5B')
+	await expect(card('Light')).not.toHaveCSS('background-color', rgb(red700))
 })
 
 test('the shadow color shows its current value and takes a typed hex', async ({
@@ -333,29 +469,74 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const foundations = page.locator('#foundations')
-	const picker = foundations.locator('#shadow-color-light')
-	const hex = foundations.getByLabel('Light shadow color hex')
+	// Black, the default, isn't a palette shade: the button shows its hex.
+	const palette = await openShadowPalette(page, 'Light')
+	const picker = palette.getByLabel('Custom')
+	const hex = palette.getByLabel('Light shadow color hex')
 	await expect(hex).toHaveValue('#000000')
-	// Nothing beside the picker can be mistaken for a current-color readout.
-	await expect(
-		foundations.getByRole('button', { name: /shadow color black/ })
-	).toHaveCount(0)
 
-	// A typed custom color drives the picker and the export.
+	// A typed custom color drives the picker, the button, and the export;
+	// the palette stays open while it's typed.
 	await hex.fill('3ADD8A')
 	// WebKit keeps the case it was given; Chromium/Firefox lowercase it.
 	await expect(picker).toHaveValue(/^#3add8a$/i)
+	await expect(
+		foundations.getByRole('button', { name: 'Light shadow color #3ADD8A' })
+	).toBeVisible()
 	await expect(await previewCode(page, 'CSS')).toContainText(
 		'--elevation-1: 0px 1px 2px 0px rgba(58, 221, 138'
 	)
 
 	// A palette swatch shows up in the hex field too.
 	await openShadowPalette(page, 'Light')
-	const swatch = foundations.getByLabel(/^Light shadow color blue-300,/)
+	const swatch = palette.getByLabel(/^blue-300,/)
 	const swatchHex = (await swatch.getAttribute('aria-label'))!.split(', ')[1]
 	await swatch.click()
+	const button = foundations.getByRole('button', { name: 'Light shadow color blue-300' })
+	await expect(button).toBeFocused()
+	await button.press('Enter')
 	await expect(hex).toHaveValue(swatchHex)
 	await expect(picker).toHaveValue(new RegExp(`^${swatchHex}$`, 'i'))
+
+	// By keyboard: it opens on the current pick, the arrows move, Esc
+	// closes and hands focus back.
+	await expect(swatch).toBeFocused()
+	await page.keyboard.press('ArrowRight')
+	await expect(palette.getByLabel(/^blue-400,/)).toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(palette).toHaveCount(0)
+	await expect(button).toBeFocused()
+})
+
+test('a palette opens over the preview, not into it', async ({ page }) => {
+	// A phone, where a mode's three colors wrap along their row.
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const canvas = page.getByRole('region', { name: 'Elevation preview' })
+	const lightPanel = canvas
+		.getByRole('group', { name: 'Light', exact: true })
+		.locator('div[style*="background-color"]')
+		.first()
+	// Where it sits on the page, whatever the scroll.
+	const top = () =>
+		lightPanel.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
+	const before = await top()
+	for (const name of ['Light background', 'Light foreground', 'Light shadow color']) {
+		await canvas.getByRole('button', { name: new RegExp(`^${name} `) }).click()
+		const swatches = page.getByRole('group', { name: `${name} from palette` })
+		await expect(swatches).toBeVisible()
+		// Nothing below moves to make room for it.
+		// (Firefox's scroll offset rounds differently, by a hair.)
+		expect(await top()).toBeCloseTo(before, 1)
+		// And it's all on screen.
+		const box = (await swatches.boundingBox())!
+		expect(box.x, name).toBeGreaterThanOrEqual(0)
+		expect(box.x + box.width, name).toBeLessThanOrEqual(390)
+		// A press elsewhere closes it.
+		await page.locator('#foundations').getByText(/^Five shadow levels/).click()
+		await expect(swatches).toHaveCount(0)
+	}
 })
 
 test('field hints get room to read, not one letter per line', async ({
@@ -398,7 +579,7 @@ test('controls and their preview sit side by side on a desktop screen', async ({
 	for (const [heading, preview] of [
 		['Type scale', 'Type scale preview'],
 		['Space & grid', 'Space scale preview'],
-		['Foundations', 'Corner radii preview'],
+		['Details', 'Corner radii preview'],
 	]) {
 		const title = (await page
 			.getByRole('heading', { level: 2, name: heading, exact: true })
@@ -416,15 +597,22 @@ test('controls and their preview sit side by side on a desktop screen', async ({
 	expect(canvas.y, 'stacked on a phone').toBeGreaterThan(controls.y)
 })
 
-test('previews draw in the first scale color, not the site blue', async ({
+test('previews draw in the site accent, whatever the palette', async ({
 	page,
 }) => {
-	await page.goto(`${BASE}/#p=red:E11D48`)
+	// A red first scale used to turn every preview red.
+	await page.goto(`${BASE}/#v=3&colors=red:E11D48`)
 	await awaitHydrated(page)
-	// The md radius (the 8px default base) — the only inline 8px radius.
-	await expect(
-		page.locator('#foundations span[style*="border-radius: 8px"]')
-	).toHaveCSS('background-color', 'rgb(225, 29, 72)')
+	// The sm radius (8px on the 4px base) — the only inline 8px radius. The
+	// server writes the style without a space, and a re-render with one.
+	const radius = page.locator(
+		'#foundations span:is([style*="border-radius:8px"], [style*="border-radius: 8px"])'
+	)
+	await expect(radius).toHaveCSS('background-color', 'rgb(255, 218, 71)')
+	// Yellow alone barely shows on the light canvas, so each shape is
+	// outlined in the ink.
+	await expect(radius).toHaveCSS('border-top-width', '1px')
+	await expect(radius).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
 })
 
 test('export section merges every layer into one CSS file', async ({
@@ -436,13 +624,16 @@ test('export section merges every layer into one CSS file', async ({
 	await expect(page.locator('#export pre')).toHaveCount(0)
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('/* ===== Color ===== */')
+	// The defaults: Material 3's 16px body (20px on desktop), an 8px space
+	// unit on mobile (32px on desktop), and Material 3's corners.
 	await expect(code).toContainText(
-		'--step-0: clamp(1.125rem, 1.0893rem + 0.1786vw, 1.25rem)'
+		'--step-0: clamp(1rem, 0.9286rem + 0.3571vw, 1.25rem)'
 	)
 	await expect(code).toContainText(
-		'--space-s: clamp(1rem, 0.9286rem + 0.3571vw, 1.25rem)'
+		'--space-s: clamp(0.5rem, 0.0714rem + 2.1429vw, 2rem)'
 	)
-	await expect(code).toContainText('--radius-md: 8px;')
+	await expect(code).toContainText('--radius-md: 12px;')
+	await expect(code).toContainText('--radius-xl: 28px;')
 	await expect(code).toContainText('--border-s: 1px;')
 	await expect(code).toContainText('--elevation-1:')
 	await expect(code).not.toContainText('--ease-')
@@ -590,8 +781,9 @@ test('legacy per-tool links redirect, keep their state, and unify the viewport',
 }) => {
 	await page.goto(`${BASE}/type#t=320,1200,18,20,1.2,1.25,5,2`)
 	// The stub replaces to /?go=type + hash; the island drops the query, loads
-	// the old segment, and writes the link back out in format 2.
-	await page.waitForURL(/\/#v=2&screens=320,1200$/)
+	// the old segment, and writes the link back out in format 3 — with the
+	// defaults it was made under spelled out, so it still opens the same.
+	await page.waitForURL(/\/#v=3&screens=320,1200&body=18,20&steps=5,2&/)
 	await expect(page.locator('#type')).toBeInViewport()
 	// The legacy segment's viewport anchors landed in the shared control…
 	await expect(page.getByLabel('Desktop width')).toHaveValue('1200')
@@ -607,7 +799,7 @@ test('the link carries the variable prefix, so a reload keeps it', async ({
 	const bar = page.locator('#app-bar')
 	const prefix = bar.getByRole('textbox', { name: 'Variable prefix' })
 	await prefix.fill('Brand Co')
-	await expect(page).toHaveURL(/#v=2&prefix=brand-co$/)
+	await expect(page).toHaveURL(/#v=3&prefix=brand-co$/)
 
 	await page.reload()
 	await awaitHydrated(page)
@@ -768,7 +960,7 @@ test('sections are numbered steps, in the nav and the headings alike', async ({
 		['1', 'Color scales'],
 		['2', 'Type scale'],
 		['3', 'Space & grid'],
-		['4', 'Foundations'],
+		['4', 'Details'],
 		['5', 'Export'],
 	]) {
 		await expect(nav.getByRole('link', { name: label })).toContainText(step)
@@ -842,6 +1034,48 @@ test('the grid is drawn to scale: mobile narrower, with gutters', async ({
 	expect(desktop.parts).toBe(25)
 	await expect(canvas.getByText('Gutter', { exact: true })).toBeVisible()
 	await expect(canvas.getByText('12 × 68.67px · gutter 32px')).toBeVisible()
+})
+
+test("the grid and the screen widths refuse what can't be drawn", async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const space = page.locator('#space')
+	const canvas = page.getByRole('region', { name: 'Layout grid preview' })
+
+	// A container wider than the desktop screen is refused, and says why.
+	const container = space.getByLabel('Max content width')
+	await container.fill('1456')
+	await expect(container).toHaveAttribute('aria-invalid', 'true')
+	await expect(space.getByText('Wider than the desktop screen (1440px)')).toBeVisible()
+	await expect(canvas.getByText('Desktop · 1240px')).toBeVisible()
+	await expect(page).toHaveURL(/\/$/)
+	// Leaving the field puts the last good width back.
+	await container.press('Tab')
+	await expect(container).toHaveValue('1240')
+	await expect(space.getByText('Wider than the desktop screen')).toHaveCount(0)
+
+	// Gutters that leave no room for the columns are refused too.
+	const gutter = space.getByLabel('Gutter · mobile')
+	await gutter.fill('30')
+	await expect(space.getByText('No room for 12 columns on mobile (320px)')).toBeVisible()
+	await gutter.press('Tab')
+	await expect(gutter).toHaveValue('8')
+
+	// In the bar, mobile can't be wider than desktop; the status line says
+	// why, and the width isn't taken.
+	const bar = page.locator('#app-bar')
+	const mobile = bar.getByLabel('Mobile width')
+	await mobile.fill('1500')
+	await expect(mobile).toHaveAttribute('aria-invalid', 'true')
+	await expect(bar.getByRole('status')).toHaveText(
+		'Mobile has to be narrower than desktop (1440px)'
+	)
+	await expect(page.getByText('Mobile (320px)')).toBeVisible()
+	await mobile.press('Tab')
+	await expect(mobile).toHaveValue('320')
+	await expect(bar.getByRole('status')).not.toContainText('narrower')
 })
 
 test('contrast results sit on the page, not in a scrolling box', async ({

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+	DEFAULT_TYPE_BEFORE_M3,
 	DEFAULT_TYPE_CONFIG,
 	clampFor,
 	decodeConfig,
@@ -94,13 +95,13 @@ test('sanitizeName keeps what a variable name can hold', () => {
 
 test('a type segment from before format 2 still opens', () => {
 	assert.deepEqual(decodeConfig('320,1440,17,20,1.2,1.333,5,2'), {
-		...DEFAULT_TYPE_CONFIG,
+		...DEFAULT_TYPE_BEFORE_M3,
 		minFontSize: 17,
 		maxRatio: 1.333,
 	})
 	// A ratio below 1 or a fractional or negative step count is cleaned up.
 	assert.deepEqual(decodeConfig('320,1440,18,20,0.5,1.25,4.6,-1'), {
-		...DEFAULT_TYPE_CONFIG,
+		...DEFAULT_TYPE_BEFORE_M3,
 		minRatio: 1,
 		stepsUp: 5,
 		stepsDown: 0,
@@ -114,7 +115,7 @@ test('a link from when the tool picked fonts still opens its scale', () => {
 		'320,1200,18,20,1.2,1.25,5,2|Inter%2C%20sans-serif|system-ui|ui-monospace|https%3A%2F%2Fexample.com%2Ff.css'
 	)
 	assert.deepEqual(decoded, {
-		...DEFAULT_TYPE_CONFIG,
+		...DEFAULT_TYPE_BEFORE_M3,
 		maxViewport: 1200,
 	})
 })

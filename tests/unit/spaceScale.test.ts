@@ -5,22 +5,33 @@ import {
 	DEFAULT_SPACE,
 	SPACE_PRESETS,
 	computeGrid,
+	containerProblem,
 	decodePairs,
 	decodeSpaceGrid,
 	encodePairs,
 	generateSpacePairs,
 	generateSpaceSizes,
+	gridRoomProblem,
 	gutterClampFor,
 	pairsAfterLadderChange,
+	screenWidthProblem,
 	toCss,
 } from '../../src/utils/spaceScale.ts'
 
-test('the default @min base lands on a clean 4/8pt ramp', () => {
+test('the default unit is 8px on mobile and 32px on desktop', () => {
 	const sizes = generateSpaceSizes(DEFAULT_SPACE)
 	assert.deepEqual(
 		sizes.map((s) => s.minSize),
-		[4, 8, 12, 16, 24, 32, 48, 64, 96]
+		[2, 4, 6, 8, 12, 16, 24, 32, 48]
 	)
+	// Desktop sits on Material 3's 4px grid.
+	assert.deepEqual(
+		sizes.map((s) => s.maxSize),
+		[8, 16, 24, 32, 48, 64, 96, 128, 192]
+	)
+	for (const pair of generateSpacePairs(DEFAULT_SPACE)) {
+		assert.equal(pair.maxSize % 4, 0, pair.label)
+	}
 	assert.deepEqual(
 		sizes.map((s) => s.label),
 		['3xs', '2xs', 'xs', 's', 'm', 'l', 'xl', '2xl', '3xl']
@@ -43,8 +54,8 @@ test('the sizes are the ladder, in its order and under its names', () => {
 	assert.deepEqual(
 		sizes.map((s) => [s.label, s.minSize, s.maxSize]),
 		[
-			['tight', 8, 10],
-			['loose', 32, 40],
+			['tight', 4, 16],
+			['loose', 16, 64],
 		]
 	)
 	const pairs = generateSpacePairs({
@@ -67,10 +78,10 @@ test('one-up pairs are a toggle, and custom pairs come after them', () => {
 		oneUpPairs: false,
 		customPairs: [{ from: 's', to: 'l' }],
 	})
-	// From s on mobile (16px) to l on desktop (20 × 2).
+	// From s on mobile (8px) to l on desktop (32 × 2).
 	assert.deepEqual(
 		[sl.label, sl.minSize, sl.maxSize, sl.custom],
-		['s-l', 16, 40, true]
+		['s-l', 8, 64, true]
 	)
 	const both = generateSpacePairs({
 		...DEFAULT_SPACE,
@@ -143,7 +154,7 @@ test('the CSS heads the one-up and custom pairs separately', () => {
 		)
 	const mixed = css({ ...DEFAULT_SPACE, customPairs: [{ from: 's', to: 'l' }] })
 	assert.ok(mixed.indexOf('/* One-up pairs */') < mixed.indexOf('/* Custom pairs */'))
-	assert.match(mixed, /--space-s-l: clamp\(1rem, .+, 2\.5rem\);/)
+	assert.match(mixed, /--space-s-l: clamp\(0\.5rem, .+, 4rem\);/)
 	// No pairs, no empty headings.
 	assert.ok(!css({ ...DEFAULT_SPACE, oneUpPairs: false }).includes('pairs */'))
 })
@@ -191,12 +202,63 @@ test('the grid reserves one gutter of padding each side plus the inner gaps', ()
 	)
 })
 
+test('a container is never wider than its screen', () => {
+	// A max width past the desktop screen fills that screen; one under the
+	// mobile screen holds on mobile too.
+	const wide = computeGrid({ ...DEFAULT_GRID, containerMax: 1456 })
+	assert.equal(wide.maxContainer, 1440)
+	const narrow = computeGrid({ ...DEFAULT_GRID, containerMax: 300 })
+	assert.equal(narrow.minContainer, 300)
+	assert.equal(narrow.maxContainer, 300)
+})
+
+test("the grid fields refuse what can't be drawn, and say why", () => {
+	assert.equal(containerProblem(DEFAULT_GRID, 1240), null)
+	assert.equal(containerProblem(DEFAULT_GRID, 1440), null)
+	assert.equal(
+		containerProblem(DEFAULT_GRID, 1456),
+		'Wider than the desktop screen (1440px)'
+	)
+	// 13 gutters of 30px are wider than a 320px phone.
+	assert.equal(
+		gridRoomProblem({ ...DEFAULT_GRID, minGutter: 30 }),
+		'No room for 12 columns on mobile (320px)'
+	)
+	assert.equal(
+		gridRoomProblem({ ...DEFAULT_GRID, columns: 40, maxGutter: 31 }),
+		'No room for 40 columns on mobile (320px)'
+	)
+	assert.equal(
+		containerProblem(DEFAULT_GRID, 400),
+		'No room for 12 columns on desktop (400px)'
+	)
+	assert.equal(gridRoomProblem(DEFAULT_GRID), null)
+})
+
+test('mobile stays narrower than desktop, with room for the grid', () => {
+	assert.equal(screenWidthProblem(DEFAULT_GRID, 'minViewport', 375), null)
+	assert.equal(
+		screenWidthProblem(DEFAULT_GRID, 'minViewport', 1500),
+		'Mobile has to be narrower than desktop (1440px)'
+	)
+	assert.equal(
+		screenWidthProblem(DEFAULT_GRID, 'maxViewport', 320),
+		'Desktop has to be wider than mobile (320px)'
+	)
+	assert.equal(
+		screenWidthProblem(DEFAULT_GRID, 'minViewport', 100),
+		'No room for 12 columns on mobile (100px)'
+	)
+})
+
 test('@min column rounding is opt-in and directional', () => {
-	const unrounded = computeGrid(DEFAULT_GRID)
+	// A 16px gutter leaves 112px for 12 columns on a 320px screen.
+	const grid = { ...DEFAULT_GRID, minGutter: 16 }
+	const unrounded = computeGrid(grid)
 	assert.ok(!Number.isInteger(unrounded.minColumn), 'this case has a remainder')
 	assert.equal(unrounded.minColumnRounded, unrounded.minColumn)
-	const down = computeGrid({ ...DEFAULT_GRID, roundMinColumn: 'down' })
-	const up = computeGrid({ ...DEFAULT_GRID, roundMinColumn: 'up' })
+	const down = computeGrid({ ...grid, roundMinColumn: 'down' })
+	const up = computeGrid({ ...grid, roundMinColumn: 'up' })
 	assert.equal(down.minColumnRounded, Math.floor(unrounded.minColumn))
 	assert.equal(up.minColumnRounded, Math.ceil(unrounded.minColumn))
 })
@@ -208,6 +270,7 @@ test('a space segment from before format 2 still opens', () => {
 	assert.deepEqual(decoded.space, { ...DEFAULT_SPACE, minBase: 18, maxBase: 22 })
 	assert.deepEqual(decoded.grid, {
 		...DEFAULT_GRID,
+		minGutter: 16,
 		maxGutter: 40,
 		columns: 16,
 		roundMinColumn: 'up',
