@@ -43,6 +43,7 @@ import {
 	bordersFromCount,
 	decodeFoundations,
 	partOn,
+	type ShadeRef,
 	saneFoundations,
 } from './foundations.ts'
 import { decodeLadder, encodeLadder } from './ladder.ts'
@@ -107,31 +108,17 @@ const list = (...values: (number | string)[]): string => values.join(',')
 const HEX = /^[0-9A-F]{6}$/
 const bareHex = (hex: string): string => hex.replace('#', '').toUpperCase()
 
-type ColorKey =
-	| 'shadowColor'
-	| 'shadowColorDark'
-	| 'elevationBackground'
-	| 'elevationBackgroundDark'
-	| 'elevationText'
-	| 'elevationTextDark'
-
-// A foundations color for each mode, as `light,dark` without the #s.
-const hexPair = (key: string, light: ColorKey, dark: ColorKey): Field => ({
-	key,
-	write: (s) => list(bareHex(s.foundations[light]), bareHex(s.foundations[dark])),
-	read: (raw, s) => {
-		const hexes = raw.split(',').map((h) => h.trim().toUpperCase())
-		if (hexes.length !== 2 || !hexes.every((h) => HEX.test(h))) return null
-		return {
-			...s,
-			foundations: {
-				...s.foundations,
-				[light]: `#${hexes[0]}`,
-				[dark]: `#${hexes[1]}`,
-			},
-		}
-	},
-})
+// A palette shade as `scale-shade` (`0-50`): null unless the scale is one
+// the link's palette has and the shade is one every scale has.
+const shadeRef = (raw: string, s: SharedSystem): ShadeRef | null => {
+	const match = /^(\d+)-(\d+)$/.exec(raw.trim())
+	if (!match) return null
+	const scale = Number(match[1])
+	const shade = Number(match[2])
+	const shades: readonly number[] = colorUtils.shadeNumbers
+	return scale < s.palette.length && shades.includes(shade) ? { scale, shade } : null
+}
+const writeShadeRef = (ref: ShadeRef): string => `${ref.scale}-${ref.shade}`
 
 // In table order, which is the order they're written in.
 const FIELDS: Field[] = [
@@ -337,10 +324,52 @@ const FIELDS: Field[] = [
 				foundations: saneFoundations({ ...s.foundations, shadowIntensity }),
 			})),
 	},
-	// Each a pair of colors, light then dark.
-	hexPair('shadow-color', 'shadowColor', 'shadowColorDark'),
-	hexPair('elevation-background', 'elevationBackground', 'elevationBackgroundDark'),
-	hexPair('elevation-text', 'elevationText', 'elevationTextDark'),
+	{
+		// Light, then dark.
+		key: 'shadow-color',
+		write: (s) =>
+			list(
+				bareHex(s.foundations.shadowColor),
+				bareHex(s.foundations.shadowColorDark)
+			),
+		read: (raw, s) => {
+			const hexes = raw.split(',').map((h) => h.trim().toUpperCase())
+			if (hexes.length !== 2 || !hexes.every((h) => HEX.test(h))) return null
+			return {
+				...s,
+				foundations: {
+					...s.foundations,
+					shadowColor: `#${hexes[0]}`,
+					shadowColorDark: `#${hexes[1]}`,
+				},
+			}
+		},
+	},
+	{
+		// The preview's background, then its text: palette shades, checked
+		// against the link's own palette (so after colors).
+		key: 'elevation-preview',
+		write: (s) =>
+			list(
+				writeShadeRef(s.foundations.elevationBackground),
+				writeShadeRef(s.foundations.elevationText)
+			),
+		read: (raw, s) => {
+			const parts = raw.split(',')
+			if (parts.length !== 2) return null
+			const [background, text] = parts.map((p) => shadeRef(p, s))
+			return background && text
+				? {
+						...s,
+						foundations: {
+							...s.foundations,
+							elevationBackground: background,
+							elevationText: text,
+						},
+					}
+				: null
+		},
+	},
 ]
 
 // Every field whose value isn't the one in `defaults`, as `key=value`.

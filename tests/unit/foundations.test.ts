@@ -12,8 +12,10 @@ import {
 	generateBorders,
 	generateElevation,
 	generateRadii,
+	shadeHex,
 	toCss,
 } from '../../src/utils/foundations.ts'
+import { colorUtils } from '../../src/utils/colorUtils.ts'
 
 test("the default radii are Material 3's corners, with full as the pill case", () => {
 	const px = (config: typeof DEFAULT_FOUNDATIONS) =>
@@ -146,6 +148,20 @@ test('a 9-part segment from when motion was picked still decodes', () => {
 		shadowColor: '#1E4D8C',
 		shadowColorDark: '#A51D1D',
 	})
+})
+
+test('a palette shade is its mirror in dark mode, as the CSS has it', () => {
+	const palette = [{ color: '#5799DB' }, { color: '#E11D48' }]
+	const blue = colorUtils.generateShades('#5799DB')
+	assert.equal(shadeHex({ scale: 0, shade: 50 }, palette, 'light'), blue[0])
+	assert.equal(shadeHex({ scale: 0, shade: 50 }, palette, 'dark'), blue[9])
+	assert.equal(shadeHex({ scale: 0, shade: 900 }, palette, 'dark'), blue[0])
+	assert.equal(
+		shadeHex({ scale: 1, shade: 500 }, palette, 'light'),
+		colorUtils.generateShades('#E11D48')[5]
+	)
+	// A scale that's gone falls back to the first.
+	assert.equal(shadeHex({ scale: 5, shade: 50 }, palette, 'light'), blue[0])
 })
 
 test('a part that is off is left out of the CSS, the tokens, and the guide', () => {

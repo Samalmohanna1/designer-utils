@@ -1,15 +1,15 @@
 import HexInput from './HexInput'
 import { buttonClass } from './buttonStyles'
 
-// One color the elevation preview takes, for one mode: a native picker, its
-// hex beside it, and a toggle for the palette. The palette's swatches are
-// drawn below all of a mode's colors (`paletteId`), one color's at a time,
-// rather than under each picker, so opening one doesn't reflow its row.
+// One mode's elevation shadow color: a native picker, its hex beside it,
+// and a toggle for the palette, whose swatches the section draws below the
+// mode's row (`paletteId`) rather than under the picker, so opening it
+// doesn't reflow the row.
 const ColorPick: React.FC<{
 	id: string
-	// Shown above the picker: "Background".
+	// Shown above the picker: "Shadow".
 	label: string
-	// With its mode, for the hex field and the toggle: "Light background".
+	// With its mode, for the hex field and the toggle: "Light shadow color".
 	name: string
 	value: string
 	open: boolean
@@ -43,19 +43,19 @@ const ColorPick: React.FC<{
 				type='button'
 				aria-expanded={open}
 				aria-controls={open ? paletteId : undefined}
-				aria-label={`${name} from palette`}
-				title='Pick from palette'
 				onClick={onToggle}
-				className={buttonClass(open ? 'selected' : 'secondary', 'icon')}
+				className={buttonClass(open ? 'selected' : 'secondary', 'md')}
 			>
-				{/* A palette: the swatches it opens. */}
+				Pick from palette<span className='sr-only'> for the {name}</span>
 				<svg
 					xmlns='http://www.w3.org/2000/svg'
-					viewBox='0 0 512 512'
+					viewBox='0 0 320 512'
 					aria-hidden='true'
-					className='w-4 h-4 fill-current'
+					className={`w-2 h-2 fill-current transition-transform ${
+						open ? '-rotate-90' : 'rotate-90'
+					}`}
 				>
-					<path d='M512 256c0 .9 0 1.8 0 2.7c-.4 36.5-33.6 61.3-70.1 61.3H344c-26.5 0-48 21.5-48 48c0 3.4 .4 6.7 1 9.9c2.1 10.2 6.5 20 10.8 29.9c6.1 13.8 12.1 27.5 12.1 42c0 31.8-21.6 60.7-53.4 62c-3.5 .1-7 .2-10.6 .2C114.6 512 0 397.4 0 256S114.6 0 256 0S512 114.6 512 256zM128 288a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zm0-96a32 32 0 1 0 0-64 32 32 0 1 0 0 64zM288 96a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zm96 96a32 32 0 1 0 0-64 32 32 0 1 0 0 64z' />
+					<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
 				</svg>
 			</button>
 		</div>

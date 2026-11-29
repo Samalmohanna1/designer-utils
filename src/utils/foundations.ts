@@ -10,6 +10,29 @@ import { withPrefix } from './typeScale.ts'
 import type { Ladder, LadderPreset } from './ladder.ts'
 import { blocks, code, table } from './markdown.ts'
 
+// A shade of one of the palette's scales, by the scale's position (the
+// order the link lists them in) and the shade's number.
+export interface ShadeRef {
+	scale: number
+	shade: number
+}
+
+// The color a palette shade is in one mode. Dark mode mirrors the ramp
+// (colorUtils.mirrorHexes), so the 50 of a scale is its light end in light
+// mode and its dark end in dark, as the exported CSS has it. A scale
+// that's gone falls back to the first.
+export const shadeHex = (
+	ref: ShadeRef,
+	palette: readonly { color: string }[],
+	mode: 'light' | 'dark'
+): string => {
+	const scale = palette[ref.scale] ?? palette[0]
+	const ramp = colorUtils.generateShades(scale.color)
+	const shades = mode === 'dark' ? colorUtils.mirrorHexes(ramp) : ramp
+	const at = (colorUtils.shadeNumbers as readonly number[]).indexOf(ref.shade)
+	return shades[Math.max(0, at)]
+}
+
 export interface FoundationsConfig {
 	radiusBase: number // px — the 1× radius; every radius is a multiple of it
 	radii: Ladder // the radii between none and full
@@ -18,13 +41,12 @@ export interface FoundationsConfig {
 	shadowColor: string // hex — tint for every elevation shadow in light mode
 	shadowColorDark: string // hex — the dark-mode tint, picked independently
 	shadowIntensity: number // 0.5–2 multiplier on shadow opacity
-	// What the elevation preview draws its cards on, and their text, per
-	// mode: the user's own surface and ink, so a tint is judged against the
-	// colors it will really sit on. Preview only; not exported.
-	elevationBackground: string
-	elevationBackgroundDark: string
-	elevationText: string
-	elevationTextDark: string
+	// What the elevation preview draws its cards on, and their text: shades
+	// of the user's own palette, so a tint is judged against the colors it
+	// will really sit on. One variable each for both modes, as in the CSS —
+	// dark mode shows its mirror (see shadeHex). Preview only; not exported.
+	elevationBackground: ShadeRef
+	elevationText: ShadeRef
 	// Each part is optional (the page calls the section "Details"): one
 	// that's off is left out of every export.
 	radiiOn: boolean
@@ -119,11 +141,10 @@ export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
-	// What the preview showed before these could be picked.
-	elevationBackground: '#FFFFFF',
-	elevationBackgroundDark: '#322D28',
-	elevationText: '#262220',
-	elevationTextDark: '#F4EFE6',
+	// The first scale's two ends: its lightest as the background, its
+	// darkest as the text (mirrored in dark mode).
+	elevationBackground: { scale: 0, shade: 50 },
+	elevationText: { scale: 0, shade: 900 },
 	radiiOn: true,
 	bordersOn: true,
 	elevationOn: true,
@@ -559,9 +580,7 @@ export const decodeFoundations = (
 		shadowColor: `#${format.hex.toUpperCase()}`,
 		shadowColorDark: `#${format.darkHex.toUpperCase()}`,
 		elevationBackground: DEFAULT_FOUNDATIONS.elevationBackground,
-		elevationBackgroundDark: DEFAULT_FOUNDATIONS.elevationBackgroundDark,
 		elevationText: DEFAULT_FOUNDATIONS.elevationText,
-		elevationTextDark: DEFAULT_FOUNDATIONS.elevationTextDark,
 		radiiOn: true,
 		bordersOn: true,
 		elevationOn: true,

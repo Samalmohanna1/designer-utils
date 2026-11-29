@@ -63,10 +63,8 @@ const edited = (): SharedSystem => {
 			shadowIntensity: 1.4,
 			shadowColor: '#1E4D8C',
 			shadowColorDark: '#0A0A0A',
-			elevationBackground: '#F5F5F5',
-			elevationBackgroundDark: '#121212',
-			elevationText: '#111111',
-			elevationTextDark: '#EEEEEE',
+			elevationBackground: { scale: 1, shade: 100 },
+			elevationText: { scale: 0, shade: 800 },
 			elevationOn: false,
 		},
 		prefix: 'brand',
@@ -204,6 +202,30 @@ test('the details that are on travel as a list', () => {
 	// know keeps the default.
 	assert.equal(decodeSystem('v=2&radius=6')?.foundations.elevationOn, true)
 	assert.equal(decodeSystem('v=3&details=radii,motion'), null)
+})
+
+test('the elevation preview names palette shades, checked against the palette', () => {
+	const s = defaultSharedSystem()
+	assert.equal(
+		encodeSystem({
+			...s,
+			foundations: { ...s.foundations, elevationBackground: { scale: 0, shade: 100 } },
+		}),
+		'v=3&elevation-preview=0-100,0-900'
+	)
+	const two = 'colors=blue:5799DB,red:E11D48'
+	assert.deepEqual(
+		decodeSystem(`v=3&${two}&elevation-preview=1-50,0-800`)?.foundations.elevationBackground,
+		{ scale: 1, shade: 50 }
+	)
+	// A scale the link's palette doesn't have, or a shade no scale has.
+	for (const bad of ['1-50,0-900', '0-55,0-900', '0-50', 'x-50,0-900']) {
+		assert.deepEqual(
+			decodeSystem(`v=3&prefix=p&elevation-preview=${bad}`)?.foundations.elevationBackground,
+			{ scale: 0, shade: 50 },
+			bad
+		)
+	}
 })
 
 test('a ladder with a bad stop keeps its default, whole', () => {

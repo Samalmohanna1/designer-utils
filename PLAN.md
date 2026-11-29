@@ -242,7 +242,10 @@ look is over the top, and the bottom bar could do more.
       part with an Include switch that drops it from every export; a ladder
       refuses an out-of-order multiple or a stop under its floor (1px, a
       0.5px hairline for borders) and Add smaller stops there; each
-      elevation mode takes a background and text color beside its shadow.
+      elevation preview draws on a background and a text color picked from
+      the palette ("that's the whole point"), one shade each for both
+      modes, mirrored in dark as the CSS has it; short number fields drop
+      their spin buttons, which clipped 0.25 to "0.2".
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 

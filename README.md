@@ -30,8 +30,8 @@ variables, a CSS file, and a Markdown style guide:
   off what your system doesn't use, and it leaves every export): corner
   radii and border widths, each an editable ladder like the spacing (radii
   always keep `none` and `full`), and a 5-level elevation ramp where light
-  and dark each take their own shadow color, previewed on your own
-  background and text colors, all from any shade of your palette.
+  and dark each take their own shadow color from any shade of your
+  palette, previewed on a background and text picked from it too.
 - **Export** — your whole system, live as you edit, as a list of files.
   **For Figma:** variable files for Figma's native importer, one `.json` per
   mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style
