@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
-import HexInput from './HexInput'
+import ColorPick from './ColorPick'
 import LadderEditor from './LadderEditor'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
-import { buttonClass } from './buttonStyles'
 import { PREVIEW_SHAPE } from './previewStyles'
 import { colorUtils } from '../utils/colorUtils'
 import { baseFloorProblem, stopFloorProblem } from '../utils/ladder'
@@ -28,6 +27,40 @@ const PART_CLASS = 'mt-l'
 
 const CELL = 'py-3xs pr-2xs align-middle'
 const READOUT = 'text-step--2 text-black-400 font-mono tabular-nums'
+
+// The colors the elevation preview takes per mode, and where each lives in
+// the config.
+const ELEVATION_COLORS = ['background', 'text', 'shadow'] as const
+type ElevationColor = (typeof ELEVATION_COLORS)[number]
+type ElevationColorKey =
+	| 'elevationBackground'
+	| 'elevationBackgroundDark'
+	| 'elevationText'
+	| 'elevationTextDark'
+	| 'shadowColor'
+	| 'shadowColorDark'
+const COLOR_KEYS: Record<'light' | 'dark', Record<ElevationColor, ElevationColorKey>> = {
+	light: {
+		background: 'elevationBackground',
+		text: 'elevationText',
+		shadow: 'shadowColor',
+	},
+	dark: {
+		background: 'elevationBackgroundDark',
+		text: 'elevationTextDark',
+		shadow: 'shadowColorDark',
+	},
+}
+const COLOR_LABELS: Record<ElevationColor, string> = {
+	background: 'Background',
+	text: 'Text',
+	shadow: 'Shadow',
+}
+// "Light shadow color": what a control or swatch sets, for screen readers.
+const colorName = (mode: 'light' | 'dark', color: ElevationColor): string =>
+	`${mode === 'light' ? 'Light' : 'Dark'} ${
+		color === 'background' ? 'background' : `${color} color`
+	}`
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
@@ -66,49 +99,37 @@ const FoundationsSection: React.FC<{
 		[palette]
 	)
 
-	// Each mode's palette swatches stay folded away until asked for — every
-	// shade of every scale, twice, was most of this section's height.
-	const [paletteOpen, setPaletteOpen] = useState<Record<string, boolean>>({})
+	// Which of a mode's colors has its palette open (one at a time): every
+	// shade of every scale, for three colors in two modes, would be most of
+	// this section's height.
+	const [picking, setPicking] = useState<
+		Partial<Record<'light' | 'dark', ElevationColor>>
+	>({})
 
-	// One entry per color mode: its own tint, its own fixed preview surface.
-	const shadowModes: {
+	// One entry per color mode: its colors, and its levels.
+	const elevationModes: {
 		mode: 'light' | 'dark'
 		label: string
-		key: 'shadowColor' | 'shadowColorDark'
-		panel: string
-		card: string
 		tokens: ElevationToken[]
 	}[] = [
-		{
-			mode: 'light',
-			label: 'Light',
-			key: 'shadowColor',
-			panel: 'bg-preview-light text-preview-light-ink',
-			card: 'bg-preview-light-card',
-			tokens: elevationLight,
-		},
-		{
-			mode: 'dark',
-			label: 'Dark',
-			key: 'shadowColorDark',
-			panel: 'bg-preview-dark text-preview-dark-ink',
-			card: 'bg-preview-dark-card',
-			tokens: elevationDark,
-		},
+		{ mode: 'light', label: 'Light', tokens: elevationLight },
+		{ mode: 'dark', label: 'Dark', tokens: elevationDark },
 	]
 
 	const swatchButton = (
-		m: { label: string; key: 'shadowColor' | 'shadowColorDark' },
+		mode: 'light' | 'dark',
+		color: ElevationColor,
 		s: { label: string; hex: string }
 	) => {
-		const selected = config[m.key] === s.hex
+		const key = COLOR_KEYS[mode][color]
+		const selected = config[key] === s.hex
 		return (
 			<button
 				key={s.label}
 				type='button'
-				onClick={() => set(m.key, s.hex)}
+				onClick={() => set(key, s.hex)}
 				aria-pressed={selected}
-				aria-label={`${m.label} shadow color ${s.label}, ${s.hex}`}
+				aria-label={`${colorName(mode, color)} ${s.label}, ${s.hex}`}
 				title={`${s.label} · ${s.hex}`}
 				className={`w-6 h-6 rounded-sm border transition-transform hover:scale-110 focus:outline-hidden focus:ring-2 focus:ring-blue-600 ${
 					selected
@@ -258,102 +279,95 @@ const FoundationsSection: React.FC<{
 						</>
 					}
 				>
-					{/* Each mode on its own: the tint it takes (any shade of the
-					    live palette, or a typed hex) right over the fixed preview-*
-					    surface it applies to, so both read correctly whichever
-					    theme the site itself is in. Larger cards with room around
-					    them: at 8–25% alpha a tint only shows across a wide
-					    shadow. */}
+					{/* Each mode on its own: the colors it takes (any shade of the
+					    live palette, or a typed hex) right over the panel they
+					    paint — its background and text are the user's own, so a
+					    tint is judged against what it will really sit on. The
+					    cards are the background too, lifted by the shadow alone.
+					    Larger cards with room around them: at 8–25% alpha a tint
+					    only shows across a wide shadow. */}
 					<div className='space-y-m'>
-						{shadowModes.map((m) => (
-							<div
-								key={m.mode}
-								role='group'
-								aria-labelledby={`elevation-${m.mode}-label`}
-								className='space-y-2xs'
-							>
-								<div className='flex flex-wrap items-center justify-between gap-2xs'>
+						{elevationModes.map((m) => {
+							const open = picking[m.mode]
+							const paletteId = `elevation-${m.mode}-palette`
+							const background = config[COLOR_KEYS[m.mode].background]
+							return (
+								<div
+									key={m.mode}
+									role='group'
+									aria-labelledby={`elevation-${m.mode}-label`}
+									className='space-y-2xs'
+								>
 									<h4
 										id={`elevation-${m.mode}-label`}
 										className='text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'
 									>
 										{m.label}
 									</h4>
-									<div className='flex flex-wrap items-center gap-2xs'>
-										<label
-											htmlFor={`shadow-color-${m.mode}`}
-											className='text-step--2 font-roboto-condensed font-bold'
-										>
-											Shadow color
-										</label>
-										<input
-											id={`shadow-color-${m.mode}`}
-											type='color'
-											value={config[m.key]}
-											onChange={(e) => set(m.key, e.target.value.toUpperCase())}
-											className='h-9 w-12 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
-										/>
-										<HexInput
-											id={`shadow-hex-${m.mode}`}
-											label={`${m.label} shadow color hex`}
-											value={config[m.key]}
-											onChange={(hex) => set(m.key, hex)}
-											className='h-9 w-24'
-										/>
-										<button
-											type='button'
-											aria-expanded={!!paletteOpen[m.mode]}
-											aria-controls={`shadow-palette-${m.mode}`}
-											onClick={() =>
-												setPaletteOpen((o) => ({ ...o, [m.mode]: !o[m.mode] }))
-											}
-											className={buttonClass('secondary', 'md')}
-										>
-											Pick from palette
-											<svg
-												xmlns='http://www.w3.org/2000/svg'
-												viewBox='0 0 320 512'
-												aria-hidden='true'
-												className={`w-2 h-2 fill-current transition-transform ${
-													paletteOpen[m.mode] ? '-rotate-90' : 'rotate-90'
-												}`}
-											>
-												<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
-											</svg>
-										</button>
+									<div className='flex flex-wrap items-end gap-x-s gap-y-2xs'>
+										{ELEVATION_COLORS.map((c) => (
+											<ColorPick
+												key={c}
+												id={`elevation-${m.mode}-${c}`}
+												label={COLOR_LABELS[c]}
+												name={colorName(m.mode, c)}
+												value={config[COLOR_KEYS[m.mode][c]]}
+												open={open === c}
+												paletteId={paletteId}
+												onToggle={() =>
+													setPicking((p) => ({
+														...p,
+														[m.mode]: p[m.mode] === c ? undefined : c,
+													}))
+												}
+												onChange={(hex) => set(COLOR_KEYS[m.mode][c], hex)}
+											/>
+										))}
 									</div>
-								</div>
-								{paletteOpen[m.mode] && (
-									<div id={`shadow-palette-${m.mode}`} className='space-y-2xs'>
-										{shadowRows.map((row) => (
-											<div key={row.slug} className='space-y-3xs'>
-												<span className='block text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
-													{row.slug}
-												</span>
-												<div className='flex flex-wrap gap-3xs'>
-													{row.swatches.map((s) => swatchButton(m, s))}
+									{open && (
+										<div
+											id={paletteId}
+											role='group'
+											aria-label={`${colorName(m.mode, open)} from palette`}
+											className='space-y-2xs'
+										>
+											{shadowRows.map((row) => (
+												<div key={row.slug} className='space-y-3xs'>
+													<span className='block text-step--2 font-roboto-condensed font-bold uppercase tracking-tight'>
+														{row.slug}
+													</span>
+													<div className='flex flex-wrap gap-3xs'>
+														{row.swatches.map((s) => swatchButton(m.mode, open, s))}
+													</div>
 												</div>
-											</div>
-										))}
-									</div>
-								)}
-								<div
-									className={`p-m rounded-lg border border-black-100 ${m.panel}`}
-								>
-									<div className='flex flex-wrap gap-m'>
-										{m.tokens.map((e, i) => (
-											<div
-												key={e.label}
-												className={`w-24 h-24 rounded-md flex items-center justify-center text-step--2 font-bold ${m.card}`}
-												style={{ boxShadow: elevationCss(e) }}
-											>
-												{i + 1}
-											</div>
-										))}
+											))}
+										</div>
+									)}
+									<div
+										className='p-m rounded-lg border border-black-100'
+										style={{
+											backgroundColor: background,
+											color: config[COLOR_KEYS[m.mode].text],
+										}}
+									>
+										<div className='flex flex-wrap gap-m'>
+											{m.tokens.map((e, i) => (
+												<div
+													key={e.label}
+													className='w-24 h-24 rounded-md flex items-center justify-center text-step--2 font-bold'
+													style={{
+														backgroundColor: background,
+														boxShadow: elevationCss(e),
+													}}
+												>
+													{i + 1}
+												</div>
+											))}
+										</div>
 									</div>
 								</div>
-							</div>
-						))}
+							)
+						})}
 					</div>
 				</Part>
 			</div>

@@ -35,7 +35,7 @@ const openShadowPalette = async (page: Page, mode: string): Promise<void> => {
 	await page
 		.locator('#foundations')
 		.getByRole('group', { name: mode, exact: true })
-		.getByRole('button', { name: 'Pick from palette' })
+		.getByRole('button', { name: `${mode} shadow color from palette` })
 		.click()
 }
 
@@ -180,7 +180,7 @@ test('foundations previews every layer and offers every palette shade for shadow
 	const canvas = page.getByRole('region', { name: 'Elevation preview' })
 	for (const mode of ['Light', 'Dark']) {
 		const group = canvas.getByRole('group', { name: mode, exact: true })
-		await expect(group.getByLabel('Shadow color', { exact: true })).toBeVisible()
+		await expect(group.getByLabel('Shadow', { exact: true })).toBeVisible()
 		await expect(foundations.getByText(mode, { exact: true })).toHaveCount(1)
 	}
 	// Motion was dropped: no durations, no easing demos.
@@ -391,13 +391,39 @@ test("a ladder can't be pushed past what makes sense", async ({ page }) => {
 	await expect(page).toHaveURL(/space-sizes=3xs:0\.25,2xs:0\.6,/)
 })
 
+test("each elevation mode draws on the system's own background and text", async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const dark = page
+		.getByRole('region', { name: 'Elevation preview' })
+		.getByRole('group', { name: 'Dark', exact: true })
+	// The panel was the site's own fixed preview surface; now it's whatever
+	// the system's dark background and text are.
+	await dark.getByLabel('Dark background hex').fill('0A0A0A')
+	await dark.getByLabel('Dark text color hex').fill('FAFAFA')
+	const panel = dark.locator('div[style*="background-color"]').first()
+	await expect(panel).toHaveCSS('background-color', 'rgb(10, 10, 10)')
+	await expect(panel).toHaveCSS('color', 'rgb(250, 250, 250)')
+	// The cards are that background too, lifted by their shadow alone.
+	await expect(dark.getByText('3', { exact: true })).toHaveCSS(
+		'background-color',
+		'rgb(10, 10, 10)'
+	)
+	// From the palette, like the shadow, and kept in the link.
+	await dark.getByRole('button', { name: 'Dark background from palette' }).click()
+	await dark.getByLabel(/^Dark background blue-900,/).click()
+	await expect(page).toHaveURL(/elevation-background=FFFFFF,[0-9A-F]{6}&elevation-text=262220,FAFAFA/)
+})
+
 test('the shadow color shows its current value and takes a typed hex', async ({
 	page,
 }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const foundations = page.locator('#foundations')
-	const picker = foundations.locator('#shadow-color-light')
+	const picker = foundations.locator('#elevation-light-shadow')
 	const hex = foundations.getByLabel('Light shadow color hex')
 	await expect(hex).toHaveValue('#000000')
 	// Nothing beside the picker can be mistaken for a current-color readout.

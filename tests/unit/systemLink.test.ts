@@ -63,6 +63,11 @@ const edited = (): SharedSystem => {
 			shadowIntensity: 1.4,
 			shadowColor: '#1E4D8C',
 			shadowColorDark: '#0A0A0A',
+			elevationBackground: '#F5F5F5',
+			elevationBackgroundDark: '#121212',
+			elevationText: '#111111',
+			elevationTextDark: '#EEEEEE',
+			elevationOn: false,
 		},
 		prefix: 'brand',
 	}

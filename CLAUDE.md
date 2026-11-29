@@ -139,7 +139,8 @@ src/
     GlobalBar.tsx         The bottom strip: undo/redo (+ Ctrl/Cmd+Z), saved state / notices, the screen widths and variable prefix as labelled fields (the prefix keeps a typed draft, committing the sanitized form), the vision-simulation chip + Vision popover, and Share.
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
     ColorInput.tsx        Name field + native color picker + HexInput for one scale.
-    HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and the elevation shadow picker.
+    HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and ColorPick.
+    ColorPick.tsx         One elevation-preview color for one mode (background, text, or shadow): a native picker, its HexInput, and a toggle for the palette, whose swatches the section draws below all three.
     ShadeRamp.tsx         Renders the 10 swatches (50–900) for one base color (renamed from ColorScale.tsx — collided with the ColorScale type).
     ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards, laid out on the page (no card, no inner scroll); the whole grid copies as one SVG.
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
@@ -177,7 +178,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, the grid and screen widths refusing what can't be drawn, each detail part switching off and leaving the exports, no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, the grid and screen widths refusing what can't be drawn, each detail part switching off and leaving the exports, each elevation mode on its own background and text, no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -350,8 +351,8 @@ in the foreground and independent of any dev server the user is running.
 - **The site has a dark mode** implemented purely as a token remap under
   `prefers-color-scheme: dark` in global.css (see **Site dark mode** in the
   glossary). New UI must work in both themes: pair tokens that flip together
-  (`bg-black-500` + `text-cream-100`), and use the static `code-*` /
-  `preview-*` tokens for surfaces that must not flip.
+  (`bg-black-500` + `text-cream-100`), and use the static `code-*`
+  tokens for surfaces that must not flip.
 - **This tool is itself an accessibility utility — hold its own UI to a high
   bar.** Target WCAG AAA contrast (7:1 normal text, 4.5:1 large) for the app's
   own chrome, and 3:1 for non-text UI (focus rings, control borders) per WCAG
@@ -387,7 +388,8 @@ in the foreground and independent of any dev server the user is running.
   part of the preview sits in the card with that part**, not in the rail:
   a scale's named sizes (the `LadderEditor` table is their preview, so
   listing them in the rail too would only repeat them), and each
-  elevation mode's shadow color, over the panel it tints. The rail keeps
+  elevation mode's colors (background, text, shadow), over the panel they
+  paint. The rail keeps
   what applies to the whole preview (a base size, the shadow intensity). **The heading heads the rail**:
   the section's h2 (or a part's h3) and its one-line intro are the first
   thing in the controls column, so the canvas's top edge lines up with
@@ -677,7 +679,8 @@ the live page reflects the merged commit before calling anything fixed.
   `from:to,…`, checked against the link's own sizes, so it's read after
   `space-sizes`), `details` (the detail parts that are on, `radii,borders`,
   or `none`; left out while all three are), `radius`, `radii`, `border`,
-  `borders`, `shadow-intensity`, `shadow-color` (light,dark); the ladders are
+  `borders`, `shadow-intensity`, `shadow-color`, `elevation-background`,
+  `elevation-text` (each light,dark); the ladders are
   `name:multiplier,…` (`ladder.encodeLadder`), all or nothing. A field
   can also be read-only, kept for links from before it was replaced:
   `border-sizes` (a count of the seven border sizes, from the first
@@ -871,10 +874,18 @@ the live page reflects the merged commit before calling anything fixed.
   since a tint at 8–25% alpha only shows across a wide shadow. The two tints are
   independent (both default to black, so a system that wants one tint just
   sets both the same); each mode is one group in the card — its label,
-  its shadow color (picker, hex, Pick from palette, and the swatches when
-  opened), then its fixed `preview-*` panel — while the rail keeps the
-  intensity, which applies to both. (The pickers sat in the rail, apart
-  from what they colored, until a review asked for them in the card.) The dark variant also raises opacity ×1.8 — shadows need more
+  its three colors (`ColorPick`: **Background**, **Text**, and **Shadow**,
+  each a picker, a hex, and a palette toggle; one color's swatches open
+  below the row at a time), then its panel, painted in that background
+  and text — while the rail keeps the intensity, which applies to both.
+  The background and text (`elevationBackground` / `…Dark`,
+  `elevationText` / `…Dark`) are the user's own surface and ink, so a tint
+  is judged against what it will really sit on rather than the site's
+  fixed preview colors (the `preview-*` tokens, gone); the five cards are
+  the background too, lifted by their shadow alone. They're preview
+  only, not exported, but the link keeps them. (The pickers sat in the
+  rail, apart from what they colored, until a review asked for them in
+  the card.) The dark variant also raises opacity ×1.8 — shadows need more
   contrast on dark surfaces). **Motion** (durations and easings) was
   dropped 2026-11-28, as not doing much good yet: gone from the page, the
   CSS, the tokens, and the Figma paste. Engine emitters (consumed by the
@@ -975,8 +986,8 @@ the live page reflects the merged commit before calling anything fixed.
   (`green-200/600/800`, `blue-100`, `red-700`) get dark-legible overrides.
   **Static tokens that never flip:** `accent`/`accent-ink` (see below), the
   brand `blue-*` ramp, `red-50/500`, `code-bg`/`code-fg` (the export
-  terminal), and the `preview-*` panels (the elevation preview needs an
-  always-light and an always-dark surface). No `.dark` class, no toggle — the
+  terminal). (The elevation preview's light and dark panels were fixed
+  `preview-*` tokens; they take the user's own colors now.) No `.dark` class, no toggle — the
   OS preference decides, so **both schemes are live for real visitors even
   though there's no in-app switch**. CVD filters apply on top unchanged.
 - **Interaction accent** — `--color-accent` (`#FFDA47`, the favicon's yellow)

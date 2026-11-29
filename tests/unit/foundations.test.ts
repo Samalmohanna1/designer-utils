@@ -138,16 +138,13 @@ test('a 9-part segment from when motion was picked still decodes', () => {
 	// Durations sat between the numbers and the hexes; they're ignored now.
 	const decoded = decodeFoundations('12|2|4|1.5|150|250|400|1E4D8C|A51D1D')
 	assert.deepEqual(decoded, {
+		...DEFAULT_FOUNDATIONS_BEFORE_M3,
 		radiusBase: 12,
-		radii: DEFAULT_FOUNDATIONS_BEFORE_M3.radii,
 		borderBase: 2,
 		borders: bordersFromCount(4),
 		shadowIntensity: 1.5,
 		shadowColor: '#1E4D8C',
 		shadowColorDark: '#A51D1D',
-		radiiOn: true,
-		bordersOn: true,
-		elevationOn: true,
 	})
 })
 

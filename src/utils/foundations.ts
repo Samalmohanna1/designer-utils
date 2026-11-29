@@ -18,6 +18,13 @@ export interface FoundationsConfig {
 	shadowColor: string // hex — tint for every elevation shadow in light mode
 	shadowColorDark: string // hex — the dark-mode tint, picked independently
 	shadowIntensity: number // 0.5–2 multiplier on shadow opacity
+	// What the elevation preview draws its cards on, and their text, per
+	// mode: the user's own surface and ink, so a tint is judged against the
+	// colors it will really sit on. Preview only; not exported.
+	elevationBackground: string
+	elevationBackgroundDark: string
+	elevationText: string
+	elevationTextDark: string
 	// Each part is optional (the page calls the section "Details"): one
 	// that's off is left out of every export.
 	radiiOn: boolean
@@ -112,6 +119,11 @@ export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
+	// What the preview showed before these could be picked.
+	elevationBackground: '#FFFFFF',
+	elevationBackgroundDark: '#322D28',
+	elevationText: '#262220',
+	elevationTextDark: '#F4EFE6',
 	radiiOn: true,
 	bordersOn: true,
 	elevationOn: true,
@@ -546,6 +558,10 @@ export const decodeFoundations = (
 		shadowIntensity,
 		shadowColor: `#${format.hex.toUpperCase()}`,
 		shadowColorDark: `#${format.darkHex.toUpperCase()}`,
+		elevationBackground: DEFAULT_FOUNDATIONS.elevationBackground,
+		elevationBackgroundDark: DEFAULT_FOUNDATIONS.elevationBackgroundDark,
+		elevationText: DEFAULT_FOUNDATIONS.elevationText,
+		elevationTextDark: DEFAULT_FOUNDATIONS.elevationTextDark,
 		radiiOn: true,
 		bordersOn: true,
 		elevationOn: true,

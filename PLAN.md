@@ -234,6 +234,15 @@ look is over the top, and the bottom bar could do more.
       refuses a container wider than the desktop screen and gutters or
       columns with no room left; the bar refuses a mobile width at or past
       desktop. The grid math never draws a container wider than its screen.
+- [x] Sixth review round (2026-11-28): "the site's accent is yellow, what
+      if we keep it", "rename foundations to details, and make them all
+      optional", "I shouldn't be allowed to break border widths or any of
+      these steps", "elevation should let me change the bg and fg". The
+      previews draw in the accent, outlined; the section is Details, each
+      part with an Include switch that drops it from every export; a ladder
+      refuses an out-of-order multiple or a stop under its floor (1px, a
+      0.5px hairline for borders) and Add smaller stops there; each
+      elevation mode takes a background and text color beside its shadow.
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 

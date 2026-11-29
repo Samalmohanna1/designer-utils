@@ -110,15 +110,6 @@
      field (SC 1.4.11), where bar-line is only a divider. */
   --color-bar-edge: #6E655B;
 
-  /* The elevation preview panels: one always-light, one always-dark surface
-     regardless of the site theme, so both shadow variants stay visible. */
-  --color-preview-light: #FFFCF5;
-  --color-preview-light-card: #FFFFFF;
-  --color-preview-light-ink: #262220;
-  --color-preview-dark: #211D1A;
-  --color-preview-dark-card: #322D28;
-  --color-preview-dark-ink: #F4EFE6;
-
   --color-cream-50: hsla(30, 100%, 100%, 1);
   --color-cream-100: hsla(40, 100%, 99%, 1);
   --color-cream-200: hsla(42, 87%, 97%, 1);
@@ -172,7 +163,7 @@
    light, and black-500/cream-100 pairings invert together (light chips, dark
    text). Yellow darkens so its light-text pairings keep contrast, and the
    default-palette accents (green/blue badges, red notes) get dark-legible
-   values. blue-* (brand), red-50/500, code-*, and preview-* stay fixed. */
+   values. blue-* (brand), red-50/500, and code-* stay fixed. */
 @media (prefers-color-scheme: dark) {
   :root {
     --color-cream-50: #211D1A;
