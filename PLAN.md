@@ -102,7 +102,9 @@ look is over the top, and the bottom bar could do more.
   values (16px body; spacing 4–96px on its 4px grid; corners 4 8 12 16 28);
   desktop grows to a 20px body and twice the spacing (8–192px, still on the
   grid). Format 3 links carry them; format 2 links still open with the old
-  defaults they were written against.
+  defaults they were written against. Then (2026-11-29) "mobile unit
+  should by default be 8px … same with the mobile gutter": mobile spacing
+  is 2–48px and the mobile gutter 8px, desktop unchanged.
 - **Fluid on/off dropped (2026-11-28)** — "the whole point of this system
   is to show how the system scales from mobile to desktop". Type and space
   always have a mobile and a desktop value, and always export as the

@@ -27,6 +27,7 @@ import {
 } from './typeScale.ts'
 import {
 	DEFAULT_GRID,
+	DEFAULT_GRID_BEFORE_M3,
 	DEFAULT_SPACE,
 	DEFAULT_SPACE_BEFORE_M3,
 	ROUND_MODES,
@@ -72,6 +73,7 @@ const defaultsBeforeM3 = (): SharedSystem => ({
 	...defaultSharedSystem(),
 	type: DEFAULT_TYPE_BEFORE_M3,
 	space: DEFAULT_SPACE_BEFORE_M3,
+	grid: DEFAULT_GRID_BEFORE_M3,
 	foundations: DEFAULT_FOUNDATIONS_BEFORE_M3,
 })
 

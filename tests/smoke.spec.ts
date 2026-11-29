@@ -160,7 +160,7 @@ test('the shared viewport control drives type, space, and grid', async ({
 		'--step-0: clamp(1rem, 0.9091rem + 0.4545vw, 1.25rem)'
 	)
 	await expect(code).toContainText(
-		'--space-s: clamp(1rem, 0.6364rem + 1.8182vw, 2rem)'
+		'--space-s: clamp(0.5rem, -0.0455rem + 2.7273vw, 2rem)'
 	)
 })
 
@@ -237,16 +237,16 @@ test('space sizes rename, resize, grow, and shrink in place', async ({
 	await expect(preset).toHaveValue('')
 
 	const code = await previewCode(page, 'CSS')
-	await expect(code).toContainText('--space-base: clamp(1rem,')
-	await expect(code).toContainText('--space-3xl: clamp(8rem,')
-	await expect(code).toContainText('--space-4xl: clamp(16rem,')
+	await expect(code).toContainText('--space-base: clamp(0.5rem,')
+	await expect(code).toContainText('--space-3xl: clamp(4rem,')
+	await expect(code).toContainText('--space-4xl: clamp(8rem,')
 	await expect(code).not.toContainText('--space-3xs:')
 	await expect(page).toHaveURL(/space-sizes=2xs:0\.5,/)
 
 	// A preset swaps the whole ladder.
 	await preset.selectOption('Numbered (1–24)')
 	await expect(space.getByRole('textbox', { name: 'Size 1 name' })).toHaveValue('1')
-	await expect(code).toContainText('--space-4: clamp(1rem,')
+	await expect(code).toContainText('--space-4: clamp(0.5rem,')
 })
 
 test('a size name already in use is refused, and the field says why', async ({
@@ -285,13 +285,13 @@ test('one-up pairs are a toggle, and your own pairs add, follow, and go', async 
 	await expect(space.getByText('s → l is already a pair')).toBeVisible()
 
 	const code = await previewCode(page, 'CSS')
-	await expect(code).toContainText('--space-s-l: clamp(1rem,')
+	await expect(code).toContainText('--space-s-l: clamp(0.5rem,')
 	await expect(code).not.toContainText('--space-s-m:')
 	await expect(page).toHaveURL(/one-up-pairs=off&pairs=s:l$/)
 
 	// A pair follows its size's new name, and its × removes it.
 	await space.getByRole('textbox', { name: 'Size 4 name' }).fill('base')
-	await expect(code).toContainText('--space-base-l: clamp(1rem,')
+	await expect(code).toContainText('--space-base-l: clamp(0.5rem,')
 	await space.getByRole('button', { name: 'Remove pair base → l' }).click()
 	await expect(code).not.toContainText('--space-base-l')
 })
@@ -612,13 +612,13 @@ test('export section merges every layer into one CSS file', async ({
 	await expect(page.locator('#export pre')).toHaveCount(0)
 	const code = await previewCode(page, 'CSS')
 	await expect(code).toContainText('/* ===== Color ===== */')
-	// Material 3's defaults: a 16px body (20px on desktop), its 4px grid
-	// (doubled on desktop), and its corners.
+	// The defaults: Material 3's 16px body (20px on desktop), an 8px space
+	// unit on mobile (32px on desktop), and Material 3's corners.
 	await expect(code).toContainText(
 		'--step-0: clamp(1rem, 0.9286rem + 0.3571vw, 1.25rem)'
 	)
 	await expect(code).toContainText(
-		'--space-s: clamp(1rem, 0.7143rem + 1.4286vw, 2rem)'
+		'--space-s: clamp(0.5rem, 0.0714rem + 2.1429vw, 2rem)'
 	)
 	await expect(code).toContainText('--radius-md: 12px;')
 	await expect(code).toContainText('--radius-xl: 28px;')
@@ -1049,7 +1049,7 @@ test("the grid and the screen widths refuse what can't be drawn", async ({
 	await gutter.fill('30')
 	await expect(space.getByText('No room for 12 columns on mobile (320px)')).toBeVisible()
 	await gutter.press('Tab')
-	await expect(gutter).toHaveValue('16')
+	await expect(gutter).toHaveValue('8')
 
 	// In the bar, mobile can't be wider than desktop; the status line says
 	// why, and the width isn't taken.

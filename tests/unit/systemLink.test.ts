@@ -276,7 +276,7 @@ test('nothing valid, only defaults, or an unknown version decode to null', () =>
 		// Each version's own defaults: format 2 was written before Material 3.
 		'v=2&body=18,20&space=16,20',
 		'v=3',
-		'v=3&body=16,20&space=16,32',
+		'v=3&body=16,20&space=8,32&gutter=8,32',
 	]) {
 		assert.equal(decodeSystem(encoded), null, encoded)
 	}
@@ -291,7 +291,9 @@ test('a format-2 link opens with the defaults it was written against', () => {
 	assert.ok(decoded)
 	assert.equal(decoded.type.minFontSize, 18)
 	assert.equal(decoded.type.stepsUp, 5)
+	assert.equal(decoded.space.minBase, 16)
 	assert.equal(decoded.space.maxBase, 20)
+	assert.equal(decoded.grid.minGutter, 16)
 	assert.equal(decoded.foundations.radiusBase, 8)
 	assert.deepEqual(
 		decoded.foundations.radii.map((r) => r.name),
@@ -337,7 +339,7 @@ test('an old link comes back out as format 3, its defaults spelled out', () => {
 	assert.ok(decoded)
 	assert.equal(
 		encodeSystem(decoded),
-		'v=3&screens=320,1200&body=18,20&steps=5,2&space=16,20&radius=8&radii=sm:0.5,md:1,lg:2,xl:4'
+		'v=3&screens=320,1200&body=18,20&steps=5,2&space=16,20&gutter=16,32&radius=8&radii=sm:0.5,md:1,lg:2,xl:4'
 	)
 })
 

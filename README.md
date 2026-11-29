@@ -22,7 +22,7 @@ variables, a CSS file, and a Markdown style guide:
   defaults start from Material 3: a 16px body on mobile, 20px on desktop.
 - **Space & Grid** — a fluid spacing scale and a matching column grid, with
   px and rem readouts. The sizes are yours to name and size: T-shirt 3xs–3xl
-  on Material 3's 4px grid by default (or numbered 1–24), with sizes added at either
+  on an 8px mobile unit and 32px desktop one by default (or numbered 1–24), with sizes added at either
   end, renamed, re-sized, or removed right in the table. Pairs grow from one
   size on mobile to a larger one on desktop: every size to the next one up
   (a toggle), plus any pairs you add yourself.

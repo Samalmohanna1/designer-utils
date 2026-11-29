@@ -72,7 +72,7 @@ export const SPACE_PRESETS: readonly LadderPreset[] = [
 export const DEFAULT_SPACE: SpaceConfig = {
 	minViewport: 320,
 	maxViewport: 1440,
-	minBase: 16,
+	minBase: 8,
 	maxBase: 32,
 	sizes: SPACE_PRESETS[0].stops,
 	oneUpPairs: true,
@@ -83,6 +83,7 @@ export const DEFAULT_SPACE: SpaceConfig = {
 // from then means when it leaves the space unit out.
 export const DEFAULT_SPACE_BEFORE_M3: SpaceConfig = {
 	...DEFAULT_SPACE,
+	minBase: 16,
 	maxBase: 20,
 }
 
@@ -244,10 +245,17 @@ export const DEFAULT_GRID: GridConfig = {
 	minViewport: 320,
 	maxViewport: 1440,
 	containerMax: 1240,
-	minGutter: 16,
+	minGutter: 8,
 	maxGutter: 32,
 	columns: 12,
 	roundMinColumn: 'none',
+}
+
+// The grid's defaults before format 3, which moved the mobile gutter from
+// 16px to 8px: what a format-2 link means when it leaves the gutter out.
+export const DEFAULT_GRID_BEFORE_M3: GridConfig = {
+	...DEFAULT_GRID,
+	minGutter: 16,
 }
 
 // A column's width at a viewport: (container - (cols+1) gutters) / cols. The

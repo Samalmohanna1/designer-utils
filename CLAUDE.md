@@ -21,7 +21,7 @@ every section's state (see **Single-page architecture**):
   modular-scale ratio at each shared viewport anchor, preview every step.
   (Font picking was removed — see the **Type Scale** entry.)
 - **Space & Grid** (`#space`) — a fluid spacing scale (an editable ladder of
-  sizes, T-shirt 3xs–3xl on Material 3's 4px grid by default, plus pairs: one-up as a
+  sizes, T-shirt 3xs–3xl on an 8px mobile unit by default, plus pairs: one-up as a
   toggle, and your own) and a matching column grid. See the **Space & Grid** entry.
 - **Details** (`#foundations`; it was "Foundations", and the code still
   says so) — the remaining token layers, each optional: corner radii and
@@ -726,8 +726,9 @@ the live page reflects the merged commit before calling anything fixed.
   body large) at ratio 1.2 on mobile, 7 steps up and 2 down — Material's
   scale isn't one ratio, but this lands close to its 11–57px (13, 16, 23,
   28, 33 … 57px against 14, 16, 24, 28, 32 … 57px); desktop grows to a
-  20px body at 1.25. **Space:** Material's 4px grid, the unit 16px on
-  mobile and 32px on desktop. **Corners:** Material's scale exactly (see
+  20px body at 1.25. **Space:** an 8px unit on mobile, 32px on desktop,
+  and an 8px mobile gutter (32px on desktop) — a review's call over
+  Material's 16px unit and 16px gutter (2026-11-29). **Corners:** Material's scale exactly (see
   **Foundations**). Material keeps one size on every screen; this tool
   always grows from mobile to desktop (see **Shared viewport**), so desktop
   is the user's call, made here. Borders and elevation have no Material
@@ -788,10 +789,11 @@ the live page reflects the merged commit before calling anything fixed.
   0.25–6), or the same multipliers numbered 1–24 (4px steps, Tailwind's
   way); `generateSpaceSizes` = `base × multiplier`, fluid between the
   viewports, in ladder order and under the ladder's names. With the
-  default `@min` base 16 the ramp is Material 3's 4px grid (4 8 12 16 24
-  32 48 64 96); `@max` base 32 doubles it (8 … 192), still on the grid
-  (with a 0.25× size, a desktop unit stays on it only at a multiple of 16,
-  so it's the mobile unit or twice it; the user chose twice). **Pairs:** each clamps from
+  default `@min` base 8 mobile is 2 4 6 8 12 16 24 32 48 (the quarter
+  steps, 3xs and xs, fall off the 4px grid at 2px and 6px), and the
+  `@max` base 32 makes desktop 8 … 192, on Material 3's 4px grid. (The
+  mobile unit was 16px, Material's grid at every size, until a review set
+  it to 8px; the desktop unit was 32px, twice that, and stayed.) **Pairs:** each clamps from
   one size's `@min` to another's `@max` and is named `from-to` (its
   variable, `--space-s-l`). The one-up pairs (each size to the next, in
   ladder order) are a toggle, `oneUpPairs`; `customPairs` are the user's
