@@ -86,6 +86,9 @@ export const DEFAULT_SPACE_BEFORE_M3: SpaceConfig = {
 	maxBase: 20,
 }
 
+// The smallest a space size can come to: under a pixel draws as nothing.
+export const SPACE_FLOOR = 1
+
 export interface SpaceSize {
 	label: string
 	multiplier: number // × the base (the `s` size)

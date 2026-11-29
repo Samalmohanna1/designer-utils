@@ -54,6 +54,11 @@ export const RADIUS_PRESETS: readonly LadderPreset[] = [
 	},
 ]
 
+// The smallest a radius or a border can come to: a radius under a pixel is
+// square, and a border thinner than a hairline isn't drawn.
+export const RADIUS_FLOOR = 1
+export const BORDER_FLOOR = 0.5
+
 // --- Border widths ---
 export const BORDER_PRESETS: readonly LadderPreset[] = [
 	{

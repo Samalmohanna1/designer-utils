@@ -176,7 +176,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, the grid and screen widths refusing what can't be drawn, no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, the grid and screen widths refusing what can't be drawn, no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -898,9 +898,15 @@ the live page reflects the merged commit before calling anything fixed.
   49) — and takes the next
   T-shirt name (`3xl` → `4xl`, `sm` → `xs`), the next number on a
   numbered ladder (`24` → `36`), or a free `size-N`; nothing goes below a
-  0× stop. There's no insert-in-the-middle; a multiplier that isn't larger
-  than the one above gets a "Not larger than …" note rather than being
-  reordered under the cursor. Rows are keyed by position, so each field
+  0× stop. There's no insert-in-the-middle. **A ladder can't be pushed past
+  what makes sense**: a multiplier field (`StopMultiplier`) commits only a
+  value between its neighbours ("Not larger than …" / "Not smaller than
+  …") and not under the ladder's **floor** — the least a stop can come to
+  on its base (`stopFloorProblem`): `SPACE_FLOOR` and `RADIUS_FLOOR` 1px,
+  `BORDER_FLOOR` a 0.5px hairline. "Add smaller" stops before the floor
+  (it used to halve a border down to 0px), and a base field refuses a base
+  that would take the smallest stop under it (`baseFloorProblem`). The last
+  stop can't be removed. Rows are keyed by position, so each field
   resyncs to its row when a stop is added above it. **Presets** are a
   menu above the table, showing **Custom** once the ladder matches none.
   At most `MAX_STOPS` (16). The notes' words are `black-400` (the

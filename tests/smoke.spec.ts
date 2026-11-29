@@ -328,6 +328,38 @@ test('radii and border widths are ladders too', async ({ page }) => {
 	await expect(code).toContainText('--border-xl: 8px;')
 })
 
+test("a ladder can't be pushed past what makes sense", async ({ page }) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const foundations = page.locator('#foundations')
+	// Halving the 1px border once gives a 0.5px hairline; halving again
+	// would be a border too thin to draw, so the button stops there. (It
+	// used to halve its way down to 0px.)
+	const smaller = foundations.getByRole('button', { name: 'Add smaller width' })
+	await smaller.click()
+	await expect(foundations.getByText('0.5px', { exact: true })).toBeVisible()
+	await expect(smaller).toBeDisabled()
+	const hairline = foundations.getByRole('spinbutton', { name: 'Width 1 multiplier' })
+	await hairline.fill('0.1')
+	await expect(hairline).toHaveAttribute('aria-invalid', 'true')
+	await expect(foundations.getByText('Under 0.5px')).toBeVisible()
+	await hairline.press('Tab')
+	await expect(hairline).toHaveValue('0.5')
+
+	// A multiplier has to stay between its neighbours, and isn't taken
+	// until it does.
+	const space = page.locator('#space')
+	const twoXs = space.getByRole('spinbutton', { name: 'Size 2 multiplier' })
+	await twoXs.fill('0.2')
+	await expect(space.getByText('Not larger than 3xs')).toBeVisible()
+	await twoXs.fill('0.8')
+	await expect(space.getByText('Not smaller than xs')).toBeVisible()
+	await expect(page).not.toHaveURL(/space-sizes/)
+	await twoXs.fill('0.6')
+	await expect(twoXs).not.toHaveAttribute('aria-invalid', 'true')
+	await expect(page).toHaveURL(/space-sizes=3xs:0\.25,2xs:0\.6,/)
+})
+
 test('the shadow color shows its current value and takes a typed hex', async ({
 	page,
 }) => {

@@ -145,6 +145,31 @@ export const canAddLarger = (stops: Ladder): boolean => stops.length < MAX_STOPS
 export const canAddSmaller = (stops: Ladder): boolean =>
 	stops.length < MAX_STOPS && (stops[0]?.multiplier ?? 1) > 0
 
+// --- The smallest a stop can be ---
+// A stop has to come to at least `floor` px on its base: a space or a radius
+// under a pixel, or a border thinner than a hairline, draws as nothing (and
+// "Add smaller" could otherwise halve its way to 0.01px).
+
+// Why a stop can't be this multiple, or null.
+export const stopFloorProblem = (
+	multiplier: number,
+	base: number,
+	floor: number
+): string | null => (multiplier * base < floor ? `Under ${floor}px` : null)
+
+// Why the ladder can't sit on this base, or null: its smallest stop would
+// come to less than the floor.
+export const baseFloorProblem = (
+	stops: Ladder,
+	base: number,
+	floor: number
+): string | null => {
+	const smallest = stops[0]
+	return smallest && smallest.multiplier * base < floor
+		? `${smallest.name} would be under ${floor}px`
+		: null
+}
+
 export const addLarger = (
 	stops: Ladder,
 	reserved: readonly string[] = []

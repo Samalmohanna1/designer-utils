@@ -4,11 +4,13 @@ import {
 	MAX_STOPS,
 	addLarger,
 	addSmaller,
+	baseFloorProblem,
 	canAddSmaller,
 	decodeLadder,
 	encodeLadder,
 	matchingPreset,
 	nameProblem,
+	stopFloorProblem,
 	type LadderStop,
 } from '../../src/utils/ladder.ts'
 import { SPACE_PRESETS } from '../../src/utils/spaceScale.ts'
@@ -91,4 +93,18 @@ test('nothing is smaller than a 0× stop', () => {
 test('a ladder knows which preset it is', () => {
 	assert.equal(matchingPreset(SPACE_PRESETS[1].stops, SPACE_PRESETS), SPACE_PRESETS[1])
 	assert.equal(matchingPreset(addLarger(SPACE_PRESETS[0].stops), SPACE_PRESETS), undefined)
+})
+
+test('a stop has to come to something on its base', () => {
+	// Halving a 1px border's s gives a 0.5px hairline, the thinnest that
+	// draws; halving again would be 0.25px.
+	assert.equal(stopFloorProblem(0.5, 1, 0.5), null)
+	assert.equal(stopFloorProblem(0.25, 1, 0.5), 'Under 0.5px')
+	assert.equal(stopFloorProblem(0.125, 16, 1), null, '2px of space')
+	assert.equal(stopFloorProblem(0.05, 16, 1), 'Under 1px')
+	// A base that would take the smallest stop under the floor says which.
+	const borders = BORDER_PRESETS[0].stops
+	assert.equal(baseFloorProblem(borders, 1, 0.5), null)
+	assert.equal(baseFloorProblem(borders, 0.25, 0.5), 's would be under 0.5px')
+	assert.equal(baseFloorProblem(SPACE_PRESETS[0].stops, 3, 1), '3xs would be under 1px')
 })

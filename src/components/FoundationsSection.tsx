@@ -8,9 +8,12 @@ import SubHeading from './SubHeading'
 import { buttonClass } from './buttonStyles'
 import { PREVIEW_SHAPE } from './previewStyles'
 import { colorUtils } from '../utils/colorUtils'
+import { baseFloorProblem, stopFloorProblem } from '../utils/ladder'
 import {
+	BORDER_FLOOR,
 	BORDER_PRESETS,
 	RADIUS_ENDS,
+	RADIUS_FLOOR,
 	RADIUS_PRESETS,
 	elevationCss,
 	generateBorders,
@@ -137,6 +140,7 @@ const FoundationsSection: React.FC<{
 							min={0}
 							value={config.radiusBase}
 							hint='Every radius is a multiple of it.'
+							check={(v) => baseFloorProblem(config.radii, v, RADIUS_FLOOR)}
 							onChange={(v) => set('radiusBase', v)}
 						/>
 					</>
@@ -150,6 +154,7 @@ const FoundationsSection: React.FC<{
 					onChange={(next) => set('radii', next)}
 					presets={RADIUS_PRESETS}
 					reserved={RADIUS_ENDS}
+					stopCheck={(m) => stopFloorProblem(m, config.radiusBase, RADIUS_FLOOR)}
 					multiplierHeader='× base'
 					valueHeaders={['Radius']}
 					renderValues={(_, i) => (
@@ -182,6 +187,7 @@ const FoundationsSection: React.FC<{
 								step={0.5}
 								value={config.borderBase}
 								hint='Every width is a multiple of it.'
+								check={(v) => baseFloorProblem(config.borders, v, BORDER_FLOOR)}
 								onChange={(v) => set('borderBase', v)}
 							/>
 						</>
@@ -194,6 +200,7 @@ const FoundationsSection: React.FC<{
 						stops={config.borders}
 						onChange={(next) => set('borders', next)}
 						presets={BORDER_PRESETS}
+						stopCheck={(m) => stopFloorProblem(m, config.borderBase, BORDER_FLOOR)}
 						multiplierHeader='× base'
 						valueHeaders={['Width']}
 						renderValues={(_, i) => (

@@ -9,9 +9,14 @@ import { buttonClass, inputClass } from './buttonStyles'
 import { CLOSE_PATH } from './icons'
 import { GUTTER_HATCH, PREVIEW_SHAPE } from './previewStyles'
 import { pxToRem } from '../utils/typeScale'
-import type { Ladder } from '../utils/ladder'
+import {
+	baseFloorProblem,
+	stopFloorProblem,
+	type Ladder,
+} from '../utils/ladder'
 import {
 	MAX_CUSTOM_PAIRS,
+	SPACE_FLOOR,
 	SPACE_PRESETS,
 	generateSpaceSizes,
 	generateSpacePairs,
@@ -136,6 +141,9 @@ const SpaceSection: React.FC<{
 									`The 1× size at ${space.minViewport}px. Every size is a multiple of it.`
 								)
 							}
+							check={(v) =>
+								baseFloorProblem(space.sizes, Math.min(v, space.maxBase), SPACE_FLOOR)
+							}
 							onChange={(v) => setSpaceField('minBase', v)}
 						/>
 						<Field
@@ -145,6 +153,9 @@ const SpaceSection: React.FC<{
 							min={1}
 							value={space.maxBase}
 							hint={`Grows to this by ${space.maxViewport}px. Match mobile for fixed spacing.`}
+							check={(v) =>
+								baseFloorProblem(space.sizes, Math.min(space.minBase, v), SPACE_FLOOR)
+							}
 							onChange={(v) => setSpaceField('maxBase', v)}
 						/>
 					</>
@@ -160,6 +171,9 @@ const SpaceSection: React.FC<{
 						onChange={setSizes}
 						presets={SPACE_PRESETS}
 						nameCheck={sizeNameCheck}
+						stopCheck={(m) =>
+							stopFloorProblem(m, Math.min(space.minBase, space.maxBase), SPACE_FLOOR)
+						}
 						multiplierHeader={`× ${unitName ?? 'unit'}`}
 						valueHeaders={['Mobile', 'Desktop']}
 						renderValues={(_, i) => (
