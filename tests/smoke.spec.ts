@@ -934,6 +934,16 @@ test('the bar fits the space the page keeps clear for it', async ({ page }) => {
 	}
 })
 
+test('the footer copyright runs to the current year', async ({ page }) => {
+	// The visitor's clock, not the build's: a static page built one year
+	// still says the next once it comes, without a deploy.
+	await page.clock.setFixedTime(new Date('2031-06-01T12:00:00'))
+	await page.goto(BASE)
+	await expect(page.locator('footer')).toContainText(
+		'Copyright © 2024-2031 myol-creative.com | All rights reserved'
+	)
+})
+
 test('the top nav and the bottom bar are one dark strip in both schemes', async ({
 	page,
 }) => {

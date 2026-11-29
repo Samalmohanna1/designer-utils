@@ -1,8 +1,13 @@
 ---
-// Shared footer across the tool pages.
+// Shared footer across the tool pages. The copyright runs to this year: the
+// build's in the HTML, then the visitor's clock, since a static site's
+// build-time year would go stale until the next deploy.
+const year = new Date().getFullYear()
 ---
 
-<footer class='mx-auto p-s bg-cream-100 rounded-t-md shadow-xs container mt-m'>
+<footer
+	class='mx-auto p-s bg-cream-100 rounded-t-md shadow-xs container mt-m flex flex-wrap items-center justify-between gap-x-m gap-y-2xs'
+>
 	<div class='flex gap-2xs align-middle'>
 		<p>&#128151; Created by</p><a
 			href='https://sam-almohanna.com'
@@ -13,4 +18,12 @@
 			>Sam Almohanna</a
 		>
 	</div>
+	<p class='text-step--2 text-black-400'>
+		Copyright &copy; 2024-<span data-copyright-year>{year}</span> myol-creative.com <span aria-hidden='true'>|</span> All rights reserved
+	</p>
+	<script is:inline>
+		for (const el of document.querySelectorAll('[data-copyright-year]')) {
+			el.textContent = String(new Date().getFullYear())
+		}
+	</script>
 </footer>
