@@ -5,13 +5,16 @@ import {
 	DEFAULT_SPACE,
 	SPACE_PRESETS,
 	computeGrid,
+	containerProblem,
 	decodePairs,
 	decodeSpaceGrid,
 	encodePairs,
 	generateSpacePairs,
 	generateSpaceSizes,
+	gridRoomProblem,
 	gutterClampFor,
 	pairsAfterLadderChange,
+	screenWidthProblem,
 	toCss,
 } from '../../src/utils/spaceScale.ts'
 
@@ -196,6 +199,55 @@ test('the grid reserves one gutter of padding each side plus the inner gaps', ()
 	assert.equal(
 		grid.maxColumn,
 		(containerMax - (columns + 1) * maxGutter) / columns
+	)
+})
+
+test('a container is never wider than its screen', () => {
+	// A max width past the desktop screen fills that screen; one under the
+	// mobile screen holds on mobile too.
+	const wide = computeGrid({ ...DEFAULT_GRID, containerMax: 1456 })
+	assert.equal(wide.maxContainer, 1440)
+	const narrow = computeGrid({ ...DEFAULT_GRID, containerMax: 300 })
+	assert.equal(narrow.minContainer, 300)
+	assert.equal(narrow.maxContainer, 300)
+})
+
+test("the grid fields refuse what can't be drawn, and say why", () => {
+	assert.equal(containerProblem(DEFAULT_GRID, 1240), null)
+	assert.equal(containerProblem(DEFAULT_GRID, 1440), null)
+	assert.equal(
+		containerProblem(DEFAULT_GRID, 1456),
+		'Wider than the desktop screen (1440px)'
+	)
+	// 13 gutters of 30px are wider than a 320px phone.
+	assert.equal(
+		gridRoomProblem({ ...DEFAULT_GRID, minGutter: 30 }),
+		'No room for 12 columns on mobile (320px)'
+	)
+	assert.equal(
+		gridRoomProblem({ ...DEFAULT_GRID, columns: 40, maxGutter: 31 }),
+		'No room for 40 columns on mobile (320px)'
+	)
+	assert.equal(
+		containerProblem(DEFAULT_GRID, 400),
+		'No room for 12 columns on desktop (400px)'
+	)
+	assert.equal(gridRoomProblem(DEFAULT_GRID), null)
+})
+
+test('mobile stays narrower than desktop, with room for the grid', () => {
+	assert.equal(screenWidthProblem(DEFAULT_GRID, 'minViewport', 375), null)
+	assert.equal(
+		screenWidthProblem(DEFAULT_GRID, 'minViewport', 1500),
+		'Mobile has to be narrower than desktop (1440px)'
+	)
+	assert.equal(
+		screenWidthProblem(DEFAULT_GRID, 'maxViewport', 320),
+		'Desktop has to be wider than mobile (320px)'
+	)
+	assert.equal(
+		screenWidthProblem(DEFAULT_GRID, 'minViewport', 200),
+		'No room for 12 columns on mobile (200px)'
 	)
 })
 

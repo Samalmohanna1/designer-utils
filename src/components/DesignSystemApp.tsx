@@ -9,6 +9,7 @@ import {
 import {
 	DEFAULT_SPACE,
 	DEFAULT_GRID,
+	screenWidthProblem,
 	type SpaceConfig,
 	type GridConfig,
 } from '../utils/spaceScale'
@@ -299,6 +300,9 @@ const DesignSystemApp = () => {
 						minViewport={typeConfig.minViewport}
 						maxViewport={typeConfig.maxViewport}
 						onViewportChange={setViewport}
+						screenWidthProblem={(key, value) =>
+							screenWidthProblem(grid, key, value)
+						}
 						prefix={prefix}
 						onPrefixChange={setPrefix}
 					/>,

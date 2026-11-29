@@ -43,6 +43,9 @@ const Icon: React.FC<{ viewBox: string; path: string; className?: string }> = ({
 
 const UNDO_PATH =
 	'M125.7 160H176c17.7 0 32 14.3 32 32s-14.3 32-32 32H48c-17.7 0-32-14.3-32-32V64c0-17.7 14.3-32 32-32s32 14.3 32 32v51.2l17.6-17.6c87.5-87.5 229.3-87.5 316.8 0s87.5 229.3 0 316.8-229.3 87.5-316.8 0c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0c62.5 62.5 163.8 62.5 226.3 0s62.5-163.8 0-226.3-163.8-62.5-226.3 0L125.7 160z'
+// A circled exclamation mark: a value the bar won't take.
+const WARNING_PATH =
+	'M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24V264c0 13.3-10.7 24-24 24s-24-10.7-24-24V152c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z'
 const CHECK_PATH =
 	'M438.6 105.4c12.5 12.5 12.5 32.8 0 45.3l-256 256c-12.5 12.5-32.8 12.5-45.3 0l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L160 338.7 393.4 105.4c12.5-12.5 32.8-12.5 45.3 0z'
 const EYE_PATH =
@@ -65,35 +68,58 @@ const BAR_INPUT =
 
 const SCREENS_HINT_ID = 'screens-hint'
 const PREFIX_HINT_ID = 'prefix-hint'
+const STATUS_ID = 'bar-status'
 
-// One screen width. Empty or NaN keeps the last valid value, so the field
-// stays editable mid-typing (as Field does on the page).
+// One screen width. Like Field on the page, it shows what's typed but
+// commits only a width that works (`problem` says why one doesn't: mobile
+// wider than desktop, or no room left for the grid's columns), and leaving
+// the field puts the last good width back. The why goes to the bar's status
+// line, `onProblem`: the bar has no room for a note under each field.
 const ScreenWidth: React.FC<{
 	id: string
 	label: string
 	value: number
+	problem: (v: number) => string | null
+	onProblem: (why: string | null) => void
 	onChange: (v: number) => void
-}> = ({ id, label, value, onChange }) => (
-	<div className='flex items-center gap-3xs'>
-		<label htmlFor={id} className={BAR_LABEL}>
-			{label}
-			<span className='sr-only'> width</span>
-		</label>
-		<input
-			id={id}
-			type='number'
-			inputMode='numeric'
-			min={0}
-			value={value}
-			aria-describedby={SCREENS_HINT_ID}
-			onChange={(e) => {
-				const v = parseFloat(e.target.value)
-				if (!Number.isNaN(v)) onChange(v)
-			}}
-			className={`${BAR_INPUT} w-18`}
-		/>
-	</div>
-)
+}> = ({ id, label, value, problem, onProblem, onChange }) => {
+	const [draft, setDraft] = useState(String(value))
+	useEffect(() => {
+		setDraft((d) => (parseFloat(d) === value ? d : String(value)))
+	}, [value])
+	const whyNot = (v: number): string | null =>
+		Number.isNaN(v) || v === value ? null : v < 1 ? 'At least 1px' : problem(v)
+	const why = whyNot(parseFloat(draft))
+	return (
+		<div className='flex items-center gap-3xs'>
+			<label htmlFor={id} className={BAR_LABEL}>
+				{label}
+				<span className='sr-only'> width</span>
+			</label>
+			<input
+				id={id}
+				type='number'
+				inputMode='numeric'
+				min={1}
+				value={draft}
+				aria-invalid={why ? true : undefined}
+				aria-describedby={why ? `${STATUS_ID} ${SCREENS_HINT_ID}` : SCREENS_HINT_ID}
+				onChange={(e) => {
+					setDraft(e.target.value)
+					const v = parseFloat(e.target.value)
+					const next = whyNot(v)
+					onProblem(next)
+					if (!Number.isNaN(v) && v !== value && !next) onChange(v)
+				}}
+				onBlur={() => {
+					setDraft(String(value))
+					onProblem(null)
+				}}
+				className={`${BAR_INPUT} aria-[invalid=true]:border-accent w-18`}
+			/>
+		</div>
+	)
+}
 
 // The variable prefix. The field shows what's typed, which isn't always
 // export-safe yet ("brand-" on its way to "brand-co"), and commits the
@@ -142,6 +168,11 @@ interface GlobalBarProps {
 	minViewport: number
 	maxViewport: number
 	onViewportChange: (key: 'minViewport' | 'maxViewport', value: number) => void
+	// Why a screen width won't work, or null (see ScreenWidth).
+	screenWidthProblem: (
+		key: 'minViewport' | 'maxViewport',
+		value: number
+	) => string | null
 	prefix: string
 	onPrefixChange: (sanitized: string) => void
 }
@@ -163,9 +194,13 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 	minViewport,
 	maxViewport,
 	onViewportChange,
+	screenWidthProblem,
 	prefix,
 	onPrefixChange,
 }) => {
+	// A screen width the bar won't take, and why: it takes over the status
+	// line while that field holds it.
+	const [widthProblem, setWidthProblem] = useState<string | null>(null)
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (!(e.ctrlKey || e.metaKey) || e.altKey || isTextEntry(e.target)) return
@@ -200,6 +235,7 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 	}
 
 	const status =
+		widthProblem ??
 		notice ??
 		(saveState === 'saved'
 			? 'Saved'
@@ -236,6 +272,7 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 				</div>
 
 				<p
+					id={STATUS_ID}
 					role='status'
 					title={
 						saveState === 'failed'
@@ -244,8 +281,13 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 					}
 					className='flex items-center gap-3xs text-step--2 font-roboto-condensed text-bar-muted'
 				>
-					{!notice && saveState === 'saved' && (
-						<Icon viewBox='0 0 448 512' path={CHECK_PATH} className='w-3 h-3' />
+					{widthProblem ? (
+						<Icon viewBox='0 0 512 512' path={WARNING_PATH} className='w-3 h-3 text-accent' />
+					) : (
+						!notice &&
+						saveState === 'saved' && (
+							<Icon viewBox='0 0 448 512' path={CHECK_PATH} className='w-3 h-3' />
+						)
 					)}
 					{status}
 				</p>
@@ -265,12 +307,16 @@ const GlobalBar: React.FC<GlobalBarProps> = ({
 							id='viewport-min'
 							label='Mobile'
 							value={minViewport}
+							problem={(v) => screenWidthProblem('minViewport', v)}
+							onProblem={setWidthProblem}
 							onChange={(v) => onViewportChange('minViewport', v)}
 						/>
 						<ScreenWidth
 							id='viewport-max'
 							label='Desktop'
 							value={maxViewport}
+							problem={(v) => screenWidthProblem('maxViewport', v)}
+							onProblem={setWidthProblem}
 							onChange={(v) => onViewportChange('maxViewport', v)}
 						/>
 						<span className={BAR_LABEL}>px</span>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import Field from './Field'
+import FieldNote from './FieldNote'
 import LadderEditor from './LadderEditor'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
@@ -14,6 +15,8 @@ import {
 	generateSpaceSizes,
 	generateSpacePairs,
 	computeGrid,
+	containerProblem,
+	gridRoomProblem,
 	pairLabel,
 	pairSpecs,
 	pairsAfterLadderChange,
@@ -51,6 +54,7 @@ const SpaceSection: React.FC<{
 	const sizes = useMemo(() => generateSpaceSizes(space), [space])
 	const pairs = useMemo(() => generateSpacePairs(space), [space])
 	const gridResult = useMemo(() => computeGrid(grid), [grid])
+	const roomProblem = gridRoomProblem(grid)
 
 	// Largest size's max, to scale the preview swatches proportionally.
 	const maxPreview = Math.max(1, ...sizes.map((s) => s.maxSize))
@@ -222,7 +226,12 @@ const SpaceSection: React.FC<{
 								unit='px'
 								min={0}
 								value={grid.containerMax}
-								hint='The container stops growing here.'
+								hint={
+									grid.containerMax > grid.maxViewport
+										? `Wider than the desktop screen, so there it fills the ${grid.maxViewport}px.`
+										: 'The container stops growing here.'
+								}
+								check={(v) => containerProblem(grid, v)}
 								onChange={(v) => setGridField('containerMax', v)}
 							/>
 							<div className='grid grid-cols-2 gap-2xs'>
@@ -232,6 +241,7 @@ const SpaceSection: React.FC<{
 									unit='px'
 									min={0}
 									value={grid.minGutter}
+									check={(v) => gridRoomProblem({ ...grid, minGutter: v })}
 									onChange={(v) => setGridField('minGutter', v)}
 								/>
 								<Field
@@ -240,6 +250,7 @@ const SpaceSection: React.FC<{
 									unit='px'
 									min={0}
 									value={grid.maxGutter}
+									check={(v) => gridRoomProblem({ ...grid, maxGutter: v })}
 									onChange={(v) => setGridField('maxGutter', v)}
 								/>
 							</div>
@@ -253,11 +264,22 @@ const SpaceSection: React.FC<{
 									min={1}
 									step={1}
 									value={grid.columns}
+									check={(v) =>
+										gridRoomProblem({ ...grid, columns: Math.round(v) })
+									}
 									onChange={(v) =>
 										setGridField('columns', Math.max(1, Math.round(v)))
 									}
 								/>
 							</div>
+							{/* The fields refuse a grid with no room for its columns,
+							    but the screen widths, or an old link, can still
+							    leave one. */}
+							{roomProblem && (
+								<FieldNote id='grid-problem'>
+									{roomProblem}. Narrow the gutters, or use fewer columns.
+								</FieldNote>
+							)}
 							<fieldset>
 								<legend className='text-step--2 font-roboto-condensed font-bold mb-3xs'>
 									Round the mobile column to whole pixels
@@ -341,7 +363,9 @@ const ColumnDiagram: React.FC<{
 	scaleTo,
 	color,
 }) => {
-	const share = (n: number) => `${(n / Math.max(container, 1)) * 100}%`
+	// A grid with no room (see gridRoomProblem) draws empty columns rather
+	// than negative widths.
+	const share = (n: number) => `${(Math.max(0, n) / Math.max(container, 1)) * 100}%`
 	const gutterBox = (key: string) => (
 		<span
 			key={key}

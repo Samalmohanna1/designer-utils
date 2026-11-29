@@ -849,6 +849,48 @@ test('the grid is drawn to scale: mobile narrower, with gutters', async ({
 	await expect(canvas.getByText('12 × 68.67px · gutter 32px')).toBeVisible()
 })
 
+test("the grid and the screen widths refuse what can't be drawn", async ({
+	page,
+}) => {
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const space = page.locator('#space')
+	const canvas = page.getByRole('region', { name: 'Layout grid preview' })
+
+	// A container wider than the desktop screen is refused, and says why.
+	const container = space.getByLabel('Max content width')
+	await container.fill('1456')
+	await expect(container).toHaveAttribute('aria-invalid', 'true')
+	await expect(space.getByText('Wider than the desktop screen (1440px)')).toBeVisible()
+	await expect(canvas.getByText('Desktop · 1240px')).toBeVisible()
+	await expect(page).toHaveURL(/\/$/)
+	// Leaving the field puts the last good width back.
+	await container.press('Tab')
+	await expect(container).toHaveValue('1240')
+	await expect(space.getByText('Wider than the desktop screen')).toHaveCount(0)
+
+	// Gutters that leave no room for the columns are refused too.
+	const gutter = space.getByLabel('Gutter · mobile')
+	await gutter.fill('30')
+	await expect(space.getByText('No room for 12 columns on mobile (320px)')).toBeVisible()
+	await gutter.press('Tab')
+	await expect(gutter).toHaveValue('16')
+
+	// In the bar, mobile can't be wider than desktop; the status line says
+	// why, and the width isn't taken.
+	const bar = page.locator('#app-bar')
+	const mobile = bar.getByLabel('Mobile width')
+	await mobile.fill('1500')
+	await expect(mobile).toHaveAttribute('aria-invalid', 'true')
+	await expect(bar.getByRole('status')).toHaveText(
+		'Mobile has to be narrower than desktop (1440px)'
+	)
+	await expect(page.getByText('Mobile (320px)')).toBeVisible()
+	await mobile.press('Tab')
+	await expect(mobile).toHaveValue('320')
+	await expect(bar.getByRole('status')).not.toContainText('narrower')
+})
+
 test('contrast results sit on the page, not in a scrolling box', async ({
 	page,
 }) => {

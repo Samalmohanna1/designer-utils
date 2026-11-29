@@ -147,7 +147,8 @@ src/
     ExportRow.tsx         One row of that list: title, one-line description, actions, and (for code) its preview.
     CopyButton.tsx        A Copy button with its own brief Copied! state; `onCopy(done)` does the writing, so text and SVG copies share it.
     CodePreview.tsx       One code file, Prism-highlighted (scoped), folded past 14 lines with Show all. Opened from its row's Preview button.
-    Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby).
+    Field.tsx             The shared labeled number input (was triplicated across sections), with an optional one-line `hint` (aria-describedby). Shows what's typed but commits only a value within `min`/`max` that passes `check` (a section's own math), saying why in a FieldNote otherwise; blur puts the last good value back.
+    FieldNote.tsx         Why a field won't take what's typed: black-400 words beside a notice-colored icon. Used by Field and LadderEditor.
     MoreInfo.tsx          A closed-by-default disclosure (native <details>), now only for the export's Figma import steps.
     icons.ts              Icon paths used by more than one component (the × of remove/dismiss buttons).
   hooks/
@@ -174,7 +175,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, the grid and screen widths refusing what can't be drawn, no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -538,7 +539,10 @@ the live page reflects the merged commit before calling anything fixed.
   saved in this browser" if localStorage throws, or a 5s notice such as
   "Removed blue" / "Undone"), the two **global fields** — **Screen
   widths** (Mobile / Desktop, accessible names "Mobile width" / "Desktop
-  width") and **Variable prefix** — then the vision chip, **Vision**, and
+  width"; each refuses a width that can't work — mobile at or past
+  desktop, or too narrow for the grid's columns, `screenWidthProblem` —
+  and says why in the status line while it's typed, since the bar has no
+  room for a note under each field) and **Variable prefix** — then the vision chip, **Vision**, and
   **Share** (copies the URL). No Export or other jump: navigating is the
   top nav's job. The fields sit in the bar, labelled in place: they used
   to live behind a **Settings** popover, and users couldn't tell what
@@ -793,7 +797,16 @@ the live page reflects the merged commit before calling anything fixed.
   pairs with it. **Grid:** `columnWidth = (container − (cols+1)
   gutters) / cols` (one gutter of inline padding each side + between columns);
   `computeGrid` returns the `@min`/`@max` container/gutter/column, with optional
-  `@min`-column rounding (up/down). `gutterClampFor` is the fluid gutter.
+  `@min`-column rounding (up/down). A container fills its screen up to the
+  max width, so on each screen it's the narrower of the two: it is never
+  drawn (or exported) wider than its screen. **The grid fields refuse what
+  can't be drawn** and say why (`Field`'s `check`): a max content width
+  wider than the desktop screen (`containerProblem`), and gutters or a
+  column count that leave less than a pixel per column on either screen
+  (`gridRoomProblem`). The screen widths can still leave such a grid (or
+  an old link can), so the rail shows that problem as a note too, and the
+  diagram draws empty columns rather than negative widths.
+  `gutterClampFor` is the fluid gutter.
   **Engine emitters** (consumed by the Export section): `toCss` → `--space-*`
   + the grid `:root` plus `.u-container`/`.u-grid` (all prefix-aware);
   `spaceTokensObject` → DTCG

@@ -271,15 +271,17 @@ export interface GridResult {
 export const computeGrid = (config: GridConfig): GridResult => {
 	const {
 		minViewport,
+		maxViewport,
 		containerMax,
 		minGutter,
 		maxGutter,
 		columns,
 		roundMinColumn,
 	} = config
-	// At @min the container is the min viewport; at @max it's the container max.
-	const minContainer = minViewport
-	const maxContainer = containerMax
+	// The container fills the screen up to its max width, so on each screen
+	// it's whichever is narrower: a 1456px max on a 1440px desktop is 1440.
+	const minContainer = Math.min(minViewport, containerMax)
+	const maxContainer = Math.min(maxViewport, containerMax)
 	const minColumn = columnWidth(minContainer, minGutter, columns)
 	const maxColumn = columnWidth(maxContainer, maxGutter, columns)
 	const minColumnRounded =
@@ -466,6 +468,46 @@ export const gridMarkdown = (config: GridConfig, prefix = ''): string => {
 			`of padding each side) and ${code('.u-grid')} (a grid with the ` +
 			`gutter as its gap).`
 	)
+}
+
+// --- What the grid fields won't take ---
+// A value that can't be drawn: the fields refuse it and say why, rather
+// than committing a container wider than its screen or columns with no
+// width left.
+
+// Why a grid can't hold its columns, or null: the gutters (one at each edge
+// and one between each pair of columns) leave less than a pixel per column.
+export const gridRoomProblem = (grid: GridConfig): string | null => {
+	const r = computeGrid(grid)
+	if (r.minColumn < 1) {
+		return `No room for ${grid.columns} columns on mobile (${px(r.minContainer)})`
+	}
+	if (r.maxColumn < 1) {
+		return `No room for ${grid.columns} columns on desktop (${px(r.maxContainer)})`
+	}
+	return null
+}
+
+// Why the container can't take this max width, or null.
+export const containerProblem = (grid: GridConfig, containerMax: number): string | null =>
+	containerMax > grid.maxViewport
+		? `Wider than the desktop screen (${px(grid.maxViewport)})`
+		: gridRoomProblem({ ...grid, containerMax })
+
+// Why a screen width can't be this, or null: mobile has to be narrower
+// than desktop, and both have to leave the grid room for its columns.
+export const screenWidthProblem = (
+	grid: GridConfig,
+	key: 'minViewport' | 'maxViewport',
+	value: number
+): string | null => {
+	const next = { ...grid, [key]: value }
+	if (next.minViewport >= next.maxViewport) {
+		return key === 'minViewport'
+			? `Mobile has to be narrower than desktop (${px(grid.maxViewport)})`
+			: `Desktop has to be wider than mobile (${px(grid.minViewport)})`
+	}
+	return gridRoomProblem(next)
 }
 
 // The gutter is itself a fluid value (min gutter -> max gutter), reused by the

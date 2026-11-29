@@ -226,6 +226,13 @@ look is over the top, and the bottom bar could do more.
       the intensity); the step digits are trimmed to their cap height
       (`trim-to-caps`) with no letter-spacing, measured centered within
       0.4px in Chromium, Firefox, and WebKit.
+- [x] Fifth review round (2026-11-28): "there's no way the content width
+      can be 1456 with a 32 gutter and the max width is 1440 — there should
+      be a math check". `Field` now commits only values within its min/max
+      that pass a section's `check`, and says why otherwise; the grid
+      refuses a container wider than the desktop screen and gutters or
+      columns with no room left; the bar refuses a mobile width at or past
+      desktop. The grid math never draws a container wider than its screen.
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 
