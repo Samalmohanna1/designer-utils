@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { buttonClass, inputClass } from './buttonStyles'
+import { NARROW_NUMBER, buttonClass, inputClass } from './buttonStyles'
 import FieldNote from './FieldNote'
 import { CLOSE_PATH } from './icons'
 import { sanitizeName } from '../utils/typeScale'
@@ -104,7 +104,7 @@ const StopMultiplier: React.FC<{
 					if (!Number.isNaN(v) && v !== value && !problem(v)) onChange(v)
 				}}
 				onBlur={() => setDraft(String(value))}
-				className={`${inputClass('sm')} ${INVALID} w-20 font-mono tabular-nums`}
+				className={`${NARROW_NUMBER} ${INVALID} w-20`}
 			/>
 			{error && <FieldNote id={`${id}-note`}>{error}</FieldNote>}
 		</>

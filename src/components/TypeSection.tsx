@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import Field from './Field'
 import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
-import { CONTROL_HEIGHT, inputClass } from './buttonStyles'
+import { CONTROL_HEIGHT, NO_SPIN, inputClass } from './buttonStyles'
 import {
 	generateTypeScale,
 	pxToRem,
@@ -81,7 +81,7 @@ const RatioField: React.FC<{
 						const v = parseFloat(e.target.value)
 						if (!Number.isNaN(v)) onChange(v)
 					}}
-					className={`${CONTROL_HEIGHT} w-20 shrink-0 rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--1 font-mono tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-600`}
+					className={`${CONTROL_HEIGHT} w-20 shrink-0 rounded-sm border border-black-100 bg-cream-50 px-2xs text-step--1 font-mono tabular-nums focus:outline-hidden focus:ring-2 focus:ring-blue-600 ${NO_SPIN}`}
 				/>
 				<select
 					aria-label={`${label} named ratio`}

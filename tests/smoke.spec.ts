@@ -359,6 +359,22 @@ test('each detail is optional, and one that is off leaves every export', async (
 	await expect(page.getByRole('region', { name: 'Elevation preview' })).toBeVisible()
 })
 
+test('number fields show their whole value', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	// "0.25" used to show as "0.2": the multiplier fields lost their room to
+	// padding and the browser's spin buttons.
+	const clipped = await page
+		.locator('#space input[type="number"], #type input[type="number"]')
+		.evaluateAll((inputs) =>
+			(inputs as HTMLInputElement[])
+				.filter((el) => el.scrollWidth > el.clientWidth)
+				.map((el) => `${el.getAttribute('aria-label') ?? el.id} (${el.value})`)
+		)
+	expect(clipped).toEqual([])
+})
+
 test("a ladder can't be pushed past what makes sense", async ({ page }) => {
 	await page.goto(BASE)
 	await awaitHydrated(page)
