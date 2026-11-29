@@ -210,11 +210,6 @@ const DesignSystemApp = () => {
 	const system = useMemo(() => sharedFrom(snapshot), [snapshot])
 	const slugs = colorUtils.uniqueSlugs(scales.map((s) => s.name))
 	const palette = scales.map((s, i) => ({ slug: slugs[i], color: s.color }))
-	// The previews (space, radii) draw in the user's first color, so
-	// they show their system rather than this site's blue. There is always
-	// at least one scale — the last one can't be removed.
-	const previewColor = scales[0].color
-
 	return (
 		<>
 			<h1 className='text-step-2 sm:text-step-3 mb-2xs tracking-tight uppercase'>
@@ -269,7 +264,6 @@ const DesignSystemApp = () => {
 				<SpaceSection
 					space={space}
 					grid={grid}
-					previewColor={previewColor}
 					onSpaceChange={setSpace}
 					onGridChange={setGrid}
 				/>
@@ -280,7 +274,6 @@ const DesignSystemApp = () => {
 					config={foundations}
 					onChange={setFoundations}
 					palette={palette}
-					previewColor={previewColor}
 				/>
 			</div>
 

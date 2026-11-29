@@ -7,6 +7,7 @@ import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
 import { buttonClass, inputClass } from './buttonStyles'
 import { CLOSE_PATH } from './icons'
+import { GUTTER_HATCH, PREVIEW_SHAPE } from './previewStyles'
 import { pxToRem } from '../utils/typeScale'
 import type { Ladder } from '../utils/ladder'
 import {
@@ -33,15 +34,13 @@ const CANVAS_LABEL =
 	'text-step--2 font-roboto-condensed font-bold uppercase tracking-tight mb-2xs'
 
 // The space & grid section: state lives in DesignSystemApp; viewport anchors
-// come from the shared viewport control. `previewColor` is the user's first
-// scale, so the previews show their system rather than the site's blue.
+// come from the shared viewport control.
 const SpaceSection: React.FC<{
 	space: SpaceConfig
 	grid: GridConfig
-	previewColor: string
 	onSpaceChange: (next: SpaceConfig) => void
 	onGridChange: (next: GridConfig) => void
-}> = ({ space, grid, previewColor, onSpaceChange, onGridChange }) => {
+}> = ({ space, grid, onSpaceChange, onGridChange }) => {
 	const setSpaceField = <K extends keyof SpaceConfig>(
 		key: K,
 		value: SpaceConfig[K]
@@ -167,7 +166,6 @@ const SpaceSection: React.FC<{
 							<SizeCells
 								size={sizes[i]}
 								maxPreview={maxPreview}
-								color={previewColor}
 							/>
 						)}
 					/>
@@ -194,7 +192,6 @@ const SpaceSection: React.FC<{
 							<PairRow
 								key={p.label}
 								pair={p}
-								color={previewColor}
 								onRemove={p.custom ? () => removePair(p) : undefined}
 							/>
 						))}
@@ -316,7 +313,6 @@ const SpaceSection: React.FC<{
 							}
 							columns={gridResult.columns}
 							scaleTo={diagramScale}
-							color={previewColor}
 						/>
 						<ColumnDiagram
 							screen='Desktop'
@@ -325,20 +321,14 @@ const SpaceSection: React.FC<{
 							column={gridResult.maxColumn}
 							columns={gridResult.columns}
 							scaleTo={diagramScale}
-							color={previewColor}
 						/>
-						<DiagramKey color={previewColor} />
+						<DiagramKey />
 					</div>
 				</SplitLayout>
 			</div>
 		</>
 	)
 }
-
-// The gutter's fill: a hatch of the preview color, so gutters read as space
-// between the solid columns rather than as more columns.
-const gutterFill = (color: string): string =>
-	`repeating-linear-gradient(135deg, color-mix(in srgb, ${color} 45%, transparent) 0 2px, transparent 2px 6px)`
 
 // One screen's grid, drawn to the shared scale: a hatched gutter at each
 // edge and between columns, and solid columns as tall as a page section,
@@ -352,7 +342,6 @@ const ColumnDiagram: React.FC<{
 	roundedColumn?: number
 	columns: number
 	scaleTo: number
-	color: string
 }> = ({
 	screen,
 	container,
@@ -361,7 +350,6 @@ const ColumnDiagram: React.FC<{
 	roundedColumn,
 	columns,
 	scaleTo,
-	color,
 }) => {
 	// A grid with no room (see gridRoomProblem) draws empty columns rather
 	// than negative widths.
@@ -370,7 +358,7 @@ const ColumnDiagram: React.FC<{
 		<span
 			key={key}
 			className='h-full shrink-0'
-			style={{ width: share(gutter), backgroundImage: gutterFill(color) }}
+			style={{ width: share(gutter), backgroundImage: GUTTER_HATCH }}
 		/>
 	)
 	return (
@@ -394,8 +382,8 @@ const ColumnDiagram: React.FC<{
 				{Array.from({ length: columns }, (_, i) => [
 					<span
 						key={`col-${i}`}
-						className='h-full min-w-px'
-						style={{ width: share(column), backgroundColor: color }}
+						className='h-full min-w-px bg-accent'
+						style={{ width: share(column) }}
 					/>,
 					gutterBox(`gutter-${i}`),
 				])}
@@ -405,21 +393,17 @@ const ColumnDiagram: React.FC<{
 }
 
 // What the two fills mean.
-const DiagramKey: React.FC<{ color: string }> = ({ color }) => (
+const DiagramKey: React.FC = () => (
 	<p className='flex flex-wrap gap-s text-step--2'>
 		<span className='inline-flex items-center gap-3xs'>
-			<span
-				aria-hidden='true'
-				className='w-3 h-3 rounded-xs'
-				style={{ backgroundColor: color }}
-			/>
+			<span aria-hidden='true' className={`w-3 h-3 rounded-xs ${PREVIEW_SHAPE}`} />
 			Column
 		</span>
 		<span className='inline-flex items-center gap-3xs'>
 			<span
 				aria-hidden='true'
-				className='w-3 h-3 rounded-xs border border-black-100'
-				style={{ backgroundImage: gutterFill(color) }}
+				className='w-3 h-3 rounded-xs border border-black-400'
+				style={{ backgroundImage: GUTTER_HATCH }}
 			/>
 			Gutter
 		</span>
@@ -431,9 +415,8 @@ const DiagramKey: React.FC<{ color: string }> = ({ color }) => (
 // blocks capped so the bar can't overflow on narrow screens or large bases).
 const PairRow: React.FC<{
 	pair: SpacePair
-	color: string
 	onRemove?: () => void
-}> = ({ pair, color, onRemove }) => (
+}> = ({ pair, onRemove }) => (
 	<li className='space-y-3xs'>
 		<div className='flex min-h-8 items-center justify-between gap-2xs text-step--2'>
 			<span className='font-roboto-condensed font-bold uppercase tracking-tight'>
@@ -465,24 +448,13 @@ const PairRow: React.FC<{
 		</div>
 		<div className='flex items-center overflow-hidden'>
 			<span
-				className='h-6 rounded-xs shrink-0'
-				style={{
-					width: `${Math.min(pair.minSize, 96)}px`,
-					backgroundColor: color,
-				}}
+				className={`h-6 rounded-xs shrink-0 ${PREVIEW_SHAPE}`}
+				style={{ width: `${Math.min(pair.minSize, 96)}px` }}
 			/>
+			<span className='h-0.5 grow min-w-[12px] bg-black-400' />
 			<span
-				className='h-3 grow min-w-[12px]'
-				style={{
-					backgroundColor: `color-mix(in srgb, ${color} 40%, transparent)`,
-				}}
-			/>
-			<span
-				className='h-6 rounded-xs shrink-0'
-				style={{
-					width: `${Math.min(pair.maxSize, 96)}px`,
-					backgroundColor: color,
-				}}
+				className={`h-6 rounded-xs shrink-0 ${PREVIEW_SHAPE}`}
+				style={{ width: `${Math.min(pair.maxSize, 96)}px` }}
 			/>
 		</div>
 	</li>
@@ -566,8 +538,7 @@ const PairAdder: React.FC<{
 const SizeCells: React.FC<{
 	size: SpaceSize
 	maxPreview: number
-	color: string
-}> = ({ size, maxPreview, color }) => {
+}> = ({ size, maxPreview }) => {
 	const cap = 120 // px ceiling for the largest swatch
 	const scale = (n: number) => Math.min(n, (n / maxPreview) * cap)
 	return (
@@ -580,8 +551,8 @@ const SizeCells: React.FC<{
 							<span className='hidden sm:inline'> · {pxToRem(n)}</span>
 						</span>
 						<span
-							className='block max-w-full aspect-square rounded-xs'
-							style={{ width: `${scale(n)}px`, backgroundColor: color }}
+							className={`block max-w-full aspect-square rounded-xs ${PREVIEW_SHAPE}`}
+							style={{ width: `${scale(n)}px` }}
 						/>
 					</div>
 				</td>

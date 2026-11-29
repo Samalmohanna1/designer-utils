@@ -145,7 +145,8 @@ look is over the top, and the bottom bar could do more.
       intro says mobile/desktop become Figma modes. Pairs explained in one
       line ("grows from one size on mobile to the next on desktop").
 - [x] Previews (space, radii, motion) in the user's own primary color, not
-      the site blue. (The first scale's base color.)
+      the site blue. (The first scale's base color. Reversed in the sixth
+      review round: they draw in the site's accent yellow, outlined.)
 - [x] Elevation: palette swatches move into a "Pick from palette" popover;
       larger preview cards so a tint is actually visible at 8–25% alpha.
       (A per-mode disclosure, folded by default.)

@@ -6,6 +6,7 @@ import SectionHeading from './SectionHeading'
 import SplitLayout from './SplitLayout'
 import SubHeading from './SubHeading'
 import { buttonClass } from './buttonStyles'
+import { PREVIEW_SHAPE } from './previewStyles'
 import { colorUtils } from '../utils/colorUtils'
 import {
 	BORDER_PRESETS,
@@ -27,14 +28,12 @@ const READOUT = 'text-step--2 text-black-400 font-mono tabular-nums'
 
 // The foundations section: state lives in DesignSystemApp. `palette` is the
 // live color-section palette (de-duped slugs), so the shadow color can be
-// picked from any shade of any scale; `previewColor` is the first scale, so
-// the radii preview shows the user's system, not the site's blue.
+// picked from any shade of any scale.
 const FoundationsSection: React.FC<{
 	config: FoundationsConfig
 	onChange: (next: FoundationsConfig) => void
 	palette: { slug: string; color: string }[]
-	previewColor: string
-}> = ({ config, onChange, palette, previewColor }) => {
+}> = ({ config, onChange, palette }) => {
 	const set = <K extends keyof FoundationsConfig>(
 		key: K,
 		value: FoundationsConfig[K]
@@ -154,17 +153,17 @@ const FoundationsSection: React.FC<{
 					multiplierHeader='× base'
 					valueHeaders={['Radius']}
 					renderValues={(_, i) => (
-						<RadiusCell px={radii[i + 1].px} color={previewColor} />
+						<RadiusCell px={radii[i + 1].px} />
 					)}
 					fixedStart={{
 						name: 'none',
 						note: '0',
-						cells: <RadiusCell px={0} color={previewColor} />,
+						cells: <RadiusCell px={0} />,
 					}}
 					fixedEnd={{
 						name: 'full',
 						note: 'pill',
-						cells: <RadiusCell px={9999} color={previewColor} />,
+						cells: <RadiusCell px={9999} />,
 					}}
 				/>
 			</SplitLayout>
@@ -350,12 +349,12 @@ const FoundationsSection: React.FC<{
 
 // A radius cell: the shape, at a button-like proportion so the large radii
 // read as the pill they become, and its value.
-const RadiusCell: React.FC<{ px: number; color: string }> = ({ px, color }) => (
+const RadiusCell: React.FC<{ px: number }> = ({ px }) => (
 	<td className={CELL}>
 		<div className='flex flex-wrap items-center gap-x-s gap-y-3xs'>
 			<span
-				className='block w-20 h-10 shrink-0 border border-black-100'
-				style={{ borderRadius: `${px}px`, backgroundColor: color }}
+				className={`block w-20 h-10 shrink-0 ${PREVIEW_SHAPE}`}
+				style={{ borderRadius: `${px}px` }}
 			/>
 			<span className={READOUT}>{px}px</span>
 		</div>

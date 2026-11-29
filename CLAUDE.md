@@ -131,6 +131,7 @@ src/
     SubHeading.tsx        A sub-section's h3 (sentence case, two steps below the h2).
     LadderEditor.tsx      A scale's named sizes as an editable table on its canvas: name + multiplier per row (with what it comes to, from the caller), remove, add smaller / larger at the ends, a preset menu, optional fixed rows (a radius's none and full), and an optional nameCheck for a section's own naming rule (space: a pair's name). Used by space sizes, radii, and border widths.
     SplitLayout.tsx       A tool's body: a rail (the section or sub-section heading, its one-line intro, then the controls; 20rem, sticky) beside a preview canvas (a named region on cream-300) whose top lines up with the heading, from lg; stacked below.
+    previewStyles.ts      How the previews draw a size, radius, or column: PREVIEW_SHAPE (the accent fill with a black-400 outline) and GUTTER_HATCH.
     buttonStyles.ts       buttonClass(variant, size): the one source of button looks — primary / secondary / ghost / selected / success / danger / terminal / bar / active × sm (32px) / md (36px) / icon (32px square). Also CONTROL_HEIGHT and inputClass(sm | md), so selects and text inputs match a button height.
     SiteFooter.astro      Shared footer (the author credit link).
     DesignSystemApp.tsx   THE island. Owns ALL state (scales/type/space/grid/foundations and the variable prefix, as one Snapshot), the undo history, the hash sync + autosave of that snapshot as one string (and its saved state), bar notices, the restore banner, and the /?go= scroll. Composes the five sections and portals the GlobalBar.
@@ -819,9 +820,12 @@ the live page reflects the merged commit before calling anything fixed.
   solid columns as tall bars and hatched gutters at each edge and between
   columns, a key, and the numbers in each caption (`12 × 68.67px · gutter
   32px`) — which replaced the separate container/gutter/column table.
-  Preview swatches/bars draw in the user's first scale color (`previewColor` from
-  `DesignSystemApp`, also used by the radii preview — so the
-  previews show the user's system, not the site's blue); size rows show px
+  Preview swatches, bars, and columns (and the radii) draw in the site's
+  **accent** yellow, outlined in `black-400` with the gutters hatched in
+  it (`previewStyles`: `PREVIEW_SHAPE`, `GUTTER_HATCH`): yellow alone is
+  about 1.2:1 on the light canvas, and the outline clears 3:1 in both
+  schemes. They drew in the first color scale until a review asked for the
+  accent — a red brand scale turned every preview red. Size rows show px
   and rem. In the link it's the `space`, `container`, `gutter`, `columns`,
   and `column-round` fields; `decodeSpaceGrid` still reads the
   pre-format-2 `s=` segment (ten numbers, one of them a column max width

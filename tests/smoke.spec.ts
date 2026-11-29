@@ -417,15 +417,22 @@ test('controls and their preview sit side by side on a desktop screen', async ({
 	expect(canvas.y, 'stacked on a phone').toBeGreaterThan(controls.y)
 })
 
-test('previews draw in the first scale color, not the site blue', async ({
+test('previews draw in the site accent, whatever the palette', async ({
 	page,
 }) => {
-	await page.goto(`${BASE}/#p=red:E11D48`)
+	// A red first scale used to turn every preview red.
+	await page.goto(`${BASE}/#v=3&colors=red:E11D48`)
 	await awaitHydrated(page)
-	// The md radius (the 8px default base) — the only inline 8px radius.
-	await expect(
-		page.locator('#foundations span[style*="border-radius: 8px"]')
-	).toHaveCSS('background-color', 'rgb(225, 29, 72)')
+	// The sm radius (8px on the 4px base) — the only inline 8px radius. The
+	// server writes the style without a space, and a re-render with one.
+	const radius = page.locator(
+		'#foundations span:is([style*="border-radius:8px"], [style*="border-radius: 8px"])'
+	)
+	await expect(radius).toHaveCSS('background-color', 'rgb(255, 218, 71)')
+	// Yellow alone barely shows on the light canvas, so each shape is
+	// outlined in the ink.
+	await expect(radius).toHaveCSS('border-top-width', '1px')
+	await expect(radius).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
 })
 
 test('export section merges every layer into one CSS file', async ({
