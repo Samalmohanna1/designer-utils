@@ -206,23 +206,23 @@ test('the details that are on travel as a list', () => {
 
 test('the elevation preview names palette shades, checked against the palette', () => {
 	const s = defaultSharedSystem()
+	// Unpicked, each is `auto`: the palette's most neutral scale.
 	assert.equal(
 		encodeSystem({
 			...s,
 			foundations: { ...s.foundations, elevationBackground: { scale: 0, shade: 100 } },
 		}),
-		'v=3&elevation-preview=0-100,0-900'
+		'v=3&elevation-preview=0-100,auto'
 	)
 	const two = 'colors=blue:5799DB,red:E11D48'
-	assert.deepEqual(
-		decodeSystem(`v=3&${two}&elevation-preview=1-50,0-800`)?.foundations.elevationBackground,
-		{ scale: 1, shade: 50 }
-	)
+	const decoded = decodeSystem(`v=3&${two}&elevation-preview=1-50,auto`)?.foundations
+	assert.deepEqual(decoded?.elevationBackground, { scale: 1, shade: 50 })
+	assert.equal(decoded?.elevationText, null)
 	// A scale the link's palette doesn't have, or a shade no scale has.
-	for (const bad of ['1-50,0-900', '0-55,0-900', '0-50', 'x-50,0-900']) {
-		assert.deepEqual(
+	for (const bad of ['1-50,auto', '0-55,0-900', '0-50', 'x-50,0-900', 'auto']) {
+		assert.equal(
 			decodeSystem(`v=3&prefix=p&elevation-preview=${bad}`)?.foundations.elevationBackground,
-			{ scale: 0, shade: 50 },
+			null,
 			bad
 		)
 	}

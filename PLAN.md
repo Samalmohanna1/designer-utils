@@ -246,6 +246,14 @@ look is over the top, and the bottom bar could do more.
       the palette ("that's the whole point"), one shade each for both
       modes, mirrored in dark as the CSS has it; short number fields drop
       their spin buttons, which clipped 0.25 to "0.2".
+- [x] Seventh review round (2026-11-29): "the defaults are bad, and the
+      drop down that lists all colors takes up too much space and looks
+      overwhelming". The elevation preview starts on the palette's most
+      neutral scale (its 50 behind, its 900 as text) rather than the
+      first, which is usually the brand color; every elevation color
+      (background, text, each shadow) opens one compact grid floating
+      over the preview, a row per scale, closed by a pick, Esc, or a click
+      away, with the shadow's custom hex under the swatches.
 - [ ] A full visual pass over the page — needs screenshots of every
       section in both schemes first (ask before taking any).
 

@@ -140,7 +140,8 @@ src/
     ColorSection.tsx      Color section (was App.tsx). Handlers over the passed-down setScales; exports ScaleState/defaultScales/scalesFromEntries.
     ColorInput.tsx        Name field + native color picker + HexInput for one scale.
     HexInput.tsx          The shared hex text field: tolerates a half-typed value, commits only a valid #RRGGBB, resyncs when the color changes elsewhere. Used by ColorInput and ColorPick.
-    ColorPick.tsx         One mode's elevation shadow color: a native picker, its HexInput, and a "Pick from palette" toggle, whose swatches the section draws below the mode's row.
+    PalettePicker.tsx     A palette color picker: a button showing the current color, opening every shade of every scale as a compact grid floating over the page (a row per scale, 50 to 900, the hovered shade named under it). A pick, Esc, or a click or Tab away closes it; the arrow keys move. Used for the elevation preview's Background and Text, and by ColorPick.
+    ColorPick.tsx         A color kept as a hex (each mode's elevation shadow): a PalettePicker with a Custom row (a native picker and its HexInput) under the swatches, for a color the palette doesn't have — black, the default.
     ShadeRamp.tsx         Renders the 10 swatches (50–900) for one base color (renamed from ColorScale.tsx — collided with the ColorScale type).
     ContrastChecker.tsx   Pick-a-background → legible-foregrounds cards, laid out on the page (no card, no inner scroll); the whole grid copies as one SVG.
     TypeSection.tsx       Type section (was TypeScale.tsx). Scale controls (body size + ratio per screen width, steps) + the device-slider preview.
@@ -178,7 +179,7 @@ src/
   assets/                 SVGs used by the build.
 public/                   Static files served as-is: fonts/ (woff2), favicon.svg, og-image.png + per-tool og-type/og-space/og-foundations.png (used by the redirect stubs).
 tests/
-  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, number fields showing their whole value, the grid and screen widths refusing what can't be drawn, each detail part switching off and leaving the exports, the elevation preview on the palette's own shades (mirrored in dark mode, and following a recolored scale), no-horizontal-scroll at each breakpoint, and the legacy redirects.
+  smoke.spec.ts           Playwright specs: every section, the nav, the shared viewport, the Figma-ready token files, the global bar (undo/redo, notices, vision, Share, its height and scheme), the link and the restore banner (the prefix surviving a reload, both save formats), the ladder editors (rename, resize, add, remove, presets, a refused name, a refused order or size under the floor), space pairs (the one-up toggle, adding and removing your own, a pair following a rename, a size refused a pair's name), the step numbers centered in their circles (measured ink, within 0.4px), a scale's name and hex fields ending on one edge, number fields showing their whole value, the grid and screen widths refusing what can't be drawn, each detail part switching off and leaving the exports, the elevation preview on the palette's own shades (its most neutral scale by default, mirrored in dark mode, and following a recolored scale), its palettes opening over the preview rather than into it (on screen on a phone, by keyboard too), no-horizontal-scroll at each breakpoint, and the legacy redirects.
   unit/*.test.ts          Engine unit tests on `node --test` — one file per src/utils engine, plus theme.test.ts which parses global.css and pins the chrome's contrast ratios and @font-face weights in both schemes.
 ```
 
@@ -681,8 +682,9 @@ the live page reflects the merged commit before calling anything fixed.
   or `none`; left out while all three are), `radius`, `radii`, `border`,
   `borders`, `shadow-intensity`, `shadow-color` (light,dark),
   `elevation-preview` (the preview's background then text, each a palette
-  shade as `scale-shade`, `0-50,0-900`, checked against the link's own
-  palette, so read after `colors`); the ladders are
+  shade as `scale-shade` or `auto` — not picked, so the most neutral scale
+  — as in `0-100,auto`, checked against the link's own palette, so read
+  after `colors`); the ladders are
   `name:multiplier,…` (`ladder.encodeLadder`), all or nothing. A field
   can also be read-only, kept for links from before it was replaced:
   `border-sizes` (a count of the seven border sizes, from the first
@@ -865,30 +867,37 @@ the live page reflects the merged commit before calling anything fixed.
   ambient shadow pair; fixed geometry, opacity scaled by one shared intensity
   control, and **a shadow color per color mode** — `shadowColor` for light,
   `shadowColorDark` for dark — each pickable from **EVERY shade of every live
-  scale** (the `palette` prop from `DesignSystemApp`: one swatch row per
-  scale, all 10 shades, folded behind a per-mode **Pick from palette**
-  toggle because both modes' rows were most of the section's height — each
-  mode is a `role='group'` named by its Light/Dark h4 — plus a native picker
-  with a `HexInput` beside it; both always show the current tint. There is
-  deliberately no black swatch or preset beside them: users read it as the
-  current-color readout and reported it "didn't update"; type `000000` to
-  get back to the default). Larger preview cards with more room around them,
+  scale** (the `palette` prop from `DesignSystemApp`) through `ColorPick`:
+  a `PalettePicker` button showing the current tint (the shade it is, or
+  its hex) that opens a compact grid **floating over the preview**, a row
+  per scale from 50 to 900, the hovered shade named under it; below the
+  swatches a **Custom** row (a native picker and a `HexInput`) takes any
+  other color, black included — the default, and not a palette shade.
+  (The swatches first unfolded in place, a labeled row per scale, behind
+  a per-mode toggle; a review called that "too much space" and
+  "overwhelming": it pushed the preview down by most of its height. There
+  is deliberately no black swatch or preset among them: users read one as
+  the current-color readout and reported it "didn't update".) Each mode
+  is a `role='group'` named by its Light/Dark h4. Larger preview cards with more room around them,
   since a tint at 8–25% alpha only shows across a wide shadow. The two tints are
   independent (both default to black, so a system that wants one tint just
   sets both the same). The card opens with the preview's **Background**
   and **Text**: each a **palette shade** (`ShadeRef`, a scale's position
-  and a shade number — `elevationBackground` / `elevationText`, the first
-  scale's 50 and 900 by default), picked from swatches, and one pick for
-  both modes, the way the CSS uses one variable in both: `shadeHex`
-  draws dark mode in the shade's mirror (50 ↔ 900). Being a reference, it
-  follows the palette — recolor the scale and the preview follows; a
-  scale that's gone falls back to the first. (They were a hex per mode,
-  with a picker, until a review asked that they come from the palette:
-  "that's the whole point".) Then each mode is one group — its label and
-  its shadow color (`ColorPick`: a picker, a hex, and **Pick from
-  palette**), then its panel, painted in that background and text; one
-  palette opens at a time — while the rail keeps the intensity, which
-  applies to both. The five cards are the background too, lifted by their
+  and a shade number — `elevationBackground` / `elevationText`), picked
+  from the same floating grid, and one pick for both modes, the way the
+  CSS uses one variable in both: `shadeHex` draws dark mode in the shade's
+  mirror (50 ↔ 900). **Until one is picked (null), `surfaceShades` takes
+  the palette's most neutral scale** (`mostNeutralScale`: the least OKLCH
+  chroma at its base) — its 50 behind, its 900 as text — because a
+  surface is usually a neutral and the first scale is usually the brand
+  color: defaulting to the first scale drew a red brand's light panel
+  pink and its dark one maroon. Being a reference, a pick follows the
+  palette — recolor the scale and the preview follows; a scale that's
+  gone goes back to the neutral. (They were a hex per mode, with a
+  picker, until a review asked that they come from the palette: "that's
+  the whole point".) Then each mode is one group — its label and its
+  shadow color, then its panel, painted in that background and text —
+  while the rail keeps the intensity, which applies to both. The five cards are the background too, lifted by their
   shadow alone. The preview colors aren't exported, but the link keeps
   them; the site's fixed `preview-*` panel tokens are gone. (The pickers
   sat in the rail, apart from what they colored, until a review asked for

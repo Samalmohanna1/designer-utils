@@ -1,4 +1,4 @@
-import { test, expect, type Download, type Page } from '@playwright/test'
+import { test, expect, type Download, type Locator, type Page } from '@playwright/test'
 
 // Matches playwright.config.ts, which reads the same override.
 const BASE = `http://localhost:${process.env.E2E_PORT ?? 4321}`
@@ -30,13 +30,15 @@ const readDownload = async (download: Download): Promise<Buffer> => {
 	return Buffer.concat(chunks)
 }
 
-// Unfold one elevation mode's palette swatches ('Light' or 'Dark').
-const openShadowPalette = async (page: Page, mode: string): Promise<void> => {
+// Open one elevation mode's shadow palette ('Light' or 'Dark'): the
+// swatches it floats over the preview.
+const openShadowPalette = async (page: Page, mode: string): Promise<Locator> => {
 	await page
 		.locator('#foundations')
 		.getByRole('group', { name: mode, exact: true })
-		.getByRole('button', { name: `Pick from palette for the ${mode} shadow color` })
+		.getByRole('button', { name: new RegExp(`^${mode} shadow color `) })
 		.click()
+	return page.getByRole('group', { name: `${mode} shadow color from palette` })
 }
 
 test('one page carries every section', async ({ page }) => {
@@ -180,30 +182,30 @@ test('foundations previews every layer and offers every palette shade for shadow
 	const canvas = page.getByRole('region', { name: 'Elevation preview' })
 	for (const mode of ['Light', 'Dark']) {
 		const group = canvas.getByRole('group', { name: mode, exact: true })
-		await expect(group.getByLabel('Shadow', { exact: true })).toBeVisible()
+		await expect(
+			group.getByRole('button', { name: `${mode} shadow color #000000` })
+		).toBeVisible()
 		await expect(foundations.getByText(mode, { exact: true })).toHaveCount(1)
 	}
 	// Motion was dropped: no durations, no easing demos.
 	await expect(foundations.getByText(/cubic-bezier/)).toHaveCount(0)
-	// The palette swatches are folded away until asked for, one palette at
-	// a time.
-	const light = foundations.getByLabel(/^Light shadow color blue-300,/)
-	const dark = foundations.getByLabel(/^Dark shadow color blue-700,/)
-	const lightHex = canvas.getByLabel('Light shadow color hex')
-	await expect(light).toHaveCount(0)
+	// The swatches stay closed until asked for, one palette at a time, and
+	// a pick closes them.
+	const lightPalette = page.getByRole('group', { name: 'Light shadow color from palette' })
+	await expect(lightPalette).toHaveCount(0)
 	await openShadowPalette(page, 'Light')
-	await expect(dark).toHaveCount(0)
 	// The default palette's full ramp is offered, not just 500/900.
-	await expect(light).toBeVisible()
-	await light.click()
-	await expect(light).toHaveAttribute('aria-pressed', 'true')
-	const picked = await lightHex.inputValue()
-	await openShadowPalette(page, 'Dark')
-	await expect(light).toHaveCount(0)
-	await dark.click()
-	await expect(dark).toHaveAttribute('aria-pressed', 'true')
+	await expect(lightPalette.getByRole('button')).toHaveCount(10)
+	await lightPalette.getByLabel(/^blue-300,/).click()
+	await expect(lightPalette).toHaveCount(0)
+	const lightPick = canvas.getByRole('button', { name: 'Light shadow color blue-300' })
+	await expect(lightPick).toBeVisible()
+	const darkPalette = await openShadowPalette(page, 'Dark')
+	await expect(lightPalette).toHaveCount(0)
+	await darkPalette.getByLabel(/^blue-700,/).click()
 	// Each color mode tints independently: the dark pick leaves the light one.
-	await expect(lightHex).toHaveValue(picked)
+	await expect(canvas.getByRole('button', { name: 'Dark shadow color blue-700' })).toBeVisible()
+	await expect(lightPick).toBeVisible()
 	// Both tints reach the export: elevation-1 appears once in :root and once
 	// in the dark block, and the two carry different rgb triples.
 	const code = await (await previewCode(page, 'CSS')).innerText()
@@ -412,27 +414,32 @@ test("a ladder can't be pushed past what makes sense", async ({ page }) => {
 test("the elevation preview draws on the palette's own shades, in both modes", async ({
 	page,
 }) => {
-	await page.goto(BASE)
+	// A saturated brand color first, then a gray.
+	await page.goto(`${BASE}/#v=3&colors=red:E11D48,stone:A8A29E`)
 	await awaitHydrated(page)
 	const canvas = page.getByRole('region', { name: 'Elevation preview' })
 	const rgb = (hex: string) =>
 		`rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+	const swatches = page.getByRole('group', { name: 'Background from palette' })
 	const hexOf = async (label: RegExp) =>
-		(await canvas.getByLabel(label).getAttribute('aria-label'))!.split(', ')[1]
+		(await swatches.getByLabel(label).getAttribute('aria-label'))!.split(', ')[1]
 	const panel = (mode: string) =>
 		canvas
 			.getByRole('group', { name: mode, exact: true })
 			.locator('div[style*="background-color"]')
 			.first()
 
-	// The first scale's two ends by default: its 50 behind, its 900 as text.
-	const background = canvas.getByRole('button', { name: 'Background blue-50' })
-	await expect(canvas.getByRole('button', { name: 'Text blue-900' })).toBeVisible()
+	// The most neutral scale's two ends by default, not the first scale's:
+	// a red brand drew red panels. Its 50 behind, its 900 as text.
+	const background = canvas.getByRole('button', { name: 'Background stone-50' })
+	await expect(canvas.getByRole('button', { name: 'Text stone-900' })).toBeVisible()
+	await expect(page).not.toHaveURL(/elevation-preview/)
 	await background.click()
-	const light100 = await hexOf(/^Background blue-100, /)
-	const light800 = await hexOf(/^Background blue-800, /)
-	await canvas.getByLabel(/^Background blue-100, /).click()
-	await expect(page).toHaveURL(/elevation-preview=0-100,0-900/)
+	const light100 = await hexOf(/^red-100, /)
+	const light800 = await hexOf(/^red-800, /)
+	await swatches.getByLabel(/^red-100, /).click()
+	await expect(page).toHaveURL(/elevation-preview=0-100,auto/)
+	await expect(canvas.getByRole('button', { name: 'Background red-100' })).toBeVisible()
 	// One variable for both modes, as in the CSS: light mode shows the
 	// shade, dark mode its mirror.
 	await expect(panel('Light')).toHaveCSS('background-color', rgb(light100))
@@ -450,29 +457,74 @@ test('the shadow color shows its current value and takes a typed hex', async ({
 	await page.goto(BASE)
 	await awaitHydrated(page)
 	const foundations = page.locator('#foundations')
-	const picker = foundations.locator('#elevation-light-shadow')
-	const hex = foundations.getByLabel('Light shadow color hex')
+	// Black, the default, isn't a palette shade: the button shows its hex.
+	const palette = await openShadowPalette(page, 'Light')
+	const picker = palette.getByLabel('Custom')
+	const hex = palette.getByLabel('Light shadow color hex')
 	await expect(hex).toHaveValue('#000000')
-	// Nothing beside the picker can be mistaken for a current-color readout.
-	await expect(
-		foundations.getByRole('button', { name: /shadow color black/ })
-	).toHaveCount(0)
 
-	// A typed custom color drives the picker and the export.
+	// A typed custom color drives the picker, the button, and the export;
+	// the palette stays open while it's typed.
 	await hex.fill('3ADD8A')
 	// WebKit keeps the case it was given; Chromium/Firefox lowercase it.
 	await expect(picker).toHaveValue(/^#3add8a$/i)
+	await expect(
+		foundations.getByRole('button', { name: 'Light shadow color #3ADD8A' })
+	).toBeVisible()
 	await expect(await previewCode(page, 'CSS')).toContainText(
 		'--elevation-1: 0px 1px 2px 0px rgba(58, 221, 138'
 	)
 
 	// A palette swatch shows up in the hex field too.
 	await openShadowPalette(page, 'Light')
-	const swatch = foundations.getByLabel(/^Light shadow color blue-300,/)
+	const swatch = palette.getByLabel(/^blue-300,/)
 	const swatchHex = (await swatch.getAttribute('aria-label'))!.split(', ')[1]
 	await swatch.click()
+	const button = foundations.getByRole('button', { name: 'Light shadow color blue-300' })
+	await expect(button).toBeFocused()
+	await button.press('Enter')
 	await expect(hex).toHaveValue(swatchHex)
 	await expect(picker).toHaveValue(new RegExp(`^${swatchHex}$`, 'i'))
+
+	// By keyboard: it opens on the current pick, the arrows move, Esc
+	// closes and hands focus back.
+	await expect(swatch).toBeFocused()
+	await page.keyboard.press('ArrowRight')
+	await expect(palette.getByLabel(/^blue-400,/)).toBeFocused()
+	await page.keyboard.press('Escape')
+	await expect(palette).toHaveCount(0)
+	await expect(button).toBeFocused()
+})
+
+test('a palette opens over the preview, not into it', async ({ page }) => {
+	// A phone, where the Text button sits partway along its row.
+	await page.setViewportSize({ width: 390, height: 844 })
+	await page.goto(BASE)
+	await awaitHydrated(page)
+	const canvas = page.getByRole('region', { name: 'Elevation preview' })
+	const lightPanel = canvas
+		.getByRole('group', { name: 'Light', exact: true })
+		.locator('div[style*="background-color"]')
+		.first()
+	// Where it sits on the page, whatever the scroll.
+	const top = () =>
+		lightPanel.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
+	const before = await top()
+	for (const name of ['Text', 'Background']) {
+		await canvas.getByRole('button', { name: new RegExp(`^${name} `) }).click()
+		const swatches = page.getByRole('group', { name: `${name} from palette` })
+		await expect(swatches).toBeVisible()
+		// Nothing below moves to make room for it.
+		// (Firefox's scroll offset rounds differently, by a hair.)
+		expect(await top()).toBeCloseTo(before, 1)
+		// And it's all on screen.
+		const box = (await swatches.boundingBox())!
+		expect(box.x, name).toBeGreaterThanOrEqual(0)
+		expect(box.x + box.width, name).toBeLessThanOrEqual(390)
+		// A press elsewhere closes it.
+		await page.locator('#foundations').getByText(/^Five levels/).click()
+		await expect(swatches).toHaveCount(0)
+	}
 })
 
 test('field hints get room to read, not one letter per line', async ({

@@ -118,7 +118,12 @@ const shadeRef = (raw: string, s: SharedSystem): ShadeRef | null => {
 	const shades: readonly number[] = colorUtils.shadeNumbers
 	return scale < s.palette.length && shades.includes(shade) ? { scale, shade } : null
 }
-const writeShadeRef = (ref: ShadeRef): string => `${ref.scale}-${ref.shade}`
+// A preview color left on its default (null) is `auto`; undefined is a
+// value that can't be read.
+const writeShadeRef = (ref: ShadeRef | null): string =>
+	ref ? `${ref.scale}-${ref.shade}` : 'auto'
+const readShadeRef = (raw: string, s: SharedSystem): ShadeRef | null | undefined =>
+	raw.trim() === 'auto' ? null : (shadeRef(raw, s) ?? undefined)
 
 // In table order, which is the order they're written in.
 const FIELDS: Field[] = [
@@ -347,7 +352,7 @@ const FIELDS: Field[] = [
 	},
 	{
 		// The preview's background, then its text: palette shades, checked
-		// against the link's own palette (so after colors).
+		// against the link's own palette (so after colors), or `auto`.
 		key: 'elevation-preview',
 		write: (s) =>
 			list(
@@ -357,8 +362,8 @@ const FIELDS: Field[] = [
 		read: (raw, s) => {
 			const parts = raw.split(',')
 			if (parts.length !== 2) return null
-			const [background, text] = parts.map((p) => shadeRef(p, s))
-			return background && text
+			const [background, text] = parts.map((p) => readShadeRef(p, s))
+			return background !== undefined && text !== undefined
 				? {
 						...s,
 						foundations: {

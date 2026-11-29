@@ -1,65 +1,67 @@
+import { useMemo } from 'react'
 import HexInput from './HexInput'
-import { buttonClass } from './buttonStyles'
+import PalettePicker from './PalettePicker'
+import { colorUtils } from '../utils/colorUtils'
 
-// One mode's elevation shadow color: a native picker, its hex beside it,
-// and a toggle for the palette, whose swatches the section draws below the
-// mode's row (`paletteId`) rather than under the picker, so opening it
-// doesn't reflow the row.
+// A color kept as a hex: picked from the palette, or any color at all from
+// the Custom row under the swatches. That's the shadow tints, which start
+// on black, and black isn't a palette shade. The button names the shade
+// the color is, or shows its hex.
 const ColorPick: React.FC<{
 	id: string
-	// Shown above the picker: "Shadow".
+	// Shown above the button: "Shadow".
 	label: string
-	// With its mode, for the hex field and the toggle: "Light shadow color".
+	// With its mode: "Light shadow color".
 	name: string
+	palette: readonly { slug: string; color: string }[]
 	value: string
-	open: boolean
-	paletteId: string
-	onToggle: () => void
 	onChange: (hex: string) => void
-}> = ({ id, label, name, value, open, paletteId, onToggle, onChange }) => (
-	<div className='space-y-3xs'>
-		<label
-			htmlFor={id}
-			className='block text-step--2 font-roboto-condensed font-bold'
+	align?: 'start' | 'end'
+}> = ({ id, label, name, palette, value, onChange, align }) => {
+	const hex = value.toUpperCase()
+	const shade = useMemo(() => {
+		for (const { slug, color } of palette) {
+			const at = colorUtils.generateShades(color).findIndex((h) => h.toUpperCase() === hex)
+			if (at >= 0) return `${slug}-${colorUtils.shadeNumbers[at]}`
+		}
+		return null
+	}, [palette, hex])
+
+	return (
+		<PalettePicker
+			id={id}
+			label={label}
+			name={name}
+			palette={palette}
+			current={{ name: shade ?? hex, hex }}
+			isSelected={(s) => s.hex.toUpperCase() === hex}
+			onPick={(s) => onChange(s.hex.toUpperCase())}
+			align={align}
 		>
-			{label}
-		</label>
-		<div className='flex items-center gap-3xs'>
-			<input
-				id={id}
-				type='color'
-				value={value}
-				onChange={(e) => onChange(e.target.value.toUpperCase())}
-				className='h-9 w-12 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
-			/>
-			<HexInput
-				id={`${id}-hex`}
-				label={`${name} hex`}
-				value={value}
-				onChange={onChange}
-				className='h-9 w-24'
-			/>
-			<button
-				type='button'
-				aria-expanded={open}
-				aria-controls={open ? paletteId : undefined}
-				onClick={onToggle}
-				className={buttonClass(open ? 'selected' : 'secondary', 'md')}
-			>
-				Pick from palette<span className='sr-only'> for the {name}</span>
-				<svg
-					xmlns='http://www.w3.org/2000/svg'
-					viewBox='0 0 320 512'
-					aria-hidden='true'
-					className={`w-2 h-2 fill-current transition-transform ${
-						open ? '-rotate-90' : 'rotate-90'
-					}`}
+			<div className='flex items-center gap-3xs'>
+				<label
+					htmlFor={`${id}-custom`}
+					className='mr-auto pr-2xs text-step--2 font-roboto-condensed font-bold'
 				>
-					<path d='M310.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-192 192c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L242.7 256 73.4 86.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l192 192z' />
-				</svg>
-			</button>
-		</div>
-	</div>
-)
+					Custom
+				</label>
+				<input
+					id={`${id}-custom`}
+					type='color'
+					value={value}
+					onChange={(e) => onChange(e.target.value.toUpperCase())}
+					className='h-8 w-10 cursor-pointer rounded-sm border border-black-100 bg-cream-50'
+				/>
+				<HexInput
+					id={`${id}-hex`}
+					label={`${name} hex`}
+					value={value}
+					onChange={onChange}
+					className='h-8 w-24'
+				/>
+			</div>
+		</PalettePicker>
+	)
+}
 
 export default ColorPick

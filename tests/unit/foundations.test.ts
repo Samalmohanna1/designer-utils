@@ -12,7 +12,9 @@ import {
 	generateBorders,
 	generateElevation,
 	generateRadii,
+	mostNeutralScale,
 	shadeHex,
+	surfaceShades,
 	toCss,
 } from '../../src/utils/foundations.ts'
 import { colorUtils } from '../../src/utils/colorUtils.ts'
@@ -162,6 +164,29 @@ test('a palette shade is its mirror in dark mode, as the CSS has it', () => {
 	)
 	// A scale that's gone falls back to the first.
 	assert.equal(shadeHex({ scale: 5, shade: 50 }, palette, 'light'), blue[0])
+})
+
+test("the preview's surface starts on the palette's most neutral scale", () => {
+	// A red brand first, a warm gray, a navy: the gray has the least color.
+	const palette = [{ color: '#E11D48' }, { color: '#A8A29E' }, { color: '#1E2A5A' }]
+	assert.equal(mostNeutralScale(palette), 1)
+	assert.deepEqual(surfaceShades(DEFAULT_FOUNDATIONS, palette), {
+		elevationBackground: { scale: 1, shade: 50 },
+		elevationText: { scale: 1, shade: 900 },
+	})
+	// A pick is kept; a pick whose scale is gone goes back to the neutral.
+	assert.deepEqual(
+		surfaceShades(
+			{ elevationBackground: { scale: 2, shade: 100 }, elevationText: { scale: 3, shade: 800 } },
+			palette
+		),
+		{
+			elevationBackground: { scale: 2, shade: 100 },
+			elevationText: { scale: 1, shade: 900 },
+		}
+	)
+	// One scale is its own most neutral.
+	assert.equal(mostNeutralScale([{ color: '#5799DB' }]), 0)
 })
 
 test('a part that is off is left out of the CSS, the tokens, and the guide', () => {

@@ -31,7 +31,8 @@ variables, a CSS file, and a Markdown style guide:
   radii and border widths, each an editable ladder like the spacing (radii
   always keep `none` and `full`), and a 5-level elevation ramp where light
   and dark each take their own shadow color from any shade of your
-  palette, previewed on a background and text picked from it too.
+  palette (or any hex), previewed on your palette's most neutral colors
+  until you pick a background and text from it.
 - **Export** — your whole system, live as you edit, as a list of files.
   **For Figma:** variable files for Figma's native importer, one `.json` per
   mode, in one `.zip`. **For code:** CSS + dark mode and a Markdown style

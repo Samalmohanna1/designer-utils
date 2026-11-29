@@ -33,6 +33,34 @@ export const shadeHex = (
 	return shades[Math.max(0, at)]
 }
 
+// The scale with the least color in it, by its base's OKLCH chroma. A
+// preview surface starts there, since a surface is usually a neutral and
+// the first scale is usually the brand color: a red brand drew red panels.
+export const mostNeutralScale = (palette: readonly { color: string }[]): number =>
+	palette.reduce(
+		(best, { color }, i) =>
+			colorUtils.hexToOklch(color).c < colorUtils.hexToOklch(palette[best].color).c
+				? i
+				: best,
+		0
+	)
+
+// The elevation preview's background and text as shades: the user's pick,
+// or until there is one (null, or a scale that's gone), the most neutral
+// scale's lightest shade behind and its darkest as the text.
+export const surfaceShades = (
+	config: Pick<FoundationsConfig, 'elevationBackground' | 'elevationText'>,
+	palette: readonly { color: string }[]
+): { elevationBackground: ShadeRef; elevationText: ShadeRef } => {
+	const neutral = mostNeutralScale(palette)
+	const resolve = (ref: ShadeRef | null, shade: number): ShadeRef =>
+		ref && ref.scale < palette.length ? ref : { scale: neutral, shade }
+	return {
+		elevationBackground: resolve(config.elevationBackground, 50),
+		elevationText: resolve(config.elevationText, 900),
+	}
+}
+
 export interface FoundationsConfig {
 	radiusBase: number // px — the 1× radius; every radius is a multiple of it
 	radii: Ladder // the radii between none and full
@@ -44,9 +72,11 @@ export interface FoundationsConfig {
 	// What the elevation preview draws its cards on, and their text: shades
 	// of the user's own palette, so a tint is judged against the colors it
 	// will really sit on. One variable each for both modes, as in the CSS —
-	// dark mode shows its mirror (see shadeHex). Preview only; not exported.
-	elevationBackground: ShadeRef
-	elevationText: ShadeRef
+	// dark mode shows its mirror (see shadeHex). null until one is picked:
+	// the most neutral scale's ends (see surfaceShades). Preview only; not
+	// exported.
+	elevationBackground: ShadeRef | null
+	elevationText: ShadeRef | null
 	// Each part is optional (the page calls the section "Details"): one
 	// that's off is left out of every export.
 	radiiOn: boolean
@@ -141,10 +171,8 @@ export const DEFAULT_FOUNDATIONS: FoundationsConfig = {
 	shadowColor: '#000000',
 	shadowColorDark: '#000000',
 	shadowIntensity: 1,
-	// The first scale's two ends: its lightest as the background, its
-	// darkest as the text (mirrored in dark mode).
-	elevationBackground: { scale: 0, shade: 50 },
-	elevationText: { scale: 0, shade: 900 },
+	elevationBackground: null,
+	elevationText: null,
 	radiiOn: true,
 	bordersOn: true,
 	elevationOn: true,
